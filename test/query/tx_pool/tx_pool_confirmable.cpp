@@ -363,6 +363,28 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_parents__pooled_parent__parent)
     BC_REQUIRE_EQUAL(of_child, tx_links{ parent_link.value });
 }
 
+BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_parents__conflicted_parent__empty)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = to_spend(genesis_coinbase(), 2u);
+    const auto child = to_spend(parent.hash(false), 1u);
+    BC_REQUIRE(archive_pool(query, parent));
+    BC_REQUIRE(archive_pool(query, child));
+    BC_REQUIRE(!archive_confirm(query, to_spend(genesis_coinbase(), 3u)).is_terminal());
+
+    tx_links out{};
+    const auto child_link = query.to_tx(child.hash(false));
+    BC_REQUIRE(query.pool.get_confirmable_parents(out, child_link, true));
+    BC_REQUIRE(out.empty());
+}
+
 // get_confirmable_children
 
 BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_children__pooled_child__child)
