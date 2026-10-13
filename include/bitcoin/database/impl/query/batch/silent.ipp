@@ -701,7 +701,7 @@ code CLASS::compute_silents(const stopper& cancel, bool& used_gpu,
     if (!computed)
         return abandon(error::query_canceled);
 
-    if (failed.load())
+    if (failed.load() || std::ranges::any_of(valid, is_zero<uint8_t>))
         return abandon(error::integrity);
 
     // The guard is the correlate column, published last (get_silent_frontier).
@@ -709,16 +709,6 @@ code CLASS::compute_silents(const stopper& cancel, bool& used_gpu,
     for (size_t tx{}; tx < txs; ++tx)
     {
         const auto link = possible_narrow_cast<scan_int>(fk.value + tx);
-        if (is_zero(valid[tx]))
-        {
-            points[tx] = {};
-            const auto& output = *std::next(outputs, tx);
-            const auto first = from_little_endian<uint64_t>(output.first);
-            const auto row = possible_narrow_cast<prefix_int>(pk.value + first);
-            if (!store_.scan.outputs.put(link, outputs_record{ {}, row, zero }))
-                return abandon(error::integrity);
-        }
-
         const tx_link correlate{ *std::next(correlates, tx) };
         std::atomic_ref<word_t> word{ *std::next(words, link) };
         word.store(native_to_little_end(correlate.value),
