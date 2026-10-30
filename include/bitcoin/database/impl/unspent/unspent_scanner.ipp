@@ -41,19 +41,19 @@ code CLASS::scan(difference_set& set, unspent_totals& out,
     if (branch.empty())
         return error::success;
 
-    std_vector<size_t> bounds{};
+    std::vector<size_t> bounds{};
     if (const auto ec = this->bounds(bounds, branch))
         return ec;
 
     const auto cuts = sub1(bounds.size());
-    std_vector<uint64_t> unspendables(cuts, zero);
-    std_vector<uint64_t> overwrittens(cuts, zero);
-    std_vector<code> faults(cuts);
+    std::vector<uint64_t> unspendables(cuts, zero);
+    std::vector<uint64_t> overwrittens(cuts, zero);
+    std::vector<code> faults(cuts);
     std::atomic_bool fail{};
 
     // Static chunking is contiguous, so spans are interleaved across threads.
     const auto width = cores();
-    std_vector<size_t> index{};
+    std::vector<size_t> index{};
     index.reserve(cuts);
     for (size_t lane{}; lane < width; ++lane)
         for (auto at = lane; at < cuts; at += width)
@@ -92,13 +92,13 @@ code CLASS::scan(difference_set& set, unspent_totals& out,
 
 // Spans are cut to equal tx counts, as blocks vary by orders of magnitude.
 TEMPLATE
-code CLASS::bounds(std_vector<size_t>& out,
+code CLASS::bounds(std::vector<size_t>& out,
     const header_links& branch) const NOEXCEPT
 {
     BC_ASSERT(out.empty());
 
-    std_vector<size_t> counts(branch.size());
-    std_vector<size_t> blocks(branch.size());
+    std::vector<size_t> counts(branch.size());
+    std::vector<size_t> blocks(branch.size());
     std::iota(blocks.begin(), blocks.end(), zero);
     const auto parallel = poolstl::execution::par_if(turbo_);
 

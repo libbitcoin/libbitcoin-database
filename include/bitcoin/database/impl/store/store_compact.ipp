@@ -374,7 +374,7 @@ bool CLASS::index_pool() NOEXCEPT
     using namespace system;
     using word = table::pool_word;
     using lane_t = schema::pool::witness_lane;
-    using lanes_t = std_array<lane_t, schema::pool::witness_lanes>;
+    using lanes_t = std::array<lane_t, schema::pool::witness_lanes>;
     if (!wtxid.drop())
         return false;
 

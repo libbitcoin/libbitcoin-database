@@ -33,7 +33,7 @@ struct linkage
     DEFAULT_COPY_MOVE_DESTRUCT(linkage);
 
     using integer = unsigned_type<Size>;
-    using bytes = std_array<uint8_t, Size>;
+    using bytes = std::array<uint8_t, Size>;
     using self = linkage<Size, Bits, If>;
 
     // Terminal is also a mask to read Bits from Bytes.

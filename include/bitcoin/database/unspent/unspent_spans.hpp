@@ -44,7 +44,7 @@ private:
     static constexpr auto per_thread = 32_size;
 
     bool to_tx_base(size_t& out, size_t element) const NOEXCEPT;
-    code bounds(std_vector<size_t>& out,
+    code bounds(std::vector<size_t>& out,
         const difference_set& set) const NOEXCEPT;
 
     const Store& store_;

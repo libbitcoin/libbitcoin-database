@@ -84,7 +84,7 @@ private:
     }
 
     const size_t size_;
-    std_vector<std::atomic<word>> words_;
+    std::vector<std::atomic<word>> words_;
 };
 
 } // namespace database

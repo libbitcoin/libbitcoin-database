@@ -27,7 +27,7 @@ namespace libbitcoin {
 namespace database {
 
 /// Set elements (outs table links).
-using unspent_elements = std_vector<outs_link::integer>;
+using unspent_elements = std::vector<outs_link::integer>;
 
 /// Materializes coins from set elements, each table in its own pass.
 template <typename Store>
@@ -76,10 +76,10 @@ private:
         tx_link::integer& previous, const tx_links& parents,
         const unspent_elements& elements, size_t begin) const NOEXCEPT;
     code read_blocks(header_links& out, const tx_links& parents) const NOEXCEPT;
-    code read_heights(std_vector<size_t>& out,
+    code read_heights(std::vector<size_t>& out,
         const header_links& blocks) const NOEXCEPT;
     code confirm(unspent_coins& out, size_t offset, const header_links& blocks,
-        const std_vector<size_t>& heights) const NOEXCEPT;
+        const std::vector<size_t>& heights) const NOEXCEPT;
 
     const Store& store_;
     const stopper& cancel_;

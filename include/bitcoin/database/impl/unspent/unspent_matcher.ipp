@@ -40,8 +40,8 @@ code CLASS::match(unspent_coins& out, size_t& txouts, const keys& keys,
     BC_ASSERT(out.empty());
 
     txouts = zero;
-    std_vector<unspent_totals> totals(spans_.count());
-    std_vector<unspent_coins> matches(spans_.count());
+    std::vector<unspent_totals> totals(spans_.count());
+    std::vector<unspent_coins> matches(spans_.count());
     const auto ec = spans_.for_each(set,
         [&](size_t index, size_t begin, size_t end) NOEXCEPT
         {

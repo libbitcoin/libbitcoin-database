@@ -42,7 +42,7 @@ public:
         const difference_set& set) const NOEXCEPT;
 
 private:
-    using sizes = std_vector<size_t>;
+    using sizes = std::vector<size_t>;
     static constexpr auto buckets = 256_size;
 
     code partition(unspent_elements& out, sizes& offsets,

@@ -116,7 +116,7 @@ code CLASS::partition(unspent_elements& out, sizes& offsets,
     sizes index(chunks);
     std::iota(index.begin(), index.end(), zero);
     const auto parallel = poolstl::execution::par_if(turbo_);
-    std_vector<code> faults(chunks);
+    std::vector<code> faults(chunks);
     std::atomic_bool fail{};
 
     std::for_each(parallel, index.cbegin(), index.cend(),
@@ -276,7 +276,7 @@ code CLASS::fill(unspent_coins& out, output_links& puts,
     const auto span = ceilinged_divide(size, chunks);
     sizes index(ceilinged_divide(size, span));
     std::iota(index.begin(), index.end(), zero);
-    std_vector<code> faults(index.size());
+    std::vector<code> faults(index.size());
     std::atomic_bool fail{};
 
     std::for_each(parallel, index.cbegin(), index.cend(),

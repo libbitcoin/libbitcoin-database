@@ -23,9 +23,9 @@ BC_AUTO_TEST_SUITE(difference_set_tests)
 using namespace system;
 
 // Members of a set, in element order.
-static std_vector<size_t> members(const difference_set& set) NOEXCEPT
+static std::vector<size_t> members(const difference_set& set) NOEXCEPT
 {
-    std_vector<size_t> out{};
+    std::vector<size_t> out{};
     for (size_t index{}; index < set.words(); ++index)
         for (auto bits = set.at(index); !is_zero(bits);
             bits = bit_and(bits, sub1(bits)))
@@ -59,7 +59,7 @@ BC_AUTO_TEST_CASE(difference_set__toggle__once__member)
 {
     difference_set instance{ 256 };
     instance.toggle(42);
-    BC_REQUIRE_EQUAL(members(instance), std_vector<size_t>{ 42 });
+    BC_REQUIRE_EQUAL(members(instance), std::vector<size_t>{ 42 });
 }
 
 BC_AUTO_TEST_CASE(difference_set__toggle__twice__cancelled)
@@ -76,7 +76,7 @@ BC_AUTO_TEST_CASE(difference_set__toggle__thrice__member)
     instance.toggle(42);
     instance.toggle(42);
     instance.toggle(42);
-    BC_REQUIRE_EQUAL(members(instance), std_vector<size_t>{ 42 });
+    BC_REQUIRE_EQUAL(members(instance), std::vector<size_t>{ 42 });
 }
 
 BC_AUTO_TEST_CASE(difference_set__toggle__distinct__all_members)
@@ -86,7 +86,7 @@ BC_AUTO_TEST_CASE(difference_set__toggle__distinct__all_members)
     instance.toggle(63);
     instance.toggle(64);
     instance.toggle(255);
-    const std_vector<size_t> expected{ 0, 63, 64, 255 };
+    const std::vector<size_t> expected{ 0, 63, 64, 255 };
     BC_REQUIRE_EQUAL(members(instance), expected);
 }
 
@@ -98,7 +98,7 @@ BC_AUTO_TEST_CASE(difference_set__toggle__paired__residue_only)
     instance.toggle(30);
     instance.toggle(20);
     instance.toggle(10);
-    BC_REQUIRE_EQUAL(members(instance), std_vector<size_t>{ 30 });
+    BC_REQUIRE_EQUAL(members(instance), std::vector<size_t>{ 30 });
 }
 
 BC_AUTO_TEST_CASE(difference_set__toggle__word_boundary__independent)
@@ -107,7 +107,7 @@ BC_AUTO_TEST_CASE(difference_set__toggle__word_boundary__independent)
     instance.toggle(63);
     instance.toggle(64);
     instance.toggle(63);
-    BC_REQUIRE_EQUAL(members(instance), std_vector<size_t>{ 64 });
+    BC_REQUIRE_EQUAL(members(instance), std::vector<size_t>{ 64 });
 }
 
 BC_AUTO_TEST_CASE(difference_set__at__unset_word__zero)

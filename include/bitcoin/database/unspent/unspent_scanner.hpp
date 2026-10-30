@@ -43,7 +43,7 @@ public:
         const header_links& branch) const NOEXCEPT;
 
 private:
-    using gets = std_vector<table::transaction::get_puts>;
+    using gets = std::vector<table::transaction::get_puts>;
 
     static constexpr auto per_thread = 32_size;
 
@@ -54,7 +54,7 @@ private:
         system::chain::points spends{};
     };
 
-    code bounds(std_vector<size_t>& out,
+    code bounds(std::vector<size_t>& out,
         const header_links& branch) const NOEXCEPT;
     code span(difference_set& set, uint64_t& unspendable,
         uint64_t& overwritten, const header_links& branch, size_t begin,

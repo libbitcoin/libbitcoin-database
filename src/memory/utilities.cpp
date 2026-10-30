@@ -573,7 +573,7 @@ bool internal_storage(const std::filesystem::path& path) NOEXCEPT
         return true;
 
     DWORD size{};
-    std_array<uint8_t, 512> buffer{};
+    std::array<uint8_t, 512> buffer{};
     STORAGE_PROPERTY_QUERY query
     {
         StorageDeviceProperty, PropertyStandardQuery, {}

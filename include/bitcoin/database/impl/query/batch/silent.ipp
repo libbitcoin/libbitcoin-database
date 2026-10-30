@@ -88,7 +88,7 @@ bool CLASS::scan_silent(const stopper& cancel,
     using link_t = tx_link::integer;
     using run_t = std::pair<link_t, link_t>;
 
-    std_vector<run_t> runs{};
+    std::vector<run_t> runs{};
     const auto top = std::min(stop, get_top_confirmed());
     for (auto height = start; height <= top; ++height)
     {
@@ -105,7 +105,7 @@ bool CLASS::scan_silent(const stopper& cancel,
     }
 
     std::sort(runs.begin(), runs.end());
-    std_vector<run_t> merged{};
+    std::vector<run_t> merged{};
     for (const auto& [low, high]: runs)
     {
         if (!merged.empty() && low <= add1(merged.back().second))
@@ -147,8 +147,9 @@ bool CLASS::scan_silent(const stopper& cancel,
     BC_ASSERT(first <= last && last <= store_.scan.count());
     constexpr size_t chunk = power2(16_size);
     const auto policy = poolstl::execution::par_if(store_.turbo());
-    std_vector<std_vector<size_t>> rows(ceilinged_divide(last - first, chunk));
-    std_vector<size_t> chunks(rows.size());
+    const auto segments = ceilinged_divide(last - first, chunk);
+    std::vector<std::vector<size_t>> rows(segments);
+    std::vector<size_t> chunks(rows.size());
     std::iota(chunks.begin(), chunks.end(), zero);
     std::for_each(policy, chunks.cbegin(), chunks.cend(),
         [&](size_t index) NOEXCEPT
@@ -166,16 +167,16 @@ bool CLASS::scan_silent(const stopper& cancel,
         return false;
 
     size_t count{};
-    std_vector<size_t> offsets(rows.size());
+    std::vector<size_t> offsets(rows.size());
     for (size_t index{}; index < rows.size(); ++index)
     {
         offsets.at(index) = count;
         count += rows.at(index).size();
     }
 
-    std_vector<correlate_t> correlates(count);
-    std_vector<point_t> points(count);
-    std_vector<outputs_t> outs(count);
+    std::vector<correlate_t> correlates(count);
+    std::vector<point_t> points(count);
+    std::vector<outputs_t> outs(count);
     std::for_each(policy, chunks.cbegin(), chunks.cend(),
         [&](size_t index) NOEXCEPT
         {
@@ -664,7 +665,7 @@ code CLASS::compute_silents(const stopper& cancel, bool& used_gpu,
     // Bank prefixes are contiguous, so scan prefix rows are at same offsets
     // from allocation, and each tx writes only its own.
     std::atomic_bool failed{};
-    std_vector<size_t> indexes(txs);
+    std::vector<size_t> indexes(txs);
     std::iota(indexes.begin(), indexes.end(), zero);
     const auto put = [&](size_t tx) NOEXCEPT
     {

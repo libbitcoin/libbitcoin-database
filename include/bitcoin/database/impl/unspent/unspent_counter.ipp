@@ -38,7 +38,7 @@ TEMPLATE
 code CLASS::count(unspent_totals& out,
     const difference_set& set) const NOEXCEPT
 {
-    std_vector<unspent_totals> totals(spans_.count());
+    std::vector<unspent_totals> totals(spans_.count());
     const auto ec = spans_.for_each(set,
         [&](size_t index, size_t begin, size_t end) NOEXCEPT
         {
