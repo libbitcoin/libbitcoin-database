@@ -61,7 +61,7 @@ code CLASS::set_code(std::vector<point>& twins, const accessors& ptrs,
     // Point elements set into same rows following tx set, below.
     // Caller's ins accessor guards raw sequence writes against remap.
     if (!store_.ins.sequence.put(fks.ins_fk,
-        table::ins_sequence::put_view{ {}, fks.in_fk, fks.tx_fk, tx }))
+        table::ins_sequence::put_view{ {}, fks.in_fk, fks.tx_fk, tx, prune }))
         return error::tx_ins_put;
 
     // Contiguously store output links (preallocated, rows shared with address

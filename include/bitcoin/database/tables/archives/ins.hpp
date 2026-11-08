@@ -194,8 +194,10 @@ struct ins_sequence
                 sink.write_little_endian<tx::integer, tx::size>(parent_fk);
 
                 // Calculate next corresponding input fk from serialized size.
+                // pruned: (zero ins, zero wits), otherwise:
                 // (script + witness + sequence + point) - (sequence + point)
-                in_fk += (in->serialized_size(true) - sequence_ins_size);
+                in_fk += prune_ ? two :
+                    (in->serialized_size(true) - sequence_ins_size);
             });
 
             BC_ASSERT(!sink || sink.get_write_position() == count() * minrow);
@@ -205,6 +207,7 @@ struct ins_sequence
         const in::integer input_fk{};
         const tx::integer parent_fk{};
         const system::chain::transaction& tx_{};
+        const bool prune_{};
     };
 
     struct put_view
@@ -239,7 +242,7 @@ struct ins_sequence
                     sink.write_little_endian<tx::integer, tx::size>(parent_fk);
 
                     // Advance by size stored in input table for this input.
-                    in_fk += variable_size(bytes) + bytes +
+                    in_fk += prune_ ? two : variable_size(bytes) + bytes +
                         tx_.read_witness_size(wsource);
                 }
             }
@@ -257,7 +260,8 @@ struct ins_sequence
                     sink.write_little_endian<tx::integer, tx::size>(parent_fk);
 
                     // Advance by size stored in input table for this input.
-                    in_fk += variable_size(bytes) + bytes + variable_size(zero);
+                    in_fk += prune_ ? two : variable_size(bytes) + bytes +
+                        variable_size(zero);
                 }
             }
 
@@ -269,6 +273,7 @@ struct ins_sequence
         const in::integer input_fk{};
         const tx::integer parent_fk{};
         const system::chain::view::transaction& tx_;
+        const bool prune_{};
     };
 
     struct wire_sequence

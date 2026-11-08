@@ -226,4 +226,33 @@ BC_AUTO_TEST_CASE(query_wire_writer__set_block_view__pooling_malleated_tx__writt
     BC_REQUIRE_EQUAL(pointer->transactions_ptr()->back()->hash(true), malleated.hash(true));
 }
 
+BC_AUTO_TEST_CASE(query_wire_writer__set_block_view__pruned_multiple_inputs__inputs_emptied)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_CHECK(!store.create(test::events_handler));
+    BC_CHECK(query.initialize(test::genesis));
+    const system::chain::block block{ test::block1a.header(), { *test::block3a.transactions_ptr()->front(), *test::block1a.transactions_ptr()->front() } };
+    BC_CHECK(query.set(block.header(), test::context, {}, false));
+    const system::chain::view::block view{ block.to_data(true), true };
+    BC_CHECK(view.is_valid());
+    BC_CHECK_EQUAL(query.set_code(view, false, false, true), error::success);
+    BC_CHECK(query.set(test::block2a, test::context, {}, false, false));
+
+    const auto& expected = *block.transactions_ptr()->back()->inputs_ptr();
+    const auto inputs = query.get_inputs(2, true);
+    BC_REQUIRE(inputs);
+    BC_REQUIRE_EQUAL(inputs->size(), expected.size());
+    for (size_t index{}; index < expected.size(); ++index)
+    {
+        const auto& input = *inputs->at(index);
+        BC_CHECK(input.point() == expected.at(index)->point());
+        BC_CHECK_EQUAL(input.sequence(), expected.at(index)->sequence());
+        BC_CHECK(input.script().ops().empty());
+        BC_CHECK(input.witness().stack().empty());
+    }
+}
+
 BC_AUTO_TEST_SUITE_END()
