@@ -131,6 +131,7 @@ struct BCD_API envelope
     uint32_t bip9_version_bit0{};
     uint32_t bip9_version_bit1{};
     uint32_t bip9_version_bit2{};
+    uint32_t bip9_version_bit3{};
     uint32_t bip9_version_base{};
     uint32_t bip16_activation_time{};
     size_t bip34_activation_threshold{};
@@ -143,7 +144,7 @@ struct BCD_API envelope
     system::chain::chain_state::deployment bip9_bit0_deployment{};
     system::chain::chain_state::deployment bip9_bit1_deployment{};
     system::chain::chain_state::deployment bip9_bit2_deployment{};
-    system::chain::chain_state::deployment bip54_deployment{};
+    system::chain::chain_state::deployment bip9_bit3_deployment{};
     system::chain::checkpoint top_checkpoint{};
     system::chain::checkpoint milestone{};
     system::chain::script signet_challenge{};

@@ -79,7 +79,7 @@ namespace schema {
 /// 4.0.33.0 Pruned flags merged into the tx and txs heavy sizes.
 /// 4.0.34.0 Pool top in the envelope.
 /// 4.0.35.0 Pool totals weight in place of virtual size.
-/// 4.0.36.0 One bip54 deployment in the envelope.
+/// 4.0.36.0 Bip9 bit3 version and deployment, deployments without bit.
 constexpr std::array<uint32_t, 4> version{ 4, 0, 36, 0 };
 
 /// The oldest store schema migrated to version.
