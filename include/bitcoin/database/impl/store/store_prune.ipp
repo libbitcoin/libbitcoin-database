@@ -136,8 +136,14 @@ code CLASS::compact(const event_handler& handler) NOEXCEPT
     if (!pool.enabled() || is_zero(pool.count().value))
         return error::success;
 
+    // Cells are of pool top, so are of archive when it is confirmed top.
+    query<CLASS> writer{ *this };
+    const auto top = get_pool_top();
+    const auto current = !top.is_terminal() &&
+        top == writer.to_top_confirmed();
+
     retentions keep{};
-    if (!retain_pool(keep))
+    if (!(current ? retain_cells(keep) : retain_pool(keep)))
         return error::compact_retain;
 
     using rows_t = table::pool::link::integer;
@@ -150,7 +156,8 @@ code CLASS::compact(const event_handler& handler) NOEXCEPT
         });
 
     if (rows == pool.count().value && inputs == spends.count().value)
-        return error::success;
+        return current || writer.set_pool_index() ? error::success :
+            error::compact_index;
 
     code ec{ error::success };
     const auto restage = [&](auto& table, table_t body, bool staged) NOEXCEPT
@@ -176,7 +183,6 @@ code CLASS::compact(const event_handler& handler) NOEXCEPT
         handler(event_t::prune_table, table_t::pool_index_head);
         handler(event_t::prune_table, table_t::spends_index_head);
 
-        query<CLASS> writer{ *this };
         if (!pool.clear())
             ec = error::compact_clear;
         else if (!move_spends(keep))
@@ -208,16 +214,10 @@ code CLASS::compact(const event_handler& handler) NOEXCEPT
 }
 
 // protected
-// Retained records in row order (record is first of its key). Cells are
-// of the pool top, so are of the archive when it is the confirmed top.
+// Retained records in row order (record is first of its key).
 TEMPLATE
 bool CLASS::retain_pool(retentions& out) NOEXCEPT
 {
-    const query<CLASS> reader{ *this };
-    const auto top = get_pool_top();
-    if (!top.is_terminal() && top == reader.to_top_confirmed())
-        return retain_cells(out);
-
     const auto end = pool.count().value;
     for (pool_link::integer row{}; row < end; ++row)
     {
