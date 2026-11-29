@@ -227,7 +227,8 @@ code CLASS::get_confirmable_fees(fee_rates& out) const NOEXCEPT
 // is included, and value of an outcome is the sum of a weight of each member:
 // what it receives less what it spends. Rival spenders are of one component,
 // as is a row with its descendants, so a receipt is of at most one. Component
-// over the limit funds none, or each.
+// over the limit funds none and spends each confirmed, or funds each and
+// spends none.
 TEMPLATE
 code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
     const pool_receipts& receipts, size_t maximum_outcomes) const NOEXCEPT
@@ -338,6 +339,8 @@ code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
             for (const auto& next: items)
                 if (next.pooled)
                     fund(best, next.value);
+                else
+                    spend(worst, next.value);
 
             continue;
         }
