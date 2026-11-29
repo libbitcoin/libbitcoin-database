@@ -127,6 +127,68 @@ bool envelope::migrate_4_0_34_to_4_0_35(data_chunk& data) NOEXCEPT
     return true;
 }
 
+// Five bip54 deployments become one, of their flags and the configured bit.
+bool envelope::migrate_4_0_35_to_4_0_36(data_chunk& data,
+    const envelope& configured) NOEXCEPT
+{
+    constexpr size_t forks = 28;
+    constexpr size_t fixed = 4 * sizeof(uint32_t) + sizeof(uint8_t) +
+        forks + sizeof(uint64_t) + 15 * sizeof(uint32_t);
+    constexpr size_t sizes = 7;
+    constexpr size_t preceding = 3;
+    constexpr size_t replaced = 5;
+
+    read::bytes::copy source{ data };
+    const auto read_deployment = [&]() NOEXCEPT
+    {
+        chain::chain_state::deployment out{};
+        out.bit = source.read_little_endian<uint32_t>();
+        out.flags = source.read_little_endian<uint32_t>();
+        out.start = source.read_little_endian<uint32_t>();
+        out.timeout = source.read_little_endian<uint32_t>();
+        out.threshold = source.read_size();
+        out.activation_height = source.read_size();
+        out.speedy = to_bool(source.read_byte());
+        return out;
+    };
+
+    source.skip_bytes(fixed);
+    for (size_t size{}; size < sizes; ++size)
+        source.read_size();
+
+    for (size_t deployment{}; deployment < preceding; ++deployment)
+        read_deployment();
+
+    const auto start = source.get_read_position();
+    auto bip54 = read_deployment();
+    for (size_t deployment{}; deployment < sub1(replaced); ++deployment)
+        bip54.flags |= read_deployment().flags;
+
+    const auto end = source.get_read_position();
+    if (!source)
+        return false;
+
+    bip54.bit = configured.bip54_deployment.bit;
+    data_chunk record(4 * sizeof(uint32_t) + sizeof(uint8_t) +
+        variable_size(bip54.threshold) +
+        variable_size(bip54.activation_height));
+
+    write::bytes::copy sink{ record };
+    sink.write_little_endian<uint32_t>(bip54.bit);
+    sink.write_little_endian<uint32_t>(bip54.flags);
+    sink.write_little_endian<uint32_t>(bip54.start);
+    sink.write_little_endian<uint32_t>(bip54.timeout);
+    sink.write_variable(bip54.threshold);
+    sink.write_variable(bip54.activation_height);
+    sink.write_byte(to_int<uint8_t>(bip54.speedy));
+
+    const auto first = std::next(data.begin(), start);
+    data.erase(first, std::next(data.begin(), end));
+    data.insert(std::next(data.begin(), start), record.begin(), record.end());
+    set_schema(data, { 4, 0, 36, 0 });
+    return true;
+}
+
 bool envelope::migrate_step(data_chunk& data,
     const envelope& configured) NOEXCEPT
 {
@@ -148,6 +210,9 @@ bool envelope::migrate_step(data_chunk& data,
 
     if (schema == config::version{ 4, 0, 34, 0 })
         return migrate_4_0_34_to_4_0_35(data);
+
+    if (schema == config::version{ 4, 0, 35, 0 })
+        return migrate_4_0_35_to_4_0_36(data, configured);
 
     return false;
 }
@@ -220,11 +285,7 @@ string_list envelope::apply(system::settings& bitcoin, settings& database,
     assign(bitcoin.bip9_bit0_deployment, bip9_bit0_deployment, "bip9_bit0_deployment");
     assign(bitcoin.bip9_bit1_deployment, bip9_bit1_deployment, "bip9_bit1_deployment");
     assign(bitcoin.bip9_bit2_deployment, bip9_bit2_deployment, "bip9_bit2_deployment");
-    assign(bitcoin.bip54_timewarp_deployment, bip54_timewarp_deployment, "bip54_timewarp_deployment");
-    assign(bitcoin.bip54_timespan_deployment, bip54_timespan_deployment, "bip54_timespan_deployment");
-    assign(bitcoin.bip54_sigops_deployment, bip54_sigops_deployment, "bip54_sigops_deployment");
-    assign(bitcoin.bip54_txsize_deployment, bip54_txsize_deployment, "bip54_txsize_deployment");
-    assign(bitcoin.bip54_coinbase_deployment, bip54_coinbase_deployment, "bip54_coinbase_deployment");
+    assign(bitcoin.bip54_deployment, bip54_deployment, "bip54_deployment");
     assign(bitcoin.milestone, milestone, "milestone");
     assign(bitcoin.signet_challenge, signet_challenge, "signet_challenge");
 
@@ -283,11 +344,7 @@ envelope::envelope(const system::settings& bitcoin, const settings& database,
     bip9_bit0_deployment(bitcoin.bip9_bit0_deployment),
     bip9_bit1_deployment(bitcoin.bip9_bit1_deployment),
     bip9_bit2_deployment(bitcoin.bip9_bit2_deployment),
-    bip54_timewarp_deployment(bitcoin.bip54_timewarp_deployment),
-    bip54_timespan_deployment(bitcoin.bip54_timespan_deployment),
-    bip54_sigops_deployment(bitcoin.bip54_sigops_deployment),
-    bip54_txsize_deployment(bitcoin.bip54_txsize_deployment),
-    bip54_coinbase_deployment(bitcoin.bip54_coinbase_deployment),
+    bip54_deployment(bitcoin.bip54_deployment),
     top_checkpoint(bitcoin.top_checkpoint()),
     milestone(bitcoin.milestone),
     signet_challenge(bitcoin.signet_challenge),
@@ -385,11 +442,7 @@ bool envelope::from_data(reader& source) NOEXCEPT
     bip9_bit0_deployment = read_deployment();
     bip9_bit1_deployment = read_deployment();
     bip9_bit2_deployment = read_deployment();
-    bip54_timewarp_deployment = read_deployment();
-    bip54_timespan_deployment = read_deployment();
-    bip54_sigops_deployment = read_deployment();
-    bip54_txsize_deployment = read_deployment();
-    bip54_coinbase_deployment = read_deployment();
+    bip54_deployment = read_deployment();
 
     const auto read_checkpoint = [&]() NOEXCEPT
     {
@@ -513,11 +566,7 @@ bool envelope::to_data(flipper& sink) const NOEXCEPT
     write_deployment(bip9_bit0_deployment);
     write_deployment(bip9_bit1_deployment);
     write_deployment(bip9_bit2_deployment);
-    write_deployment(bip54_timewarp_deployment);
-    write_deployment(bip54_timespan_deployment);
-    write_deployment(bip54_sigops_deployment);
-    write_deployment(bip54_txsize_deployment);
-    write_deployment(bip54_coinbase_deployment);
+    write_deployment(bip54_deployment);
 
     const auto write_checkpoint = [&](const chain::checkpoint& in) NOEXCEPT
     {
@@ -618,11 +667,7 @@ size_t envelope::serialized_size() const NOEXCEPT
         deployment_size(bip9_bit0_deployment) +
         deployment_size(bip9_bit1_deployment) +
         deployment_size(bip9_bit2_deployment) +
-        deployment_size(bip54_timewarp_deployment) +
-        deployment_size(bip54_timespan_deployment) +
-        deployment_size(bip54_sigops_deployment) +
-        deployment_size(bip54_txsize_deployment) +
-        deployment_size(bip54_coinbase_deployment) +
+        deployment_size(bip54_deployment) +
         checkpoint_size(top_checkpoint) +
         checkpoint_size(milestone) +
         signet_challenge.serialized_size(true);

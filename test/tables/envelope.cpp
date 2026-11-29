@@ -22,7 +22,7 @@ BC_AUTO_TEST_SUITE(envelope_tests)
 
 using namespace system;
 
-constexpr auto default_size = 618_size;
+constexpr auto default_size = 542_size;
 
 static data_chunk to_chunk(const envelope& instance)
 {
@@ -52,7 +52,7 @@ BC_AUTO_TEST_CASE(envelope__serialized_size__default__expected)
 BC_AUTO_TEST_CASE(envelope__to_data__default__expected_version)
 {
     const envelope instance{};
-    BC_REQUIRE_EQUAL(instance.schema, system::config::version(4, 0, 35, 0));
+    BC_REQUIRE_EQUAL(instance.schema, system::config::version(4, 0, 36, 0));
     BC_REQUIRE_EQUAL(to_chunk(instance).front(), schema::version.front());
 }
 
@@ -223,15 +223,12 @@ BC_AUTO_TEST_CASE(envelope__construct__mainnet__expected)
     BC_REQUIRE_EQUAL(instance.bip9_bit1_deployment.threshold, 1916u);
     BC_REQUIRE(instance.forks.bip341);
     BC_REQUIRE(instance.forks.bip54_timewarp);
-    BC_REQUIRE_EQUAL(instance.bip54_timewarp_deployment.threshold, 0u);
     BC_REQUIRE(instance.forks.bip54_timespan);
-    BC_REQUIRE_EQUAL(instance.bip54_timespan_deployment.threshold, 0u);
     BC_REQUIRE(instance.forks.bip54_sigops);
-    BC_REQUIRE_EQUAL(instance.bip54_sigops_deployment.threshold, 0u);
     BC_REQUIRE(instance.forks.bip54_txsize);
-    BC_REQUIRE_EQUAL(instance.bip54_txsize_deployment.threshold, 0u);
     BC_REQUIRE(instance.forks.bip54_coinbase);
-    BC_REQUIRE_EQUAL(instance.bip54_coinbase_deployment.threshold, 0u);
+    BC_REQUIRE_EQUAL(instance.bip54_deployment.bit, 3u);
+    BC_REQUIRE_EQUAL(instance.bip54_deployment.threshold, 0u);
     BC_REQUIRE(instance.provide_filters);
     BC_REQUIRE_EQUAL(instance.interval_depth, configuration.interval_depth);
     BC_REQUIRE_EQUAL(instance.header_buckets, configuration.header.buckets);
@@ -429,6 +426,7 @@ BC_AUTO_TEST_CASE(envelope__migrate_step__4_0_31__stepwise_expected)
 {
     envelope configured{};
     configured.require_witness = true;
+    configured.bip54_deployment = system::settings{ chain::selection::mainnet }.bip54_deployment;
     auto data = test::envelope_4_0_31;
     BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 31, 0));
 
@@ -452,6 +450,11 @@ BC_AUTO_TEST_CASE(envelope__migrate_step__4_0_31__stepwise_expected)
     BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 35, 0));
     BC_REQUIRE_EQUAL(data.size(), test::envelope_4_0_31.size() + 4u);
 
+    // 4.0.35 -> 4.0.36 (four 19 byte deployments removed)
+    BC_REQUIRE(envelope::migrate_step(data, configured));
+    BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 36, 0));
+    BC_REQUIRE_EQUAL(data.size(), test::envelope_4_0_31.size() + 4u - 4u * 19u);
+
     // compiled
     BC_REQUIRE(envelope::get_schema(data) == envelope::compiled);
     BC_REQUIRE(!envelope::migrate_step(data, configured));
@@ -464,6 +467,7 @@ BC_AUTO_TEST_CASE(envelope__migrate_step__4_0_31__stepwise_expected)
     BC_REQUIRE(!out.limited_blocks);
     BC_REQUIRE_EQUAL(out.silent_start_height, 42u);
     BC_REQUIRE_EQUAL(out.pool_top, schema::header::link::terminal);
+    BC_REQUIRE(out.bip54_deployment == configured.bip54_deployment);
 }
 
 BC_AUTO_TEST_CASE(envelope__migrate_4_0_30_to_4_0_31__schema_only)
@@ -515,6 +519,12 @@ BC_AUTO_TEST_CASE(envelope__migrate_4_0_34_to_4_0_35__schema_only)
     expected.at(8) = 35;
     BC_REQUIRE(envelope::migrate_4_0_34_to_4_0_35(data));
     BC_REQUIRE(data == expected);
+}
+
+BC_AUTO_TEST_CASE(envelope__migrate_4_0_35_to_4_0_36__short__false)
+{
+    data_chunk data(100);
+    BC_REQUIRE(!envelope::migrate_4_0_35_to_4_0_36(data, envelope{}));
 }
 
 BC_AUTO_TEST_CASE(envelope__migrate__4_0_30__compiled)

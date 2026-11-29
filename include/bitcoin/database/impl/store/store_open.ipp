@@ -169,6 +169,9 @@ code CLASS::put_envelope(const database::envelope& stored) NOEXCEPT
         system::possible_narrow_cast<integer>(count - size)).is_terminal())
         return error::disk_full;
 
+    if ((count < size) && !envelope.truncate(count))
+        return error::verify_table;
+
     return envelope.put(zero, record) ? error::success : error::verify_table;
 }
 
@@ -268,6 +271,10 @@ code CLASS::migrate(system::config::version& original,
                 ec = migrate_4_0_34_to_4_0_35(stored, configured, handler);
                 schema = { 4, 0, 35, 0 };
             }
+            else if (schema == system::config::version{ 4, 0, 35, 0 })
+            {
+                schema = { 4, 0, 36, 0 };
+            }
             else
             {
                 ec = error::schema_version;
@@ -332,6 +339,9 @@ code CLASS::purge_snapshots() NOEXCEPT
     return error::success;
 }
 
+// Table steps read and write through the compiled table definitions, not those
+// of the step's own schema. A structural change to a table that a step reads
+// or creates requires a dedicated reader of the prior structure in that step.
 TEMPLATE
 code CLASS::migrate_4_0_30_to_4_0_31(database::envelope& stored,
     const database::envelope& configured,
