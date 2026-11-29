@@ -1162,10 +1162,6 @@ public:
     code get_confirmed_balance(const stopper& cancel, uint64_t& out,
         const hash_digest& key, size_t limit, bool turbo=false) const NOEXCEPT;
 
-    /// Address outputs of confirmable txs, each with its confirmable spenders.
-    code get_unconfirmed_receipts(const stopper& cancel, pool_receipts& out,
-        const hash_digest& key, size_t limit) const NOEXCEPT;
-
     /// Confirmed totals, and receipts with a confirmable tx or spender.
     code get_address_totals(const stopper& cancel, address_totals& confirmed,
         pool_receipts& unconfirmed, const hash_digest& key,

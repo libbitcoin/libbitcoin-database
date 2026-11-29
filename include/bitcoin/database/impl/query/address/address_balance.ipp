@@ -50,52 +50,6 @@ code CLASS::get_confirmed_balance(const stopper& cancel, uint64_t& out,
     return error::success;
 }
 
-// Output spent by a confirmed tx is not a receipt.
-TEMPLATE
-code CLASS::get_unconfirmed_receipts(const stopper& cancel,
-    pool_receipts& out, const hash_digest& key, size_t limit) const NOEXCEPT
-{
-    out.clear();
-    output_links outs{};
-    tx_links parents{};
-    outs_link cursor{};
-    if (const auto ec = to_address_outputs(cancel, cursor, outs, parents, key,
-        limit))
-        return ec;
-
-    for (size_t index{}; index < outs.size(); ++index)
-    {
-        if (cancel)
-            return error::query_canceled;
-
-        const auto& link = outs.at(index);
-        const auto& parent = parents.at(index);
-        if (!is_confirmable_tx(parent))
-            continue;
-
-        auto spent = false;
-        pool_receipt receipt{ to_pool_row(parent).value };
-        for (const auto& in: to_spenders(link))
-        {
-            const auto spender = to_input_tx(in);
-            const auto state = get_tx_state(spender);
-            spent |= (state == tx_state::confirmed);
-            if (state == tx_state::confirmable)
-                receipt.spenders.push_back(to_pool_row(spender).value);
-        }
-
-        if (spent)
-            continue;
-
-        if (!get_value(receipt.value, link))
-            return error::integrity;
-
-        out.push_back(std::move(receipt));
-    }
-
-    return error::success;
-}
-
 // server/esplora
 // Confirmed output spent by a confirmed tx is not a receipt.
 TEMPLATE
