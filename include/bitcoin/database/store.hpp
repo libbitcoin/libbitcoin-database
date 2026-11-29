@@ -211,6 +211,7 @@ protected:
     /// Retain the pool records of txs that can yet confirm (open helpers).
     code compact(const event_handler& handler) NOEXCEPT;
     bool retain_pool(retentions& out) NOEXCEPT;
+    bool retain_cells(retentions& out) NOEXCEPT;
     bool is_retained(bool& out, const tx_link& link,
         const retentions& kept) NOEXCEPT;
     bool move_spends(retentions& keep) NOEXCEPT;

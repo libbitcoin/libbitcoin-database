@@ -657,6 +657,27 @@ BC_AUTO_TEST_CASE(query_address__get_spenders_history__unconfirmable__empty)
     BC_REQUIRE(query.get_spenders_history(parent.hash(false), 0).empty());
 }
 
+BC_AUTO_TEST_CASE(query_address__get_spenders_history__rival_of_confirmed__confirmed_only)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto rival = test::to_pay(test::genesis_coinbase(), 2u);
+    const auto spender = test::to_pay(test::genesis_coinbase(), 3u);
+    BC_REQUIRE(test::archive_pool(query, rival));
+    BC_REQUIRE(!test::archive_confirm(query, spender).is_terminal());
+
+    const auto histories = query.get_spenders_history(test::genesis_coinbase(), 0);
+    BC_REQUIRE_EQUAL(histories.size(), 1u);
+    BC_REQUIRE_EQUAL(histories.front().tx.hash(), spender.hash(false));
+    BC_REQUIRE_EQUAL(histories.front().tx.height(), 1u);
+}
+
 // duplicate instances (one tx archived twice, only one instance associated)
 
 BC_AUTO_TEST_CASE(query_address__get_tx_history__duplicate_instances__same_entry)

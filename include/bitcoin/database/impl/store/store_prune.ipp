@@ -208,10 +208,16 @@ code CLASS::compact(const event_handler& handler) NOEXCEPT
 }
 
 // protected
-// Retained records in row order (record is first of its key).
+// Retained records in row order (record is first of its key). Cells are
+// of the pool top, so are of the archive when it is the confirmed top.
 TEMPLATE
 bool CLASS::retain_pool(retentions& out) NOEXCEPT
 {
+    const query<CLASS> reader{ *this };
+    const auto top = get_pool_top();
+    if (!top.is_terminal() && top == reader.to_top_confirmed())
+        return retain_cells(out);
+
     const auto end = pool.count().value;
     for (pool_link::integer row{}; row < end; ++row)
     {
@@ -224,6 +230,124 @@ bool CLASS::retain_pool(retentions& out) NOEXCEPT
             return false;
 
         if (!keep)
+            continue;
+
+        table::pool_edge edge{};
+        if (!pool.edges.get(row, edge))
+            return false;
+
+        out.push_back({ row, edge.spends_fk, edge.inputs });
+    }
+
+    return true;
+}
+
+// protected
+// Tx retained if its cell is not boundary nor absent for a lost cause (a
+// confirmed rival or spender, or pooled again), and no pooled parent is
+// dropped. Parent may follow its child, so each row resolves its parents.
+TEMPLATE
+bool CLASS::retain_cells(retentions& out) NOEXCEPT
+{
+    using namespace system;
+    using algorithm = system::pool::algorithm;
+    using parents = table::spends::get_refs::parents;
+    using prevout = table::prevout::slab_get;
+    using row_t = pool_link::integer;
+    using rows_t = std::vector<row_t>;
+    enum class state : uint8_t
+    {
+        unknown, pending, retained, dropped, confirmed
+    };
+    constexpr auto lost = bit_or(bit_or(algorithm::rivaled,
+        algorithm::conflicted), algorithm::purged);
+
+    const auto end = pool.count().value;
+    std::vector<state> states(end);
+
+    // State of row by its cell, else pending on its pooled parents.
+    const auto expand = [&](state& to, rows_t& pooled, row_t row) NOEXCEPT
+    {
+        const auto cell = pool_index.cells.at(row);
+        if (algorithm::is_boundary(cell))
+        {
+            to = state::confirmed;
+            return true;
+        }
+
+        const tx_link tx{ pool.get_key(row) };
+        if ((pool.first(tx) != row) || (algorithm::is_absent(cell) &&
+            is_nonzero(bit_and(cell, lost))))
+        {
+            to = state::dropped;
+            return true;
+        }
+
+        table::pool_edge edge{};
+        if (!pool.edges.get(row, edge))
+            return false;
+
+        parents spent(edge.inputs);
+        table::spends::get_refs run{ {}, spent };
+        if (!spends.get(edge.spends_fk, run))
+            return false;
+
+        to = state::pending;
+        for (const auto merged: spent)
+        {
+            const tx_link parent{ prevout::output_tx_fk(merged) };
+            const auto fk = pool.first(parent);
+            if (!fk.is_terminal())
+                pooled.push_back(fk.value);
+        }
+
+        return true;
+    };
+
+    std::vector<std::pair<row_t, rows_t>> stack{};
+    for (row_t start{}; start < end; ++start)
+    {
+        if (states.at(start) != state::unknown)
+            continue;
+
+        stack.push_back({ start, {} });
+        while (!stack.empty())
+        {
+            const auto row = stack.back().first;
+            auto& own = states.at(row);
+            if (own == state::unknown)
+            {
+                rows_t pooled{};
+                if (!expand(own, pooled, row))
+                    return false;
+
+                stack.back().second = pooled;
+                for (const auto parent: pooled)
+                    if (states.at(parent) == state::unknown)
+                        stack.push_back({ parent, {} });
+
+                continue;
+            }
+
+            if (own == state::pending)
+            {
+                const auto& pooled = stack.back().second;
+                const auto dropped = std::ranges::any_of(pooled,
+                    [&](row_t parent) NOEXCEPT
+                    {
+                        return states.at(parent) == state::dropped;
+                    });
+
+                own = dropped ? state::dropped : state::retained;
+            }
+
+            stack.pop_back();
+        }
+    }
+
+    for (row_t row{}; row < end; ++row)
+    {
+        if (states.at(row) != state::retained)
             continue;
 
         table::pool_edge edge{};
