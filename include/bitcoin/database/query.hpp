@@ -1066,6 +1066,7 @@ public:
     bool set_prevouts(const header_link& link, const block& block) NOEXCEPT;
     bool set_prevouts(const header_link& link, const prevout_spends& spends,
         const tx_links& conflicts) NOEXCEPT;
+    bool is_cached_prevouts(const header_link& link) const NOEXCEPT;
 
     bool get_branch(header_states& branch, const hash_digest& hash) const NOEXCEPT;
     bool get_work(uint256_t& work, const header_states& states) const NOEXCEPT;

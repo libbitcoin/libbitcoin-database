@@ -62,6 +62,34 @@ BC_AUTO_TEST_CASE(query_consensus__set_prevouts__spending_block__true)
     BC_REQUIRE(query.set_prevouts(2, test::block_spend_1a));
 }
 
+BC_AUTO_TEST_CASE(query_consensus__is_cached_prevouts__coinbase_and_spend_set__true)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+    BC_REQUIRE(query.set(test::block1a, context{ 0, 1, 0 }, {}, false, false));
+    BC_REQUIRE(query.set_strong(1));
+    BC_REQUIRE(query.set(test::block_coinbase_spend_1a, context{ 0, 2, 0 }, {}, false, false));
+    BC_REQUIRE(query.set_prevouts(2, test::block_coinbase_spend_1a));
+    BC_REQUIRE(query.is_cached_prevouts(2));
+}
+
+BC_AUTO_TEST_CASE(query_consensus__is_cached_prevouts__coinbase_and_spend_unset__false)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+    BC_REQUIRE(query.set(test::block1a, context{ 0, 1, 0 }, {}, false, false));
+    BC_REQUIRE(query.set(test::block_coinbase_spend_1a, context{ 0, 2, 0 }, {}, false, false));
+    BC_REQUIRE(!query.is_cached_prevouts(2));
+}
+
 BC_AUTO_TEST_CASE(query_consensus__set_prevouts__coinbase_and_spend__true)
 {
     settings settings{ test::database_settings() };
