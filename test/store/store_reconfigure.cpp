@@ -51,7 +51,7 @@ static settings reconfigure_settings(const system::settings& bitcoin,
 
 // Blocks one through three, each candidate, confirmed, valid and confirmable.
 static bool reconfigure_chain(query_t& query,
-    const system::settings& bitcoin) NOEXCEPT
+    const system::settings& bitcoin, bool milestone=false) NOEXCEPT
 {
     if (!query.initialize(test::genesis))
         return false;
@@ -64,7 +64,7 @@ static bool reconfigure_chain(query_t& query,
 
         const system::chain::chain_state state{ *parent, block->header(), bitcoin };
         if (!query.set(*block, state.context(), state.cumulative_work(),
-            false, false))
+            milestone, false))
             return false;
 
         const auto link = query.to_header(block->hash());
@@ -165,6 +165,44 @@ BC_AUTO_TEST_CASE(store__reconfigure__bip16_added__gained_from_activation)
     BC_REQUIRE(query_.is_confirmable(2));
     BC_REQUIRE(query_.is_strong_block(1));
     BC_REQUIRE(!query_.is_strong_block(2));
+    BC_REQUIRE(!instance.close(test::events));
+}
+
+BC_AUTO_TEST_CASE(store__reconfigure__bip16_added_milestoned__gained_not_popped)
+{
+    auto bitcoin = reconfigure_bitcoin();
+    bitcoin.forks.bip16 = false;
+    const auto configuration = reconfigure_settings(bitcoin);
+    store_t instance{ configuration };
+    query_t query_{ instance };
+    BC_REQUIRE(!instance.create(test::events));
+    BC_REQUIRE(reconfigure_chain(query_, bitcoin, true));
+
+    bitcoin.forks.bip16 = true;
+    BC_REQUIRE(!instance.reconfigure(bitcoin, test::events));
+    BC_REQUIRE_EQUAL(reconfigure_rules(query_, 3), base_rules | bip30_rule | bip16_rule);
+    BC_REQUIRE_EQUAL(query_.get_top_confirmed(), 3u);
+    BC_REQUIRE(query_.is_validated(3));
+    BC_REQUIRE(query_.is_strong_block(3));
+    BC_REQUIRE(!instance.close(test::events));
+}
+
+BC_AUTO_TEST_CASE(store__reconfigure__bip341_added_milestoned__popped_unscanned)
+{
+    auto bitcoin = reconfigure_bitcoin();
+    bitcoin.bip9_bit2_deployment.start = system::chain::chain_state::deployment::always_active;
+    bitcoin.forks.bip341 = false;
+    const auto configuration = reconfigure_settings(bitcoin);
+    store_t instance{ configuration };
+    query_t query_{ instance };
+    BC_REQUIRE(!instance.create(test::events));
+    BC_REQUIRE(reconfigure_chain(query_, bitcoin, true));
+
+    bitcoin.forks.bip341 = true;
+    BC_REQUIRE(!instance.reconfigure(bitcoin, test::events));
+    BC_REQUIRE(is_zero(query_.get_top_confirmed()));
+    BC_REQUIRE(!is_scanned(query_.get_block_state(1)));
+    BC_REQUIRE(query_.is_validated(1));
     BC_REQUIRE(!instance.close(test::events));
 }
 

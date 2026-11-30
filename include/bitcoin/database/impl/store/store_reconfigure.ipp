@@ -230,7 +230,6 @@ code CLASS::apply_forks(const reflags& changes, const activations& activated,
         flags::bip342_rule | flags::bip54_sigops_rule |
         flags::bip54_txsize_rule | flags::bip54_coinbase_rule;
 
-    constexpr auto revisit = validation | confirmation | scanning;
     query<CLASS> writer{ *this };
 
     auto confirmed_height = max_size_t;
@@ -247,6 +246,11 @@ code CLASS::apply_forks(const reflags& changes, const activations& activated,
 
         if (change.failed && writer.is_candidate_header(link))
             candidate_height = std::min(candidate_height, height);
+
+        // A bypassed block is not validated, so only its scan is revisited.
+        const auto bypass = is_bypass(writer.get_block_state(link));
+        const auto revisit = bypass ? scanning :
+            validation | confirmation | scanning;
 
         if ((change.failed || is_nonzero(bit_and(change.gained, revisit))) &&
             writer.is_confirmed_block(link))
