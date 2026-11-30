@@ -191,12 +191,12 @@
     <ClCompile Include="..\..\..\..\test\store\store_events.cpp" />
     <ClCompile Include="..\..\..\..\test\store\store_open.cpp" />
     <ClCompile Include="..\..\..\..\test\store\store_open_load.cpp" />
-    <ClCompile Include="..\..\..\..\test\store\store_prune.cpp" />
     <ClCompile Include="..\..\..\..\test\store\store_reload.cpp" />
     <ClCompile Include="..\..\..\..\test\store\store_report.cpp" />
     <ClCompile Include="..\..\..\..\test\store\store_restore.cpp" />
     <ClCompile Include="..\..\..\..\test\store\store_snapshot.cpp" />
     <ClCompile Include="..\..\..\..\test\store\store_tables.cpp" />
+    <ClCompile Include="..\..\..\..\test\store\store_trim.cpp" />
     <ClCompile Include="..\..\..\..\test\store\store_unload_close.cpp" />
     <ClCompile Include="..\..\..\..\test\tables\archives\header.cpp" />
     <ClCompile Include="..\..\..\..\test\tables\archives\input.cpp" />

@@ -327,9 +327,6 @@
     <ClCompile Include="..\..\..\..\test\store\store_open_load.cpp">
       <Filter>src\store</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\..\..\test\store\store_prune.cpp">
-      <Filter>src\store</Filter>
-    </ClCompile>
     <ClCompile Include="..\..\..\..\test\store\store_reload.cpp">
       <Filter>src\store</Filter>
     </ClCompile>
@@ -343,6 +340,9 @@
       <Filter>src\store</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\test\store\store_tables.cpp">
+      <Filter>src\store</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\..\..\test\store\store_trim.cpp">
       <Filter>src\store</Filter>
     </ClCompile>
     <ClCompile Include="..\..\..\..\test\store\store_unload_close.cpp">
