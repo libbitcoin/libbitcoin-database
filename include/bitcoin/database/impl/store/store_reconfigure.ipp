@@ -118,8 +118,7 @@ code CLASS::evaluate_forks(reflags& out, activations& activated,
     const auto mask = bit_or(added, removed);
     const auto interval = bitcoin.retargeting_interval();
     const auto evaluate = [&](bool& failed, const state& current,
-        const chain::header& header, const header_link& link,
-        bool accept) NOEXCEPT
+        const chain::header& header, const header_link& link) NOEXCEPT
     {
         context stored{};
         if (!reader.get_context(stored, link))
@@ -131,7 +130,7 @@ code CLASS::evaluate_forks(reflags& out, activations& activated,
         const auto lost = bit_and(removed,
             bit_and(flags, bit_not(current.flags())));
 
-        failed = failed || (accept && is_nonzero(added) &&
+        failed = failed || (is_nonzero(added) &&
             header.accept(current.context(), interval));
 
         if (failed || is_nonzero(bit_or(gained, lost)))
@@ -154,13 +153,14 @@ code CLASS::evaluate_forks(reflags& out, activations& activated,
         if (!candidate_header)
             return error::reconfigure_evaluate;
 
+        // Genesis context is not that of its chain state, and never changes.
         const auto previous = current->flags();
         if (is_nonzero(height))
+        {
             current = to_shared<state>(*current, *candidate_header, bitcoin);
-
-        if (!evaluate(failed, *current, *candidate_header, link,
-            is_nonzero(height)))
-            return error::reconfigure_evaluate;
+            if (!evaluate(failed, *current, *candidate_header, link))
+                return error::reconfigure_evaluate;
+        }
 
         // Flags activated together are stored together.
         const auto gained = bit_and(current->flags(), bit_not(previous));
@@ -181,7 +181,7 @@ code CLASS::evaluate_forks(reflags& out, activations& activated,
                         return error::reconfigure_evaluate;
 
                     fork = to_shared<state>(*fork, *child, bitcoin);
-                    if (!evaluate(invalid, *fork, *child, fk, true))
+                    if (!evaluate(invalid, *fork, *child, fk))
                         return error::reconfigure_evaluate;
                 }
             }

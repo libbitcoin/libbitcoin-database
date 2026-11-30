@@ -436,6 +436,7 @@ BC_AUTO_TEST_CASE(store__reconfigure__bip30_added__state_unchanged)
     bitcoin.forks.bip30 = true;
     BC_REQUIRE(!instance.reconfigure(bitcoin, test::events));
     BC_REQUIRE(instance.get_envelope().forks.bip30);
+    BC_REQUIRE_EQUAL(reconfigure_rules(query_, 0), 0u);
     BC_REQUIRE_EQUAL(reconfigure_rules(query_, 1), base_rules | bip30_rule);
     BC_REQUIRE_EQUAL(reconfigure_rules(query_, 3), base_rules | bip30_rule | bip16_rule);
     BC_REQUIRE_EQUAL(query_.get_top_confirmed(), 3u);
