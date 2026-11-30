@@ -78,8 +78,9 @@ template <typename Integer, if_unsigned_integer<Integer>>
 constexpr CLASS& CLASS::operator+=(Integer offset) NOEXCEPT
 {
     // An actual row cannot be terminal, so the sum must be less than terminal.
-    BC_ASSERT(!system::is_add_overflow<integer>(value, offset));
-    BC_ASSERT(system::is_lesser(system::add<integer>(value, offset), terminal));
+    using great [[maybe_unused]] = to_greater_type<integer, Integer>;
+    BC_ASSERT(!system::is_add_overflow<great>(value, offset));
+    BC_ASSERT(system::is_lesser(system::add<great>(value, offset), terminal));
     value = system::add<integer>(value, offset);
     return *this;
 }

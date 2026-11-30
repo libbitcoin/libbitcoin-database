@@ -236,17 +236,19 @@ include_bitcoin_database_impl_store_HEADERS = \
     ${srcdir}/../../include/bitcoin/database/impl/store/store.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_backup.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_close.ipp \
+    ${srcdir}/../../include/bitcoin/database/impl/store/store_compact.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_create.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_dump.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_events.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_open.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_open_load.ipp \
-    ${srcdir}/../../include/bitcoin/database/impl/store/store_prune.ipp \
+    ${srcdir}/../../include/bitcoin/database/impl/store/store_reconfigure.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_reload.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_report.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_restore.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_snapshot.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_tables.ipp \
+    ${srcdir}/../../include/bitcoin/database/impl/store/store_trim.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_unload_close.ipp
 
 include_bitcoin_database_impl_unspentdir = \
@@ -518,12 +520,13 @@ test_libbitcoin_database_test_SOURCES = \
     ${srcdir}/../../test/store/store_events.cpp \
     ${srcdir}/../../test/store/store_open.cpp \
     ${srcdir}/../../test/store/store_open_load.cpp \
-    ${srcdir}/../../test/store/store_prune.cpp \
+    ${srcdir}/../../test/store/store_reconfigure.cpp \
     ${srcdir}/../../test/store/store_reload.cpp \
     ${srcdir}/../../test/store/store_report.cpp \
     ${srcdir}/../../test/store/store_restore.cpp \
     ${srcdir}/../../test/store/store_snapshot.cpp \
     ${srcdir}/../../test/store/store_tables.cpp \
+    ${srcdir}/../../test/store/store_trim.cpp \
     ${srcdir}/../../test/store/store_unload_close.cpp \
     ${srcdir}/../../test/tables/envelope.cpp \
     ${srcdir}/../../test/tables/archives/header.cpp \

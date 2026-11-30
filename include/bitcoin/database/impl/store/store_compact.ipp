@@ -16,113 +16,15 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-#ifndef LIBBITCOIN_DATABASE_STORE_PRUNE_IPP
-#define LIBBITCOIN_DATABASE_STORE_PRUNE_IPP
+#ifndef LIBBITCOIN_DATABASE_STORE_COMPACT_IPP
+#define LIBBITCOIN_DATABASE_STORE_COMPACT_IPP
 
-#include <chrono>
 #include <numeric>
 #include <unordered_set>
 #include <bitcoin/database/define.hpp>
 
 namespace libbitcoin {
 namespace database {
-
-// public
-TEMPLATE
-code CLASS::prune(const event_handler& handler) NOEXCEPT
-{
-    // Transactor lock generally only covers writes, but here prevout reads must
-    // also be guarded, as body shrinks and head is cleared.
-    while (!transactor_mutex_.try_lock_for(std::chrono::seconds(1)))
-    {
-        handler(event_t::wait_lock, table_t::store);
-    }
-
-    code ec{ error::success };
-
-    // Prevouts resettable if all candidates confirmed (fork is candidate top).
-    if (!query<CLASS>{ *this }.is_coalesced())
-    {
-        ec = error::not_coalesced;
-    }
-    else
-    {
-        handler(event_t::prune_table, table_t::prevout_head);
-
-        // nullify table head, set reference body count to zero.
-        // If snapshot from this state fails previous snapshot remains valid.
-        // Batch tables drop at start and under lock after verify (not here).
-        if (!prevout.clear())
-            ec = error::prune_table;
-
-        // Snapshot with nullified head and zero body count.
-        // 'prune' parameter signals not to reset body count.
-        // Success deletes pre-prune snapshot (trim strands nothing).
-        if (!ec)
-            ec = snapshot(handler, true);
-
-        // Reclaim logical extent (the snapshot remains valid on failure).
-        if (!ec)
-        {
-            handler(event_t::prune_table, table_t::prevout_body);
-            if (!prevout_body_.truncate(0))
-                ec = error::prune_table;
-        }
-
-        if (!ec)
-        {
-            // Reclaim disk space to logical extent.
-            handler(event_t::unload_file, table_t::prevout_body);
-            if (!ec) ec = prevout_body_.shrink();
-            handler(event_t::load_file, table_t::prevout_body);
-
-            handler(event_t::unload_file, table_t::ecdsa0_body);
-            if (!ec) ec = ecdsa0_body_.shrink();
-            handler(event_t::load_file, table_t::ecdsa0_body);
-            handler(event_t::unload_file, table_t::ecdsa1_body);
-            if (!ec) ec = ecdsa1_body_.shrink();
-            handler(event_t::load_file, table_t::ecdsa1_body);
-
-            handler(event_t::unload_file, table_t::schnorr0_body);
-            if (!ec) ec = schnorr0_body_.shrink();
-            handler(event_t::load_file, table_t::schnorr0_body);
-            handler(event_t::unload_file, table_t::schnorr1_body);
-            if (!ec) ec = schnorr1_body_.shrink();
-            handler(event_t::load_file, table_t::schnorr1_body);
-
-            handler(event_t::unload_file, table_t::silent0_body);
-            if (!ec) ec = silent0_body_.shrink();
-            handler(event_t::load_file, table_t::silent0_body);
-            handler(event_t::unload_file, table_t::silent1_body);
-            if (!ec) ec = silent1_body_.shrink();
-            handler(event_t::load_file, table_t::silent1_body);
-
-            handler(event_t::unload_file, table_t::silent0_prefix_body);
-            if (!ec) ec = silent0_prefix_body_.shrink();
-            handler(event_t::load_file, table_t::silent0_prefix_body);
-            handler(event_t::unload_file, table_t::silent1_prefix_body);
-            if (!ec) ec = silent1_prefix_body_.shrink();
-            handler(event_t::load_file, table_t::silent1_prefix_body);
-
-            handler(event_t::unload_file, table_t::prevalid0_body);
-            if (!ec) ec = prevalid0_body_.shrink();
-            handler(event_t::load_file, table_t::prevalid0_body);
-            handler(event_t::unload_file, table_t::prevalid1_body);
-            if (!ec) ec = prevalid1_body_.shrink();
-            handler(event_t::load_file, table_t::prevalid1_body);
-
-            handler(event_t::unload_file, table_t::presilent0_body);
-            if (!ec) ec = presilent0_body_.shrink();
-            handler(event_t::load_file, table_t::presilent0_body);
-            handler(event_t::unload_file, table_t::presilent1_body);
-            if (!ec) ec = presilent1_body_.shrink();
-            handler(event_t::load_file, table_t::presilent1_body);
-        }
-    }
-
-    transactor_mutex_.unlock();
-    return ec;
-}
 
 // protected
 // Each kept record moves down to row of its rank, as do its
@@ -175,13 +77,13 @@ code CLASS::compact(const event_handler& handler) NOEXCEPT
 
     if (!ec)
     {
-        handler(event_t::prune_table, table_t::pool_head);
-        handler(event_t::prune_table, table_t::pool_body);
-        handler(event_t::prune_table, table_t::spends_body);
-        handler(event_t::prune_table, table_t::wtxid_head);
-        handler(event_t::prune_table, table_t::wtxid_body);
-        handler(event_t::prune_table, table_t::pool_index_head);
-        handler(event_t::prune_table, table_t::spends_index_head);
+        handler(event_t::compact_table, table_t::pool_head);
+        handler(event_t::compact_table, table_t::pool_body);
+        handler(event_t::compact_table, table_t::spends_body);
+        handler(event_t::compact_table, table_t::wtxid_head);
+        handler(event_t::compact_table, table_t::wtxid_body);
+        handler(event_t::compact_table, table_t::pool_index_head);
+        handler(event_t::compact_table, table_t::spends_index_head);
 
         if (!pool.clear())
             ec = error::compact_clear;

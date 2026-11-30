@@ -38,13 +38,17 @@ enum class event_t
 
     wait_lock,
     flush_body,
-    prune_table,
+    trim_table,
+    compact_table,
     backup_table,
     copy_header,
     archive_snapshot,
 
     restore_table,
-    recover_snapshot
+    recover_snapshot,
+
+    migrate_table,
+    advance_table
 };
 
 } // namespace database

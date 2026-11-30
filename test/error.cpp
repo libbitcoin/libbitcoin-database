@@ -450,13 +450,13 @@ BC_AUTO_TEST_CASE(error_t__code__close_table__true_expected_message)
     BC_REQUIRE_EQUAL(ec.message(), "failed to close table");
 }
 
-BC_AUTO_TEST_CASE(error_t__code__prune_table__true_expected_message)
+BC_AUTO_TEST_CASE(error_t__code__trim_table__true_expected_message)
 {
-    constexpr auto value = error::prune_table;
+    constexpr auto value = error::trim_table;
     const auto ec = code(value);
     BC_REQUIRE(ec);
     BC_REQUIRE(ec == value);
-    BC_REQUIRE_EQUAL(ec.message(), "failed to prune table");
+    BC_REQUIRE_EQUAL(ec.message(), "failed to trim table");
 }
 
 BC_AUTO_TEST_CASE(error_t__code__backup_table__true_expected_message)
@@ -915,6 +915,51 @@ BC_AUTO_TEST_CASE(error_t__code__compact_count__true_expected_message)
     BC_REQUIRE(ec);
     BC_REQUIRE(ec == value);
     BC_REQUIRE_EQUAL(ec.message(), "compact_count");
+}
+
+BC_AUTO_TEST_CASE(error_t__code__reconfigure_witness__true_expected_message)
+{
+    constexpr auto value = error::reconfigure_witness;
+    const auto ec = code(value);
+    BC_REQUIRE(ec);
+    BC_REQUIRE(ec == value);
+    BC_REQUIRE_EQUAL(ec.message(), "witness forks require witness");
+}
+
+BC_AUTO_TEST_CASE(error_t__code__reconfigure_evaluate__true_expected_message)
+{
+    constexpr auto value = error::reconfigure_evaluate;
+    const auto ec = code(value);
+    BC_REQUIRE(ec);
+    BC_REQUIRE(ec == value);
+    BC_REQUIRE_EQUAL(ec.message(), "reconfigure_evaluate");
+}
+
+BC_AUTO_TEST_CASE(error_t__code__reconfigure_pop__true_expected_message)
+{
+    constexpr auto value = error::reconfigure_pop;
+    const auto ec = code(value);
+    BC_REQUIRE(ec);
+    BC_REQUIRE(ec == value);
+    BC_REQUIRE_EQUAL(ec.message(), "reconfigure_pop");
+}
+
+BC_AUTO_TEST_CASE(error_t__code__reconfigure_pool__true_expected_message)
+{
+    constexpr auto value = error::reconfigure_pool;
+    const auto ec = code(value);
+    BC_REQUIRE(ec);
+    BC_REQUIRE(ec == value);
+    BC_REQUIRE_EQUAL(ec.message(), "reconfigure_pool");
+}
+
+BC_AUTO_TEST_CASE(error_t__code__reconfigure_write__true_expected_message)
+{
+    constexpr auto value = error::reconfigure_write;
+    const auto ec = code(value);
+    BC_REQUIRE(ec);
+    BC_REQUIRE(ec == value);
+    BC_REQUIRE_EQUAL(ec.message(), "reconfigure_write");
 }
 
 BC_AUTO_TEST_SUITE_END()

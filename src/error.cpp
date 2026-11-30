@@ -89,7 +89,7 @@ DEFINE_ERROR_T_MESSAGE_MAP(error)
     { schema_version, "store schema version mismatch" },
     { create_table, "failed to create table" },
     { close_table, "failed to close table" },
-    { prune_table, "failed to prune table" },
+    { trim_table, "failed to trim table" },
     { backup_table, "failed to backup table" },
     { restore_table, "failed to restore table" },
     { verify_table, "failed to verify table" },
@@ -159,7 +159,14 @@ DEFINE_ERROR_T_MESSAGE_MAP(error)
     { compact_truncate, "compact_truncate" },
     { compact_wtxid, "compact_wtxid" },
     { compact_index, "compact_index" },
-    { compact_count, "compact_count" }
+    { compact_count, "compact_count" },
+
+    // fork reconfiguration
+    { reconfigure_witness, "witness forks require witness" },
+    { reconfigure_evaluate, "reconfigure_evaluate" },
+    { reconfigure_pop, "reconfigure_pop" },
+    { reconfigure_pool, "reconfigure_pool" },
+    { reconfigure_write, "reconfigure_write" }
 };
 
 DEFINE_ERROR_T_CATEGORY(error, "database", "database code")

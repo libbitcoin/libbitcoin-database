@@ -717,6 +717,9 @@
     <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_close.ipp">
       <Filter>include\bitcoin\database\impl\store</Filter>
     </None>
+    <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_compact.ipp">
+      <Filter>include\bitcoin\database\impl\store</Filter>
+    </None>
     <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_create.ipp">
       <Filter>include\bitcoin\database\impl\store</Filter>
     </None>
@@ -732,7 +735,7 @@
     <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_open_load.ipp">
       <Filter>include\bitcoin\database\impl\store</Filter>
     </None>
-    <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_prune.ipp">
+    <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_reconfigure.ipp">
       <Filter>include\bitcoin\database\impl\store</Filter>
     </None>
     <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_reload.ipp">
@@ -748,6 +751,9 @@
       <Filter>include\bitcoin\database\impl\store</Filter>
     </None>
     <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_tables.ipp">
+      <Filter>include\bitcoin\database\impl\store</Filter>
+    </None>
+    <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_trim.ipp">
       <Filter>include\bitcoin\database\impl\store</Filter>
     </None>
     <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_unload_close.ipp">

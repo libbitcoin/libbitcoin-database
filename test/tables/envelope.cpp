@@ -595,4 +595,38 @@ BC_AUTO_TEST_CASE(envelope__from_data__filters_witness__round_trip)
     BC_REQUIRE(out.require_witness);
 }
 
+BC_AUTO_TEST_CASE(envelope__get_changes__soft_forks__added_and_removed)
+{
+    const system::settings bitcoin{ chain::selection::mainnet };
+    auto stored = bitcoin.forks;
+    auto configured = bitcoin.forks;
+    stored.bip16 = false;
+    configured.bip341 = false;
+    configured.retarget = false;
+
+    uint32_t added{};
+    uint32_t removed{};
+    envelope::get_changes(added, removed, stored, configured);
+    BC_REQUIRE_EQUAL(added, chain::flags::bip16_rule);
+    BC_REQUIRE_EQUAL(removed, chain::flags::bip341_rule);
+}
+
+BC_AUTO_TEST_CASE(envelope__set_changes__soft_and_hard_forks__soft_configured)
+{
+    const system::settings bitcoin{ chain::selection::mainnet };
+    auto configured = bitcoin.forks;
+    configured.bip16 = false;
+    configured.retarget = false;
+
+    const auto out = envelope::set_changes(bitcoin.forks, configured);
+    BC_REQUIRE(!out.bip16);
+    BC_REQUIRE(out.retarget);
+}
+
+BC_AUTO_TEST_CASE(envelope__to_names__rules__expected)
+{
+    const string_list expected{ "bip16", "bip54_sigops" };
+    BC_REQUIRE(envelope::to_names(chain::flags::bip16_rule | chain::flags::bip54_sigops_rule | chain::flags::retarget) == expected);
+}
+
 BC_AUTO_TEST_SUITE_END()

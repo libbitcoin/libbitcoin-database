@@ -95,7 +95,7 @@ enum error_t : uint8_t
     /// tables
     create_table,
     close_table,
-    prune_table,
+    trim_table,
     backup_table,
     restore_table,
     verify_table,
@@ -165,7 +165,14 @@ enum error_t : uint8_t
     compact_truncate,
     compact_wtxid,
     compact_index,
-    compact_count
+    compact_count,
+
+    /// fork reconfiguration
+    reconfigure_witness,
+    reconfigure_evaluate,
+    reconfigure_pop,
+    reconfigure_pool,
+    reconfigure_write
 };
 
 // No current need for error_code equivalence mapping.

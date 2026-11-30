@@ -132,9 +132,9 @@ code CLASS::reload(const typename Store::event_handler& handler) const NOEXCEPT
 }
 
 TEMPLATE
-code CLASS::prune(const typename Store::event_handler& handler) const NOEXCEPT
+code CLASS::trim(const typename Store::event_handler& handler) const NOEXCEPT
 {
-    return store_.prune(handler);
+    return store_.trim(handler);
 }
 
 TEMPLATE

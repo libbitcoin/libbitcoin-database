@@ -114,7 +114,7 @@ BC_AUTO_TEST_CASE(query_consensus__get_block_state__confirmable__associated_conf
     BC_REQUIRE(query.set_block_confirmable(1));
     BC_REQUIRE_EQUAL(query.get_block_state(1), block_state::associated | block_state::confirmable | block_state::scanned);
     BC_REQUIRE(query.is_confirmable(1));
-    BC_REQUIRE(query.is_validated(1));
+    BC_REQUIRE(!query.is_validated(1));
 }
 
 BC_AUTO_TEST_CASE(query_consensus__get_block_state__valid__associated_valid)

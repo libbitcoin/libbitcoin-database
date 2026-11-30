@@ -1221,7 +1221,7 @@ BC_AUTO_TEST_CASE(hashmap__record_body_count__two_backup__two)
     BC_REQUIRE(!instance.get_fault());
 }
 
-BC_AUTO_TEST_CASE(hashmap__record_body_count__two_backup_prune__zero)
+BC_AUTO_TEST_CASE(hashmap__record_body_count__two_backup_trim__zero)
 {
     data_chunk head(head_size, 0xff);
     auto body = base16_chunk("1122334455667788990011223344556677889911223344556677889900112233445566778899");

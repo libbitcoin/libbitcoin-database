@@ -43,7 +43,7 @@ code CLASS::get_prevouts(point_sets& sets, size_t points,
     cache.spends.resize(points);
     const auto prevout = to_prevout(link);
 
-    // Transactor required for prevout read because of pruning.
+    // Transactor required for prevout read because of trimming.
     // ========================================================================
     {
         const auto scope = get_transactor();
@@ -120,7 +120,7 @@ bool CLASS::set_prevouts(const header_link& link,
 TEMPLATE
 bool CLASS::is_cached_prevouts(const header_link& link) const NOEXCEPT
 {
-    // Transactor required for prevout read because of pruning.
+    // Transactor required for prevout read because of trimming.
     // ========================================================================
     const auto scope = get_transactor();
 

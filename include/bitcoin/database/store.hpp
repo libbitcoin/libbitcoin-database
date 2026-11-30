@@ -52,6 +52,9 @@ public:
     static const event_map events;
     static const table_map tables;
 
+    /// Rows of a table processed between advance_table events of a long step.
+    static constexpr size_t progress_interval = 100'000;
+
     /// Construct a store from settings.
     store(const settings& config) NOEXCEPT;
 
@@ -69,11 +72,15 @@ public:
         const database::envelope& configured,
         const event_handler& handler) NOEXCEPT;
 
-    /// Prune prunable tables (from loaded, leaves loaded).
-    code prune(const event_handler& handler) NOEXCEPT;
+    /// Bring stored soft forks to those configured (from loaded, leaves loaded).
+    code reconfigure(const system::settings& configured,
+        const event_handler& handler) NOEXCEPT;
+
+    /// Trim cache tables (from loaded, leaves loaded).
+    code trim(const event_handler& handler) NOEXCEPT;
 
     /// Snapshot the set of tables (from loaded, leaves loaded).
-    code snapshot(const event_handler& handler, bool prune=false) NOEXCEPT;
+    code snapshot(const event_handler& handler, bool trim=false) NOEXCEPT;
 
     /// Restore the most recent snapshot (from closed, leaves loaded).
     code restore(const event_handler& handler) NOEXCEPT;
@@ -176,7 +183,7 @@ protected:
     code put_envelope(const database::envelope& stored) NOEXCEPT;
 
     /// Snapshot helpers.
-    code backup(const event_handler& handler, bool prune=false) NOEXCEPT;
+    code backup(const event_handler& handler, bool trim=false) NOEXCEPT;
     code dump(const path& folder, const event_handler& handler) NOEXCEPT;
     code purge_snapshots() NOEXCEPT;
 
@@ -197,6 +204,35 @@ protected:
         const event_handler& handler) NOEXCEPT;
     code get_pruned(bool& pruned,
         const table::transaction::record& record) const NOEXCEPT;
+
+    /// A header by the rules it gains and loses, failed if it or an ancestor
+    /// does not satisfy a rule gained.
+    struct reflag
+    {
+        header_link::integer link;
+        uint32_t gained;
+        uint32_t lost;
+        bool failed;
+    };
+
+    /// A candidate header by the rules activated and deactivated at it.
+    struct reactivation
+    {
+        header_link::integer link;
+        uint32_t gained;
+        uint32_t lost;
+    };
+
+    using reflags = std::vector<reflag>;
+    using activations = std::vector<reactivation>;
+
+    /// Reconfigure helpers (store loaded).
+    code evaluate_forks(reflags& out, activations& activated,
+        const system::settings& bitcoin, uint32_t added, uint32_t removed,
+        const event_handler& handler) NOEXCEPT;
+    code apply_forks(const reflags& changes, const activations& activated,
+        uint32_t added, uint32_t removed,
+        const event_handler& handler) NOEXCEPT;
 
     /// A retained pool record, by its row and spends.
     struct retention
@@ -511,7 +547,8 @@ BC_PUSH_WARNING(NO_THROW_IN_NOEXCEPT)
 // Public methods.
 #include <bitcoin/database/impl/store/store_create.ipp>
 #include <bitcoin/database/impl/store/store_open.ipp>
-#include <bitcoin/database/impl/store/store_prune.ipp>
+#include <bitcoin/database/impl/store/store_reconfigure.ipp>
+#include <bitcoin/database/impl/store/store_trim.ipp>
 #include <bitcoin/database/impl/store/store_snapshot.ipp>
 #include <bitcoin/database/impl/store/store_restore.ipp>
 #include <bitcoin/database/impl/store/store_reload.ipp>
@@ -520,6 +557,7 @@ BC_PUSH_WARNING(NO_THROW_IN_NOEXCEPT)
 
 // Protected methods.
 #include <bitcoin/database/impl/store/store_open_load.ipp>
+#include <bitcoin/database/impl/store/store_compact.ipp>
 #include <bitcoin/database/impl/store/store_unload_close.ipp>
 #include <bitcoin/database/impl/store/store_backup.ipp>
 #include <bitcoin/database/impl/store/store_dump.ipp>

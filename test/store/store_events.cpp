@@ -24,7 +24,7 @@ BC_FIXTURE_TEST_SUITE(store_tests, test::directory_setup_fixture)
 
 BC_AUTO_TEST_CASE(store__events__each_event__named)
 {
-    const auto count = add1(static_cast<size_t>(event_t::recover_snapshot));
+    const auto count = add1(static_cast<size_t>(event_t::advance_table));
     BC_REQUIRE_EQUAL(store<database::mmap>::events.size(), count);
 }
 

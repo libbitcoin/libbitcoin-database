@@ -38,13 +38,17 @@ const CLASS::event_map CLASS::events
 
     { event_t::wait_lock, "wait_lock" },
     { event_t::flush_body, "flush_body" },
-    { event_t::prune_table, "prune_table" },
+    { event_t::trim_table, "trim_table" },
+    { event_t::compact_table, "compact_table" },
     { event_t::backup_table, "backup_table" },
     { event_t::copy_header, "copy_header" },
     { event_t::archive_snapshot, "archive_snapshot" },
 
     { event_t::restore_table, "restore_table" },
-    { event_t::recover_snapshot, "recover_snapshot" }
+    { event_t::recover_snapshot, "recover_snapshot" },
+
+    { event_t::migrate_table, "migrate_table" },
+    { event_t::advance_table, "advance_table" }
 };
 
 } // namespace database

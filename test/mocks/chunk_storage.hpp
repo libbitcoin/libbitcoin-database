@@ -60,21 +60,21 @@ public:
     /// Scalar construction (is_one(columns)): single backing.
     chunk_storages(std::optional<uint8_t> fill={}) NOEXCEPT
         requires (is_one(columns))
-      : alias_{}, paths_{ path{ "test" } }, logical_{}, fill_{ fill }
+      : alias_{}, logical_{}, paths_{ path{ "test" } }, fill_{ fill }
     {
     }
 
     chunk_storages(system::data_chunk& reference,
         std::optional<uint8_t> fill={}) NOEXCEPT requires (is_one(columns))
-      : alias_{ &reference }, paths_{ path{ "test" } },
-        logical_{ reference.size() }, fill_{ fill }
+      : alias_{ &reference }, logical_{ reference.size() },
+        paths_{ path{ "test" } }, fill_{ fill }
     {
     }
 
     chunk_storages(const path& filename,
         const database::storage_settings& settings={}, bool=true,
         bool=false, bool=false) NOEXCEPT requires (is_one(columns))
-      : alias_{}, paths_{ filename }, logical_{}, fill_{ settings.fill },
+      : alias_{}, logical_{}, paths_{ filename }, fill_{ settings.fill },
         zeroed_{ settings.zeroed }
     {
     }
@@ -83,7 +83,7 @@ public:
     chunk_storages(const paths& filenames,
         const database::storage_settings& settings={}, bool=true,
         bool=false, bool=false) NOEXCEPT requires (columns > one)
-      : alias_{}, paths_{ filenames }, logical_{}, fill_{ settings.fill },
+      : alias_{}, logical_{}, paths_{ filenames }, fill_{ settings.fill },
         zeroed_{ settings.zeroed }
     {
     }

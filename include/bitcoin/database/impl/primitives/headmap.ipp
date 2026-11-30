@@ -70,7 +70,7 @@ bool CLASS::backup(bool) NOEXCEPT
 TEMPLATE
 bool CLASS::restore() NOEXCEPT
 {
-    // Content is fully restored with the head, so there is nothing to prune.
+    // Content is fully restored with the head, so there is nothing to trim.
     return verify();
 }
 

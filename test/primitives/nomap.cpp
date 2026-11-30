@@ -587,7 +587,7 @@ BC_AUTO_TEST_CASE(nomap__record_body_count__two_backup__two)
     BC_REQUIRE(!instance.get_fault());
 }
 
-BC_AUTO_TEST_CASE(nomap__record_body_count__two_backup_prune__zero)
+BC_AUTO_TEST_CASE(nomap__record_body_count__two_backup_trim__zero)
 {
     auto head = base16_chunk("0200000000");
     auto body = base16_chunk("1234567812345678");
