@@ -778,10 +778,10 @@ code CLASS::read_envelope(database::envelope& stored) NOEXCEPT
         return error::fault_lock;
     }
 
-    // Heads are not intact under flush lock, so schema is of the snapshot.
+    // Heads are not intact under flush lock, so envelope is of the snapshot.
     if (flush_lock_.is_locked())
     {
-        const auto failed = read_snapshot(stored.schema);
+        const auto failed = read_snapshot(stored);
         transactor_mutex_.unlock();
         return failed ? failed : error::flush_lock;
     }
@@ -818,15 +818,16 @@ code CLASS::read_envelope(database::envelope& stored) NOEXCEPT
     return ec;
 }
 
-// Schema of the snapshot that restore recovers, compiled if none or empty.
+// Envelope of the snapshot that restore recovers, schema only if not compiled.
+// Schema is compiled if the snapshot is empty or missing.
 TEMPLATE
-code CLASS::read_snapshot(system::config::version& version) NOEXCEPT
+code CLASS::read_snapshot(database::envelope& stored) NOEXCEPT
 {
     const auto primary = configuration_.path / schema::dir::primary;
     const auto secondary = configuration_.path / schema::dir::secondary;
-    version = database::envelope::compiled;
+    stored.schema = database::envelope::compiled;
     if (!file::is_directory(primary) && !file::is_directory(secondary))
-        return error::success;
+        return error::missing_snapshot;
 
     const auto& folder = file::is_directory(primary) ? primary : secondary;
     Storage<one> envelope_head
@@ -841,8 +842,14 @@ code CLASS::read_snapshot(system::config::version& version) NOEXCEPT
     if (!ec && !is_zero(snapshot.head_size()))
     {
         table::envelope::raw raw{};
-        if (snapshot.get(zero, raw))
-            version = database::envelope::get_schema(raw.data);
+        table::envelope::record record{};
+        if (!snapshot.get(zero, raw))
+            ec = error::verify_table;
+        else if (database::envelope::get_schema(raw.data) !=
+            database::envelope::compiled)
+            stored.schema = database::envelope::get_schema(raw.data);
+        else if (snapshot.get(zero, record))
+            stored = record.envelope;
         else
             ec = error::verify_table;
     }
