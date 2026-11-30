@@ -41,11 +41,11 @@ static system::settings reconfigure_bitcoin() NOEXCEPT
 }
 
 static settings reconfigure_settings(const system::settings& bitcoin,
-    bool witness=true) NOEXCEPT
+    bool witness=true, uint32_t silent=max_uint32) NOEXCEPT
 {
     settings out{ test::database_settings() };
     out.path = TEST_DIRECTORY;
-    out.envelope = { bitcoin, out, false, false, witness, max_uint32 };
+    out.envelope = { bitcoin, out, false, false, witness, silent };
     return out;
 }
 
@@ -187,12 +187,12 @@ BC_AUTO_TEST_CASE(store__reconfigure__bip16_added_milestoned__gained_not_popped)
     BC_REQUIRE(!instance.close(test::events));
 }
 
-BC_AUTO_TEST_CASE(store__reconfigure__bip341_added_milestoned__popped_unscanned)
+BC_AUTO_TEST_CASE(store__reconfigure__bip341_added_milestoned_silent__popped_unscanned)
 {
     auto bitcoin = reconfigure_bitcoin();
     bitcoin.bip9_bit2_deployment.start = system::chain::chain_state::deployment::always_active;
     bitcoin.forks.bip341 = false;
-    const auto configuration = reconfigure_settings(bitcoin);
+    const auto configuration = reconfigure_settings(bitcoin, true, 0);
     store_t instance{ configuration };
     query_t query_{ instance };
     BC_REQUIRE(!instance.create(test::events));
@@ -345,12 +345,12 @@ BC_AUTO_TEST_CASE(store__reconfigure__bip68_added__unvalidated_unconfirmable)
     BC_REQUIRE(!instance.close(test::events));
 }
 
-BC_AUTO_TEST_CASE(store__reconfigure__bip341_added__unscanned)
+BC_AUTO_TEST_CASE(store__reconfigure__bip341_added_silent__unscanned)
 {
     auto bitcoin = reconfigure_bitcoin();
     bitcoin.bip9_bit2_deployment.start = system::chain::chain_state::deployment::always_active;
     bitcoin.forks.bip341 = false;
-    const auto configuration = reconfigure_settings(bitcoin);
+    const auto configuration = reconfigure_settings(bitcoin, true, 0);
     store_t instance{ configuration };
     query_t query_{ instance };
     BC_REQUIRE(!instance.create(test::events));
@@ -364,6 +364,43 @@ BC_AUTO_TEST_CASE(store__reconfigure__bip341_added__unscanned)
     BC_REQUIRE(!is_scanned(query_.get_block_state(3)));
     BC_REQUIRE(!query_.is_validated(1));
     BC_REQUIRE(query_.is_confirmable(1));
+    BC_REQUIRE(!instance.close(test::events));
+}
+
+BC_AUTO_TEST_CASE(store__reconfigure__bip341_added_milestoned_unsilent__scanned_not_popped)
+{
+    auto bitcoin = reconfigure_bitcoin();
+    bitcoin.bip9_bit2_deployment.start = system::chain::chain_state::deployment::always_active;
+    bitcoin.forks.bip341 = false;
+    const auto configuration = reconfigure_settings(bitcoin);
+    store_t instance{ configuration };
+    query_t query_{ instance };
+    BC_REQUIRE(!instance.create(test::events));
+    BC_REQUIRE(reconfigure_chain(query_, bitcoin, true));
+
+    bitcoin.forks.bip341 = true;
+    BC_REQUIRE(!instance.reconfigure(bitcoin, test::events));
+    BC_REQUIRE_EQUAL(query_.get_top_confirmed(), 3u);
+    BC_REQUIRE(is_scanned(query_.get_block_state(1)));
+    BC_REQUIRE(!instance.close(test::events));
+}
+
+BC_AUTO_TEST_CASE(store__reconfigure__bip341_added_silent_above__scanned_below)
+{
+    auto bitcoin = reconfigure_bitcoin();
+    bitcoin.bip9_bit2_deployment.start = system::chain::chain_state::deployment::always_active;
+    bitcoin.forks.bip341 = false;
+    const auto configuration = reconfigure_settings(bitcoin, true, 3);
+    store_t instance{ configuration };
+    query_t query_{ instance };
+    BC_REQUIRE(!instance.create(test::events));
+    BC_REQUIRE(reconfigure_chain(query_, bitcoin, true));
+
+    bitcoin.forks.bip341 = true;
+    BC_REQUIRE(!instance.reconfigure(bitcoin, test::events));
+    BC_REQUIRE_EQUAL(query_.get_top_confirmed(), 2u);
+    BC_REQUIRE(is_scanned(query_.get_block_state(2)));
+    BC_REQUIRE(!is_scanned(query_.get_block_state(3)));
     BC_REQUIRE(!instance.close(test::events));
 }
 

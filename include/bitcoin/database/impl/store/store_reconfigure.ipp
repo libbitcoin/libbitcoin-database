@@ -248,9 +248,11 @@ code CLASS::apply_forks(const reflags& changes, const activations& activated,
             candidate_height = std::min(candidate_height, height);
 
         // A bypassed block is not validated, so only its scan is revisited.
+        const auto scan = height >= envelope_.silent_start_height ?
+            scanning : 0u;
         const auto bypass = is_bypass(writer.get_block_state(link));
-        const auto revisit = bypass ? scanning :
-            validation | confirmation | scanning;
+        const auto revisit = bypass ? scan :
+            validation | confirmation | scan;
 
         if ((change.failed || is_nonzero(bit_and(change.gained, revisit))) &&
             writer.is_confirmed_block(link))
@@ -336,7 +338,9 @@ code CLASS::apply_forks(const reflags& changes, const activations& activated,
                 clear = bit_or<uint8_t>(clear, block_state::confirmable);
         }
 
-        if (is_nonzero(bit_and(change.gained, scanning)))
+        // Silent payments are indexed from the start height.
+        if (is_nonzero(bit_and(change.gained, scanning)) &&
+            record.ctx.height >= envelope_.silent_start_height)
             clear = bit_or<uint8_t>(clear, block_state::scanned);
 
         if (is_nonzero(change.lost) && is_unconfirmable(current))
