@@ -242,6 +242,7 @@ include_bitcoin_database_impl_store_HEADERS = \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_events.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_open.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_open_load.ipp \
+    ${srcdir}/../../include/bitcoin/database/impl/store/store_reconfigure.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_reload.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_report.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/store/store_restore.ipp \
@@ -519,6 +520,7 @@ test_libbitcoin_database_test_SOURCES = \
     ${srcdir}/../../test/store/store_events.cpp \
     ${srcdir}/../../test/store/store_open.cpp \
     ${srcdir}/../../test/store/store_open_load.cpp \
+    ${srcdir}/../../test/store/store_reconfigure.cpp \
     ${srcdir}/../../test/store/store_reload.cpp \
     ${srcdir}/../../test/store/store_report.cpp \
     ${srcdir}/../../test/store/store_restore.cpp \

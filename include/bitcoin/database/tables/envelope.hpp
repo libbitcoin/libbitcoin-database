@@ -73,6 +73,25 @@ struct BCD_API envelope
     static bool migrate_4_0_35_to_4_0_36(system::data_chunk& data,
         const envelope& configured) NOEXCEPT;
 
+    /// Rules that require witness data.
+    static constexpr uint32_t witness_rules =
+        system::chain::flags::bip141_rule |
+        system::chain::flags::bip143_rule |
+        system::chain::flags::bip147_rule |
+        system::chain::flags::bip341_rule |
+        system::chain::flags::bip342_rule;
+
+    /// Rules of soft forks that configured adds to and removes from stored.
+    static void get_changes(uint32_t& added, uint32_t& removed,
+        const system::forks& stored, const system::forks& configured) NOEXCEPT;
+
+    /// Stored forks with soft forks as configured.
+    static system::forks set_changes(const system::forks& stored,
+        const system::forks& configured) NOEXCEPT;
+
+    /// Names of soft forks of the rules.
+    static system::string_list to_names(uint32_t rules) NOEXCEPT;
+
     /// Migrate serialized migratable envelope to next schema, taking values
     /// prior schema does not store from configured.
     static bool migrate_step(system::data_chunk& data,

@@ -595,10 +595,13 @@ code CLASS::migrate_4_0_32_to_4_0_33(const event_handler& handler) NOEXCEPT
     std::vector<bool> associated(count);
     if (!ec)
     {
-        handler(event_t::create_table, table_t::txs_table);
+        handler(event_t::migrate_table, table_t::txs_table);
         const auto buckets = txs.buckets();
         for (size_t key{}; !ec && key < buckets; ++key)
         {
+            if (is_zero(add1(key) % progress_interval))
+                handler(event_t::advance_table, table_t::txs_table);
+
             const auto link = txs.at(key);
             if (link.is_terminal())
                 continue;
@@ -645,11 +648,14 @@ code CLASS::migrate_4_0_32_to_4_0_33(const event_handler& handler) NOEXCEPT
 
     if (!ec)
     {
-        handler(event_t::create_table, table_t::duplicate_table);
+        handler(event_t::migrate_table, table_t::duplicate_table);
         using point_link = table::duplicate::link;
         const auto duplicates = duplicate.count().value;
         for (point_link::integer value{}; !ec && value < duplicates; ++value)
         {
+            if (is_zero(add1(value) % progress_interval))
+                handler(event_t::advance_table, table_t::duplicate_table);
+
             const auto point = duplicate.get_key(point_link{ value });
             for (auto it = ins.it(point); !ec && it; ++it)
             {

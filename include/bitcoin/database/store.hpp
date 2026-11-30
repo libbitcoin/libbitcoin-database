@@ -52,6 +52,9 @@ public:
     static const event_map events;
     static const table_map tables;
 
+    /// Rows of a table processed between advance_table events of a long step.
+    static constexpr size_t progress_interval = 100'000;
+
     /// Construct a store from settings.
     store(const settings& config) NOEXCEPT;
 
@@ -67,6 +70,10 @@ public:
     /// Migrate to the compiled schema, returning the stored schema (closed).
     code migrate(system::config::version& original,
         const database::envelope& configured,
+        const event_handler& handler) NOEXCEPT;
+
+    /// Bring stored soft forks to those configured (from loaded, leaves loaded).
+    code reconfigure(const system::settings& configured,
         const event_handler& handler) NOEXCEPT;
 
     /// Trim cache tables (from loaded, leaves loaded).
@@ -197,6 +204,35 @@ protected:
         const event_handler& handler) NOEXCEPT;
     code get_pruned(bool& pruned,
         const table::transaction::record& record) const NOEXCEPT;
+
+    /// A header by the rules it gains and loses, failed if it or an ancestor
+    /// does not satisfy a rule gained.
+    struct reflag
+    {
+        header_link::integer link;
+        uint32_t gained;
+        uint32_t lost;
+        bool failed;
+    };
+
+    /// A candidate header by the rules activated and deactivated at it.
+    struct reactivation
+    {
+        header_link::integer link;
+        uint32_t gained;
+        uint32_t lost;
+    };
+
+    using reflags = std::vector<reflag>;
+    using activations = std::vector<reactivation>;
+
+    /// Reconfigure helpers (store loaded).
+    code evaluate_forks(reflags& out, activations& activated,
+        const system::settings& bitcoin, uint32_t added, uint32_t removed,
+        const event_handler& handler) NOEXCEPT;
+    code apply_forks(const reflags& changes, const activations& activated,
+        uint32_t added, uint32_t removed,
+        const event_handler& handler) NOEXCEPT;
 
     /// A retained pool record, by its row and spends.
     struct retention
@@ -511,6 +547,7 @@ BC_PUSH_WARNING(NO_THROW_IN_NOEXCEPT)
 // Public methods.
 #include <bitcoin/database/impl/store/store_create.ipp>
 #include <bitcoin/database/impl/store/store_open.ipp>
+#include <bitcoin/database/impl/store/store_reconfigure.ipp>
 #include <bitcoin/database/impl/store/store_trim.ipp>
 #include <bitcoin/database/impl/store/store_snapshot.ipp>
 #include <bitcoin/database/impl/store/store_restore.ipp>

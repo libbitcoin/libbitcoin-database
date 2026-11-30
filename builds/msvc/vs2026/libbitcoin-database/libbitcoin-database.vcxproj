@@ -326,6 +326,7 @@
     <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_events.ipp" />
     <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_open.ipp" />
     <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_open_load.ipp" />
+    <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_reconfigure.ipp" />
     <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_reload.ipp" />
     <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_report.ipp" />
     <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_restore.ipp" />

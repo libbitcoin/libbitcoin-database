@@ -61,6 +61,93 @@ config::version envelope::get_schema(const data_chunk& data) NOEXCEPT
     return { major, minor, subminor, patch };
 }
 
+// Soft forks
+// ----------------------------------------------------------------------------
+
+struct soft_fork
+{
+    bool forks::* setting;
+    uint32_t rule;
+    std::string_view name;
+};
+
+constexpr std::array soft_forks
+{
+    soft_fork{ &forks::bip16, chain::flags::bip16_rule, "bip16" },
+    soft_fork{ &forks::bip30, chain::flags::bip30_rule, "bip30" },
+    soft_fork{ &forks::bip42, chain::flags::bip42_rule, "bip42" },
+    soft_fork{ &forks::bip34, chain::flags::bip34_rule, "bip34" },
+    soft_fork{ &forks::bip65, chain::flags::bip65_rule, "bip65" },
+    soft_fork{ &forks::bip66, chain::flags::bip66_rule, "bip66" },
+    soft_fork{ &forks::bip68, chain::flags::bip68_rule, "bip68" },
+    soft_fork{ &forks::bip112, chain::flags::bip112_rule, "bip112" },
+    soft_fork{ &forks::bip113, chain::flags::bip113_rule, "bip113" },
+    soft_fork{ &forks::bip141, chain::flags::bip141_rule, "bip141" },
+    soft_fork{ &forks::bip143, chain::flags::bip143_rule, "bip143" },
+    soft_fork{ &forks::bip147, chain::flags::bip147_rule, "bip147" },
+    soft_fork{ &forks::bip341, chain::flags::bip341_rule, "bip341" },
+    soft_fork{ &forks::bip342, chain::flags::bip342_rule, "bip342" },
+    soft_fork
+    {
+        &forks::bip54_timewarp, chain::flags::bip54_timewarp_rule,
+        "bip54_timewarp"
+    },
+    soft_fork
+    {
+        &forks::bip54_timespan, chain::flags::bip54_timespan_rule,
+        "bip54_timespan"
+    },
+    soft_fork
+    {
+        &forks::bip54_sigops, chain::flags::bip54_sigops_rule,
+        "bip54_sigops"
+    },
+    soft_fork
+    {
+        &forks::bip54_txsize, chain::flags::bip54_txsize_rule,
+        "bip54_txsize"
+    },
+    soft_fork
+    {
+        &forks::bip54_coinbase, chain::flags::bip54_coinbase_rule,
+        "bip54_coinbase"
+    }
+};
+
+void envelope::get_changes(uint32_t& added, uint32_t& removed,
+    const system::forks& stored, const system::forks& configured) NOEXCEPT
+{
+    added = zero;
+    removed = zero;
+    for (const auto& fork: soft_forks)
+    {
+        if (configured.*fork.setting && !(stored.*fork.setting))
+            added = bit_or(added, fork.rule);
+        else if (stored.*fork.setting && !(configured.*fork.setting))
+            removed = bit_or(removed, fork.rule);
+    }
+}
+
+system::forks envelope::set_changes(const system::forks& stored,
+    const system::forks& configured) NOEXCEPT
+{
+    auto out = stored;
+    for (const auto& fork: soft_forks)
+        out.*fork.setting = configured.*fork.setting;
+
+    return out;
+}
+
+string_list envelope::to_names(uint32_t rules) NOEXCEPT
+{
+    string_list out{};
+    for (const auto& fork: soft_forks)
+        if (is_nonzero(bit_and(rules, fork.rule)))
+            out.emplace_back(fork.name);
+
+    return out;
+}
+
 // Migration steps
 // ----------------------------------------------------------------------------
 // Each step written against fixed layout of its own schema, retained until that

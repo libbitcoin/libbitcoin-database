@@ -85,10 +85,10 @@ constexpr bool is_confirmable(block_state state) NOEXCEPT
     return is_any(state, confirmable) && !is_unconfirmable(state);
 }
 
-/// Satisfies validation or confirmation rules.
+/// Satisfies validation rules.
 constexpr bool is_validated(block_state state) NOEXCEPT
 {
-    return is_any(state, valid | confirmable) && !is_unconfirmable(state);
+    return is_any(state, valid) && !is_unconfirmable(state);
 }
 
 /// At or below the milestone.

@@ -45,7 +45,10 @@ enum class event_t
     archive_snapshot,
 
     restore_table,
-    recover_snapshot
+    recover_snapshot,
+
+    migrate_table,
+    advance_table
 };
 
 } // namespace database

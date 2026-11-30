@@ -191,6 +191,7 @@
     <ClCompile Include="..\..\..\..\test\store\store_events.cpp" />
     <ClCompile Include="..\..\..\..\test\store\store_open.cpp" />
     <ClCompile Include="..\..\..\..\test\store\store_open_load.cpp" />
+    <ClCompile Include="..\..\..\..\test\store\store_reconfigure.cpp" />
     <ClCompile Include="..\..\..\..\test\store\store_reload.cpp" />
     <ClCompile Include="..\..\..\..\test\store\store_report.cpp" />
     <ClCompile Include="..\..\..\..\test\store\store_restore.cpp" />

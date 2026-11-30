@@ -735,6 +735,9 @@
     <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_open_load.ipp">
       <Filter>include\bitcoin\database\impl\store</Filter>
     </None>
+    <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_reconfigure.ipp">
+      <Filter>include\bitcoin\database\impl\store</Filter>
+    </None>
     <None Include="..\..\..\..\include\bitcoin\database\impl\store\store_reload.ipp">
       <Filter>include\bitcoin\database\impl\store</Filter>
     </None>

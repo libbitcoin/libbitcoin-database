@@ -45,7 +45,10 @@ const CLASS::event_map CLASS::events
     { event_t::archive_snapshot, "archive_snapshot" },
 
     { event_t::restore_table, "restore_table" },
-    { event_t::recover_snapshot, "recover_snapshot" }
+    { event_t::recover_snapshot, "recover_snapshot" },
+
+    { event_t::migrate_table, "migrate_table" },
+    { event_t::advance_table, "advance_table" }
 };
 
 } // namespace database
