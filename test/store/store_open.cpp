@@ -1154,6 +1154,28 @@ BC_AUTO_TEST_CASE(store__open__retained_snapshot_faulted_restore__pool_empty)
     BC_REQUIRE(!instance.close(test::events));
 }
 
+BC_AUTO_TEST_CASE(store__open__popped_unapplied_nothing_dropped__index_rebuilt)
+{
+    settings configuration{ test::database_settings() };
+    configuration.path = TEST_DIRECTORY;
+    store<database::mmap> instance{ configuration };
+    query<store<database::mmap>> query_{ instance };
+    BC_REQUIRE(!instance.create(test::events));
+    BC_REQUIRE(query_.initialize(test::genesis));
+    instance.set_pooling();
+
+    const auto popped = spend(genesis_coinbase(), 1u);
+    BC_REQUIRE(pool(query_, popped));
+    BC_REQUIRE(confirm_pooled(query_, popped));
+    BC_REQUIRE_EQUAL(instance.pool_index.cells.at(zero), system::pool::algorithm::boundary);
+    BC_REQUIRE(query_.pop_confirmed());
+    BC_REQUIRE(!instance.close(test::events));
+    BC_REQUIRE(!instance.open(test::events));
+    BC_REQUIRE_EQUAL(query_.pool_records(), one);
+    BC_REQUIRE(system::pool::algorithm::is_present(instance.pool_index.cells.at(zero)));
+    BC_REQUIRE(!instance.close(test::events));
+}
+
 // compaction from cells (pool top is confirmed top)
 // ----------------------------------------------------------------------------
 

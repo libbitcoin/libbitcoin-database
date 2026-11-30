@@ -285,10 +285,7 @@ bool CLASS::get_pooled_spender(system::pool::algorithm::link_t& out,
             continue;
 
         if (is_confirmed_tx(tx))
-        {
             conflicted = true;
-            continue;
-        }
 
         if (out != none)
             continue;

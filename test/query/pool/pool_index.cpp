@@ -40,6 +40,35 @@ constexpr auto absent_rivaled = system::bit_or(absent, system::pool::algorithm::
 constexpr auto absent_ancestor = system::bit_or(absent, system::pool::algorithm::ancestor);
 constexpr auto absent_conflicted = system::bit_or(absent, system::pool::algorithm::conflicted);
 
+// Block of coinbase and tx above genesis, distinct by nonce.
+static block to_block(const transaction& tx, uint32_t nonce) NOEXCEPT
+{
+    const point null_point{ system::null_hash, point::null_index };
+    const input null{ null_point, script{}, max_uint32 };
+    const output reward{ nonce, script{} };
+    const transaction coinbase{ 1u, inputs{ null }, outputs{ reward }, 0u };
+    const header head
+    {
+        1u,
+        test::genesis.hash(),
+        system::null_hash,
+        1u,
+        2u,
+        nonce
+    };
+
+    return { head, { coinbase, tx } };
+}
+
+// Archive and confirm block, its pool transition not applied.
+static header_link confirm(test::query_accessor& query,
+    const block& block) NOEXCEPT
+{
+    const auto stored = query.set(block, context{ 0, 1, 0 }, {}, false, true);
+    const auto link = query.to_header(block.hash());
+    return stored && query.push_confirmed(link, true) ? link : header_link{};
+}
+
 // pool index
 // ----------------------------------------------------------------------------
 
@@ -239,6 +268,43 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_block__unpooled_rival_no_prevout_cache__e
     BC_REQUIRE(reverted);
     BC_REQUIRE_EQUAL(pool_cell(query, store, parent), parent_pooled);
     BC_REQUIRE_EQUAL(pool_cell(query, store, child), child_pooled);
+}
+
+BC_AUTO_TEST_CASE(query_pool__set_pool_block__pooled_while_rival_confirmed__rival_excluded_when_confirmed)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto first = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto second = to_spend(genesis_coinbase(), 4'999'998'500);
+    BC_REQUIRE(pool_populated(query, second));
+    const auto one = confirm(query, to_block(first, 1));
+    BC_REQUIRE(query.set_pool_block(one, true));
+    BC_REQUIRE_EQUAL(pool_cell(query, store, second), absent_conflicted);
+
+    // Reorganized to block of second, archive ahead of pool.
+    size_t count{};
+    BC_REQUIRE(query.pop_confirmed());
+    const auto two = confirm(query, to_block(second, 2));
+    BC_REQUIRE(query.set_pool_block(one, false));
+    BC_REQUIRE(query.set_pool_unvalidated(count, one));
+    BC_REQUIRE(query.set_pooled(count, query.to_tx(first.hash(false)), first, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(query.set_pool_block(two, true));
+    BC_REQUIRE_EQUAL(pool_cell(query, store, second), system::pool::algorithm::boundary);
+
+    // Reorganized back to block of first.
+    BC_REQUIRE(query.pop_confirmed());
+    BC_REQUIRE(query.push_confirmed(one, true));
+    BC_REQUIRE(query.set_pool_block(two, false));
+    BC_REQUIRE(query.set_pool_unvalidated(count, two));
+    BC_REQUIRE(query.set_pool_block(one, true));
+    BC_REQUIRE_EQUAL(pool_cell(query, store, first), system::pool::algorithm::boundary);
+    BC_REQUIRE_EQUAL(pool_cell(query, store, second), system::bit_or(absent_rivaled, system::pool::algorithm::conflicted));
 }
 
 BC_AUTO_TEST_CASE(query_pool__set_pooled__reorganized_parent__child_repooled_after)

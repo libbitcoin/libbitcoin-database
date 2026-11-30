@@ -136,8 +136,14 @@ code CLASS::compact(const event_handler& handler) NOEXCEPT
     if (!pool.enabled() || is_zero(pool.count().value))
         return error::success;
 
+    // Cells are of pool top, so are of archive when it is confirmed top.
+    query<CLASS> writer{ *this };
+    const auto top = get_pool_top();
+    const auto current = !top.is_terminal() &&
+        top == writer.to_top_confirmed();
+
     retentions keep{};
-    if (!retain_pool(keep))
+    if (!(current ? retain_cells(keep) : retain_pool(keep)))
         return error::compact_retain;
 
     using rows_t = table::pool::link::integer;
@@ -150,7 +156,8 @@ code CLASS::compact(const event_handler& handler) NOEXCEPT
         });
 
     if (rows == pool.count().value && inputs == spends.count().value)
-        return error::success;
+        return current || writer.set_pool_index() ? error::success :
+            error::compact_index;
 
     code ec{ error::success };
     const auto restage = [&](auto& table, table_t body, bool staged) NOEXCEPT
@@ -176,7 +183,6 @@ code CLASS::compact(const event_handler& handler) NOEXCEPT
         handler(event_t::prune_table, table_t::pool_index_head);
         handler(event_t::prune_table, table_t::spends_index_head);
 
-        query<CLASS> writer{ *this };
         if (!pool.clear())
             ec = error::compact_clear;
         else if (!move_spends(keep))
@@ -208,16 +214,10 @@ code CLASS::compact(const event_handler& handler) NOEXCEPT
 }
 
 // protected
-// Retained records in row order (record is first of its key). Cells are
-// of the pool top, so are of the archive when it is the confirmed top.
+// Retained records in row order (record is first of its key).
 TEMPLATE
 bool CLASS::retain_pool(retentions& out) NOEXCEPT
 {
-    const query<CLASS> reader{ *this };
-    const auto top = get_pool_top();
-    if (!top.is_terminal() && top == reader.to_top_confirmed())
-        return retain_cells(out);
-
     const auto end = pool.count().value;
     for (pool_link::integer row{}; row < end; ++row)
     {
@@ -245,7 +245,7 @@ bool CLASS::retain_pool(retentions& out) NOEXCEPT
 // protected
 // Tx retained if its cell is not boundary nor absent for a lost cause (a
 // confirmed rival or spender, or pooled again), and no pooled parent is
-// dropped. Parent may follow its child, so each row resolves its parents.
+// dropped. A pooled parent is of a lower row, so decided before its child.
 TEMPLATE
 bool CLASS::retain_cells(retentions& out) NOEXCEPT
 {
@@ -253,35 +253,18 @@ bool CLASS::retain_cells(retentions& out) NOEXCEPT
     using algorithm = system::pool::algorithm;
     using parents = table::spends::get_refs::parents;
     using prevout = table::prevout::slab_get;
-    using row_t = pool_link::integer;
-    using rows_t = std::vector<row_t>;
-    enum class state : uint8_t
-    {
-        unknown, pending, retained, dropped, confirmed
-    };
     constexpr auto lost = bit_or(bit_or(algorithm::rivaled,
         algorithm::conflicted), algorithm::purged);
 
+    const auto& cells = pool_index.cells;
     const auto end = pool.count().value;
-    std::vector<state> states(end);
-
-    // State of row by its cell, else pending on its pooled parents.
-    const auto expand = [&](state& to, rows_t& pooled, row_t row) NOEXCEPT
+    std::vector<bool> kept(end);
+    for (pool_link::integer row{}; row < end; ++row)
     {
-        const auto cell = pool_index.cells.at(row);
-        if (algorithm::is_boundary(cell))
-        {
-            to = state::confirmed;
-            return true;
-        }
-
-        const tx_link tx{ pool.get_key(row) };
-        if ((pool.first(tx) != row) || (algorithm::is_absent(cell) &&
+        const auto cell = cells.at(row);
+        if (algorithm::is_boundary(cell) || (algorithm::is_absent(cell) &&
             is_nonzero(bit_and(cell, lost))))
-        {
-            to = state::dropped;
-            return true;
-        }
+            continue;
 
         table::pool_edge edge{};
         if (!pool.edges.get(row, edge))
@@ -292,68 +275,19 @@ bool CLASS::retain_cells(retentions& out) NOEXCEPT
         if (!spends.get(edge.spends_fk, run))
             return false;
 
-        to = state::pending;
-        for (const auto merged: spent)
-        {
-            const tx_link parent{ prevout::output_tx_fk(merged) };
-            const auto fk = pool.first(parent);
-            if (!fk.is_terminal())
-                pooled.push_back(fk.value);
-        }
+        const auto dropped = std::ranges::any_of(spent,
+            [&](const auto merged) NOEXCEPT
+            {
+                const tx_link parent{ prevout::output_tx_fk(merged) };
+                const auto fk = pool.first(parent);
+                return !fk.is_terminal() && !kept.at(fk.value) &&
+                    !algorithm::is_boundary(cells.at(fk.value));
+            });
 
-        return true;
-    };
-
-    std::vector<std::pair<row_t, rows_t>> stack{};
-    for (row_t start{}; start < end; ++start)
-    {
-        if (states.at(start) != state::unknown)
+        if (dropped)
             continue;
 
-        stack.push_back({ start, {} });
-        while (!stack.empty())
-        {
-            const auto row = stack.back().first;
-            auto& own = states.at(row);
-            if (own == state::unknown)
-            {
-                rows_t pooled{};
-                if (!expand(own, pooled, row))
-                    return false;
-
-                stack.back().second = pooled;
-                for (const auto parent: pooled)
-                    if (states.at(parent) == state::unknown)
-                        stack.push_back({ parent, {} });
-
-                continue;
-            }
-
-            if (own == state::pending)
-            {
-                const auto& pooled = stack.back().second;
-                const auto dropped = std::ranges::any_of(pooled,
-                    [&](row_t parent) NOEXCEPT
-                    {
-                        return states.at(parent) == state::dropped;
-                    });
-
-                own = dropped ? state::dropped : state::retained;
-            }
-
-            stack.pop_back();
-        }
-    }
-
-    for (row_t row{}; row < end; ++row)
-    {
-        if (states.at(row) != state::retained)
-            continue;
-
-        table::pool_edge edge{};
-        if (!pool.edges.get(row, edge))
-            return false;
-
+        kept.at(row) = true;
         out.push_back({ row, edge.spends_fk, edge.inputs });
     }
 
