@@ -206,6 +206,8 @@ BC_AUTO_TEST_CASE(hashmaps__spine_put__multiple__expected)
     BC_REQUIRE_EQUAL(instance.first(key_second), 1u);
     BC_REQUIRE_EQUAL(instance.get_key(0), key_first);
     BC_REQUIRE_EQUAL(instance.get_key(1), key_second);
+    BC_REQUIRE_EQUAL(instance.get_key(instance.get_memory(), 0), key_first);
+    BC_REQUIRE_EQUAL(instance.get_key(instance.get_memory(), 1), key_second);
 
     little_record record{};
     BC_REQUIRE(instance.get(0, record));

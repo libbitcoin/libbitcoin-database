@@ -177,6 +177,7 @@ public:
     inline memory::iterator get_raw() const NOEXCEPT;
 
     /// Return the associated search key (terminal link returns default).
+    inline Key get_key(const memory& ptr, const Link& link) const NOEXCEPT;
     Key get_key(const Link& link) NOEXCEPT;
 
     /// Spine (column zero).

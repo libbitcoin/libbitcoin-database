@@ -73,8 +73,8 @@ bool CLASS::set_pool_index() NOEXCEPT
             bool conflict{};
             auto& mate = mates.at(at);
             const auto point = get_point_key(to_point(tx, at));
-            if (!get_pooled_spender(mate, conflict, point, tx, true,
-                edge.spends_fk))
+            if (!get_pooled_spender(mate, conflict, store_.pool.get_memory(),
+                point, tx, true, edge.spends_fk))
                 return false;
         }
 
@@ -266,8 +266,9 @@ bool CLASS::get_pool_columns(system::pool::algorithm::columns_t& out,
 // Point archived with one spender is not in duplicate table.
 TEMPLATE
 bool CLASS::get_pooled_spender(system::pool::algorithm::link_t& out,
-    bool& conflicted, const point& point, const tx_link& self,
-    bool archived, system::pool::algorithm::link_t bound) const NOEXCEPT
+    bool& conflicted, const memory& pool, const point& point,
+    const tx_link& self, bool archived,
+    system::pool::algorithm::link_t bound) const NOEXCEPT
 {
     using namespace system;
     using link_t = system::pool::algorithm::link_t;
@@ -290,12 +291,12 @@ bool CLASS::get_pooled_spender(system::pool::algorithm::link_t& out,
         if (out != none)
             continue;
 
-        const auto row = store_.pool.first(tx);
+        const auto row = store_.pool.first(pool, tx);
         if (row.is_terminal())
             continue;
 
         table::pool_edge edge{};
-        if (!store_.pool.edges.get(row, edge))
+        if (!store_.pool.edges.get_raw(row, edge))
             return false;
 
         const auto position = in - to_point(tx, zero).value;
@@ -330,19 +331,19 @@ bool CLASS::get_pool_conflicts(tx_links& out,
 }
 
 TEMPLATE
-bool CLASS::is_pool_conflicted(bool& out, const tx_link& link,
-    const pool_link& row) const NOEXCEPT
+bool CLASS::is_pool_conflicted(bool& out, const memory& pool,
+    const tx_link& link, const pool_link& row) const NOEXCEPT
 {
     out = false;
     table::pool_edge edge{};
-    if (!store_.pool.edges.get(row, edge))
+    if (!store_.pool.edges.get_raw(row, edge))
         return false;
 
     for (uint32_t at{}; !out && at < edge.inputs; ++at)
     {
         system::pool::algorithm::link_t mate{};
         const auto point = get_point_key(to_point(link, at));
-        if (!get_pooled_spender(mate, out, point, link, true))
+        if (!get_pooled_spender(mate, out, pool, point, link, true))
             return false;
     }
 
@@ -390,7 +391,7 @@ bool CLASS::set_pool_block(const header_link& link, bool confirmed) NOEXCEPT
     for (auto fk = std::next(txs.tx_fks.cbegin()); fk != txs.tx_fks.cend();
         ++fk)
     {
-        const auto row = store_.pool.first(tx_link{ *fk });
+        const auto row = store_.pool.first(guards.pool, tx_link{ *fk });
         if (row.is_terminal() || row.value >= count || beyond(row.value))
             unpooled.push_back(*fk);
         else
@@ -403,7 +404,8 @@ bool CLASS::set_pool_block(const header_link& link, bool confirmed) NOEXCEPT
         pool_links rivals{};
         algorithm::rivals(rivals, columns, block);
         for (const auto row: rivals)
-            spenders.push_back(tx_link{ store_.pool.get_key(row) }.value);
+            spenders.push_back(tx_link{ store_.pool.get_key(guards.pool,
+                row) }.value);
 
         if (!get_pool_conflicts(spenders, unpooled))
             return false;
@@ -418,13 +420,13 @@ bool CLASS::set_pool_block(const header_link& link, bool confirmed) NOEXCEPT
             continue;
 
         const tx_link tx{ conflict };
-        const auto row = store_.pool.first(tx);
+        const auto row = store_.pool.first(guards.pool, tx);
         if (row.is_terminal() || row.value >= count)
             continue;
 
         // A row still spent by another confirmed tx keeps its conflict.
         auto still = false;
-        if (!confirmed && !is_pool_conflicted(still, tx, row))
+        if (!confirmed && !is_pool_conflicted(still, guards.pool, tx, row))
             return false;
 
         if (!still)

@@ -104,7 +104,7 @@ code CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
 
         if (parent == none && !parent_tx.is_terminal())
         {
-            const auto fk = store_.pool.first(parent_tx);
+            const auto fk = store_.pool.first(out.guards.pool, parent_tx);
             if (!fk.is_terminal())
                 parent = possible_narrow_cast<link_t>(fk.value);
         }
@@ -126,7 +126,8 @@ code CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
 
         link_t mate{};
         bool conflict{};
-        if (!get_pooled_spender(mate, conflict, point, {}, false))
+        if (!get_pooled_spender(mate, conflict, out.guards.pool, point, {},
+            false))
             return error::integrity;
 
         out.conflicted |= conflict;

@@ -57,7 +57,7 @@ code CLASS::get_pool_revalidation(tx_links& out,
             algorithm::from_column(columns.medians[row]) > ctx.mtp)
             continue;
 
-        const auto tx = to_pool_tx(pool_link{ row });
+        const auto tx = to_pool_tx(guards.pool, pool_link{ row });
         if (!tx.is_terminal())
             out.push_back(tx);
     }
@@ -89,7 +89,7 @@ code CLASS::get_pool_unvalidated(tx_links& out) const NOEXCEPT
             algorithm::from_column(columns.heights[row]) != unvalidated_height)
             continue;
 
-        const auto tx = to_pool_tx(pool_link{ row });
+        const auto tx = to_pool_tx(guards.pool, pool_link{ row });
         if (!tx.is_terminal())
             out.push_back(tx);
     }

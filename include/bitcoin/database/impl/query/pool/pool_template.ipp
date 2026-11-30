@@ -53,7 +53,7 @@ code CLASS::get_pool_template(tx_links& out, pool_projection& projection,
     out.reserve(rows.size());
     for (const auto row: rows)
     {
-        const tx_link tx{ store_.pool.get_key(pool_link{ row }) };
+        const tx_link tx{ store_.pool.get_key(guards.pool, pool_link{ row }) };
         if (tx.is_terminal())
             return error::integrity;
 

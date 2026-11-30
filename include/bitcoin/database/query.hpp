@@ -1280,6 +1280,8 @@ protected:
 
     /// Pool.
     /// -----------------------------------------------------------------------
+    tx_link to_pool_tx(const memory& pool,
+        const pool_link& link) const NOEXCEPT;
     tx_link to_pool_tx(const pool_link& link) const NOEXCEPT;
     bool get_pooled_fee(uint64_t& out, const tx_link& link) const NOEXCEPT;
     bool get_pooled_fee(uint64_t& fee, size_t& height,
@@ -1325,8 +1327,8 @@ protected:
 
     /// Input of a pooled spender of point below bound, and if confirmed spent.
     bool get_pooled_spender(system::pool::algorithm::link_t& out,
-        bool& conflicted, const point& point, const tx_link& self,
-        bool archived,
+        bool& conflicted, const memory& pool, const point& point,
+        const tx_link& self, bool archived,
         system::pool::algorithm::link_t bound=system::pool::algorithm::none)
         const NOEXCEPT;
 
@@ -1334,8 +1336,8 @@ protected:
     bool get_pool_conflicts(tx_links& out, const tx_links& txs) const NOEXCEPT;
 
     /// A point of pooled tx is spent by a confirmed tx.
-    bool is_pool_conflicted(bool& out, const tx_link& link,
-        const pool_link& row) const NOEXCEPT;
+    bool is_pool_conflicted(bool& out, const memory& pool,
+        const tx_link& link, const pool_link& row) const NOEXCEPT;
 
     /// Confirmable ancestors or descendants of tx (excluding tx).
     tx_links to_confirmable_relatives(const tx_link& link,

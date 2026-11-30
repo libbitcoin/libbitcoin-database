@@ -126,7 +126,8 @@ code CLASS::get_confirmable_txs(tx_links& out) const NOEXCEPT
         if (!algorithm::is_present(cell))
             continue;
 
-        out.push_back(tx_link{ store_.pool.get_key(pool_link{ row }) });
+        out.push_back(tx_link{ store_.pool.get_key(guards.pool,
+            pool_link{ row }) });
     }
 
     return error::success;
@@ -152,7 +153,7 @@ code CLASS::get_pooled_ancestry(pooled_rows& out,
     pending.reserve(links.size());
     for (const tx_link link: links)
     {
-        const auto row = store_.pool.first(link);
+        const auto row = store_.pool.first(guards.pool, link);
         if (row.is_terminal())
             return error::integrity;
 
@@ -180,7 +181,7 @@ code CLASS::get_pooled_ancestry(pooled_rows& out,
                 pending.push_back(parent);
         }
 
-        const tx_link tx{ store_.pool.get_key(pool_link{ row }) };
+        const tx_link tx{ store_.pool.get_key(guards.pool, pool_link{ row }) };
         out.push_back({ row, tx.value,
             algorithm::from_column(columns.totals[row]) });
     }
