@@ -220,15 +220,9 @@ code CLASS::apply_forks(const reflags& changes, const activations& activated,
     using namespace system;
     using namespace system::chain;
     using state_t = table::state::clear;
-    constexpr uint32_t confirmation = flags::bip68_rule;
+    constexpr uint32_t confirmation = flags::confirm_rules;
+    constexpr uint32_t validation = flags::validation_rules;
     constexpr uint32_t scanning = flags::bip341_rule;
-    constexpr uint32_t validation =
-        flags::bip16_rule | flags::bip34_rule | flags::bip65_rule |
-        flags::bip66_rule | flags::bip68_rule | flags::bip112_rule |
-        flags::bip113_rule | flags::bip141_rule | flags::bip143_rule |
-        flags::bip147_rule | flags::bip42_rule | flags::bip341_rule |
-        flags::bip342_rule | flags::bip54_sigops_rule |
-        flags::bip54_txsize_rule | flags::bip54_coinbase_rule;
 
     query<CLASS> writer{ *this };
 
@@ -331,10 +325,10 @@ code CLASS::apply_forks(const reflags& changes, const activations& activated,
         const auto current = static_cast<block_state>(state.at(key));
         if (!is_bypass(current))
         {
-            if (is_nonzero(bit_and(change.gained, validation)))
+            if (is_validation_evaluated(change.gained))
                 clear = bit_or<uint8_t>(clear, block_state::valid);
 
-            if (is_nonzero(bit_and(change.gained, confirmation)))
+            if (is_confirm_evaluated(change.gained))
                 clear = bit_or<uint8_t>(clear, block_state::confirmable);
         }
 
