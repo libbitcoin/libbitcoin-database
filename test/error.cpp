@@ -450,13 +450,13 @@ BC_AUTO_TEST_CASE(error_t__code__close_table__true_expected_message)
     BC_REQUIRE_EQUAL(ec.message(), "failed to close table");
 }
 
-BC_AUTO_TEST_CASE(error_t__code__prune_table__true_expected_message)
+BC_AUTO_TEST_CASE(error_t__code__trim_table__true_expected_message)
 {
-    constexpr auto value = error::prune_table;
+    constexpr auto value = error::trim_table;
     const auto ec = code(value);
     BC_REQUIRE(ec);
     BC_REQUIRE(ec == value);
-    BC_REQUIRE_EQUAL(ec.message(), "failed to prune table");
+    BC_REQUIRE_EQUAL(ec.message(), "failed to trim table");
 }
 
 BC_AUTO_TEST_CASE(error_t__code__backup_table__true_expected_message)

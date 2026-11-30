@@ -50,7 +50,7 @@ public:
     bool create() NOEXCEPT;
     bool close() NOEXCEPT;
     bool clear() NOEXCEPT;
-    bool backup(bool prune=false) NOEXCEPT;
+    bool backup(bool trim=false) NOEXCEPT;
     bool restore() NOEXCEPT;
     bool verify() const NOEXCEPT;
 

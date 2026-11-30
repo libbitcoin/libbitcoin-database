@@ -69,11 +69,11 @@ public:
         const database::envelope& configured,
         const event_handler& handler) NOEXCEPT;
 
-    /// Prune prunable tables (from loaded, leaves loaded).
-    code prune(const event_handler& handler) NOEXCEPT;
+    /// Trim cache tables (from loaded, leaves loaded).
+    code trim(const event_handler& handler) NOEXCEPT;
 
     /// Snapshot the set of tables (from loaded, leaves loaded).
-    code snapshot(const event_handler& handler, bool prune=false) NOEXCEPT;
+    code snapshot(const event_handler& handler, bool trim=false) NOEXCEPT;
 
     /// Restore the most recent snapshot (from closed, leaves loaded).
     code restore(const event_handler& handler) NOEXCEPT;
@@ -176,7 +176,7 @@ protected:
     code put_envelope(const database::envelope& stored) NOEXCEPT;
 
     /// Snapshot helpers.
-    code backup(const event_handler& handler, bool prune=false) NOEXCEPT;
+    code backup(const event_handler& handler, bool trim=false) NOEXCEPT;
     code dump(const path& folder, const event_handler& handler) NOEXCEPT;
     code purge_snapshots() NOEXCEPT;
 
@@ -511,7 +511,7 @@ BC_PUSH_WARNING(NO_THROW_IN_NOEXCEPT)
 // Public methods.
 #include <bitcoin/database/impl/store/store_create.ipp>
 #include <bitcoin/database/impl/store/store_open.ipp>
-#include <bitcoin/database/impl/store/store_prune.ipp>
+#include <bitcoin/database/impl/store/store_trim.ipp>
 #include <bitcoin/database/impl/store/store_snapshot.ipp>
 #include <bitcoin/database/impl/store/store_restore.ipp>
 #include <bitcoin/database/impl/store/store_reload.ipp>
@@ -520,6 +520,7 @@ BC_PUSH_WARNING(NO_THROW_IN_NOEXCEPT)
 
 // Protected methods.
 #include <bitcoin/database/impl/store/store_open_load.ipp>
+#include <bitcoin/database/impl/store/store_compact.ipp>
 #include <bitcoin/database/impl/store/store_unload_close.ipp>
 #include <bitcoin/database/impl/store/store_backup.ipp>
 #include <bitcoin/database/impl/store/store_dump.ipp>

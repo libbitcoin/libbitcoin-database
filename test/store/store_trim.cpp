@@ -24,11 +24,11 @@
 
 BC_FIXTURE_TEST_SUITE(store_tests, test::directory_setup_fixture)
 
-// prune
+// trim
 // ----------------------------------------------------------------------------
 // Empty store asserts so create and initialize.
 
-BC_AUTO_TEST_CASE(store__prune__initialized__success)
+BC_AUTO_TEST_CASE(store__trim__initialized__success)
 {
     settings configuration{ test::database_settings() };
     configuration.path = TEST_DIRECTORY;
@@ -36,16 +36,16 @@ BC_AUTO_TEST_CASE(store__prune__initialized__success)
     query<store<database::mmap>> query_{ instance };
     BC_REQUIRE(!instance.create(test::events));
     BC_REQUIRE(query_.initialize(test::genesis));
-    BC_REQUIRE(!instance.prune(test::events));
+    BC_REQUIRE(!instance.trim(test::events));
 
-    // The retained snapshot is post-prune (the trim strands nothing).
+    // The retained snapshot is post-trim (the trim strands nothing).
     BC_REQUIRE(test::folder(configuration.path / schema::dir::primary));
     BC_REQUIRE(!test::folder(configuration.path / schema::dir::secondary));
     BC_REQUIRE_EQUAL(query_.prevout_body_size(), zero);
     BC_REQUIRE(!instance.close(test::events));
 }
 
-BC_AUTO_TEST_CASE(store__prune__faulted_restore__success)
+BC_AUTO_TEST_CASE(store__trim__faulted_restore__success)
 {
     settings configuration{ test::database_settings() };
     configuration.path = TEST_DIRECTORY;
@@ -53,10 +53,10 @@ BC_AUTO_TEST_CASE(store__prune__faulted_restore__success)
     query<store<database::mmap>> query_{ instance };
     BC_REQUIRE(!instance.create(test::events));
     BC_REQUIRE(query_.initialize(test::genesis));
-    BC_REQUIRE(!instance.prune(test::events));
+    BC_REQUIRE(!instance.trim(test::events));
     BC_REQUIRE(!instance.close(test::events));
 
-    // Simulate power fault (flush lock persists), restore from post-prune.
+    // Simulate power fault (flush lock persists), restore from post-trim.
     BC_REQUIRE(test::create(test::flush_lock_file(configuration.path)));
     BC_REQUIRE(!instance.restore(test::events));
     BC_REQUIRE(query_.is_initialized());
@@ -69,7 +69,7 @@ constexpr database::context validated_context
     system::chain::flags::bip113_rule, 8, 9
 };
 
-BC_AUTO_TEST_CASE(store__prune__pool__unchanged)
+BC_AUTO_TEST_CASE(store__trim__pool__unchanged)
 {
     settings configuration{ test::database_settings() };
     configuration.path = TEST_DIRECTORY;
@@ -82,7 +82,7 @@ BC_AUTO_TEST_CASE(store__prune__pool__unchanged)
 
     const auto link = query_.to_tx(test::tx_spend_one_hash.hash(false));
     BC_REQUIRE(query_.set_pooled(link, test::tx_spend_one_hash, validated_context, 0));
-    BC_REQUIRE(!instance.prune(test::events));
+    BC_REQUIRE(!instance.trim(test::events));
 
     pooled_tx pooled{};
     pooled.prevouts.resize(one);
@@ -90,7 +90,7 @@ BC_AUTO_TEST_CASE(store__prune__pool__unchanged)
     BC_REQUIRE(!instance.close(test::events));
 }
 
-BC_AUTO_TEST_CASE(store__prune__faulted_restore__pool_cleared)
+BC_AUTO_TEST_CASE(store__trim__faulted_restore__pool_cleared)
 {
     settings configuration{ test::database_settings() };
     configuration.path = TEST_DIRECTORY;
@@ -103,7 +103,7 @@ BC_AUTO_TEST_CASE(store__prune__faulted_restore__pool_cleared)
 
     const auto link = query_.to_tx(test::tx_spend_one_hash.hash(false));
     BC_REQUIRE(query_.set_pooled(link, test::tx_spend_one_hash, validated_context, 0));
-    BC_REQUIRE(!instance.prune(test::events));
+    BC_REQUIRE(!instance.trim(test::events));
     BC_REQUIRE(!instance.close(test::events));
 
     BC_REQUIRE(test::create(test::flush_lock_file(configuration.path)));
@@ -116,7 +116,7 @@ BC_AUTO_TEST_CASE(store__prune__faulted_restore__pool_cleared)
     BC_REQUIRE(!instance.close(test::events));
 }
 
-BC_AUTO_TEST_CASE(store__prune__spends__unchanged)
+BC_AUTO_TEST_CASE(store__trim__spends__unchanged)
 {
     settings configuration{ test::database_settings() };
     configuration.path = TEST_DIRECTORY;
@@ -127,12 +127,12 @@ BC_AUTO_TEST_CASE(store__prune__spends__unchanged)
 
     const table::spends::put_refs::parents parents{ 1, 2, 3 };
     BC_REQUIRE(instance.spends.put(table::spends::put_refs{ {}, parents }));
-    BC_REQUIRE(!instance.prune(test::events));
+    BC_REQUIRE(!instance.trim(test::events));
     BC_REQUIRE_EQUAL(query_.spends_records(), 3u);
     BC_REQUIRE(!instance.close(test::events));
 }
 
-BC_AUTO_TEST_CASE(store__prune__faulted_restore__spends_cleared)
+BC_AUTO_TEST_CASE(store__trim__faulted_restore__spends_cleared)
 {
     settings configuration{ test::database_settings() };
     configuration.path = TEST_DIRECTORY;
@@ -143,7 +143,7 @@ BC_AUTO_TEST_CASE(store__prune__faulted_restore__spends_cleared)
 
     const table::spends::put_refs::parents parents{ 1, 2, 3 };
     BC_REQUIRE(instance.spends.put(table::spends::put_refs{ {}, parents }));
-    BC_REQUIRE(!instance.prune(test::events));
+    BC_REQUIRE(!instance.trim(test::events));
     BC_REQUIRE(!instance.close(test::events));
 
     BC_REQUIRE(test::create(test::flush_lock_file(configuration.path)));

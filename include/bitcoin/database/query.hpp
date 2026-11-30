@@ -105,8 +105,8 @@ public:
     /// Resume from disk full condition.
     code reload(const typename Store::event_handler& handler) const NOEXCEPT;
 
-    /// Prune the store while running.
-    code prune(const typename Store::event_handler& handler) const NOEXCEPT;
+    /// Trim the store while running.
+    code trim(const typename Store::event_handler& handler) const NOEXCEPT;
 
     /// Snapshot the store while running.
     code snapshot(const typename Store::event_handler& handler) const NOEXCEPT;

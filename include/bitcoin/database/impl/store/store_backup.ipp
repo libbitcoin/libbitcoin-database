@@ -28,16 +28,16 @@ namespace database {
 
 // public
 TEMPLATE
-code CLASS::backup(const event_handler& handler, bool prune) NOEXCEPT
+code CLASS::backup(const event_handler& handler, bool trim) NOEXCEPT
 {
     code ec{ error::success };
     const auto backup = [&handler](code& ec, auto& logical,
-        table_t table, bool prune=false) NOEXCEPT
+        table_t table, bool trim=false) NOEXCEPT
     {
         if (!ec)
         {
             handler(event_t::backup_table, table);
-            if (!logical.backup(prune))
+            if (!logical.backup(trim))
                 ec = error::backup_table;
         }
     };
@@ -66,11 +66,11 @@ code CLASS::backup(const event_handler& handler, bool prune) NOEXCEPT
     backup(ec, silent1_prefix, table_t::silent1_prefix_table);
     backup(ec, envelope, table_t::envelope_table);
     backup(ec, duplicate, table_t::duplicate_table);
-    backup(ec, prevalid0, table_t::prevalid0_table, prune);
-    backup(ec, prevalid1, table_t::prevalid1_table, prune);
-    backup(ec, presilent0, table_t::presilent0_table, prune);
-    backup(ec, presilent1, table_t::presilent1_table, prune);
-    backup(ec, prevout, table_t::prevout_table, prune);
+    backup(ec, prevalid0, table_t::prevalid0_table, trim);
+    backup(ec, prevalid1, table_t::prevalid1_table, trim);
+    backup(ec, presilent0, table_t::presilent0_table, trim);
+    backup(ec, presilent1, table_t::presilent1_table, trim);
+    backup(ec, prevout, table_t::prevout_table, trim);
     backup(ec, state, table_t::state_table);
     backup(ec, pool, table_t::pool_table);
     backup(ec, spends, table_t::spends_table);

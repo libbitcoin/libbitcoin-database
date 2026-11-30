@@ -59,9 +59,9 @@ bool CLASS::clear() NOEXCEPT
 }
 
 TEMPLATE
-bool CLASS::backup(bool prune) NOEXCEPT
+bool CLASS::backup(bool trim) NOEXCEPT
 {
-    return head_.set_body_count(prune ? Link{ 0 } : body_.count());
+    return head_.set_body_count(trim ? Link{ 0 } : body_.count());
 }
 
 TEMPLATE

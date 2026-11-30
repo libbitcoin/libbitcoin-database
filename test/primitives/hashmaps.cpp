@@ -425,7 +425,7 @@ BC_AUTO_TEST_CASE(hashmaps__restage__populated__retained)
     BC_REQUIRE(!instance.get_fault());
 }
 
-BC_AUTO_TEST_CASE(hashmaps__backup__prune__zero_count)
+BC_AUTO_TEST_CASE(hashmaps__backup__trim__zero_count)
 {
     test::chunk_storage head_store{ test::terminal_fill };
     body_storages body_store{ body_paths };
