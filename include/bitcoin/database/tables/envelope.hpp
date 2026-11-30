@@ -69,6 +69,10 @@ struct BCD_API envelope
     /// Migrate a serialized 4.0.34 envelope to 4.0.35.
     static bool migrate_4_0_34_to_4_0_35(system::data_chunk& data) NOEXCEPT;
 
+    /// Migrate a serialized 4.0.35 envelope to 4.0.36.
+    static bool migrate_4_0_35_to_4_0_36(system::data_chunk& data,
+        const envelope& configured) NOEXCEPT;
+
     /// Migrate serialized migratable envelope to next schema, taking values
     /// prior schema does not store from configured.
     static bool migrate_step(system::data_chunk& data,
@@ -127,6 +131,7 @@ struct BCD_API envelope
     uint32_t bip9_version_bit0{};
     uint32_t bip9_version_bit1{};
     uint32_t bip9_version_bit2{};
+    uint32_t bip9_version_bit3{};
     uint32_t bip9_version_base{};
     uint32_t bip16_activation_time{};
     size_t bip34_activation_threshold{};
@@ -139,11 +144,7 @@ struct BCD_API envelope
     system::chain::chain_state::deployment bip9_bit0_deployment{};
     system::chain::chain_state::deployment bip9_bit1_deployment{};
     system::chain::chain_state::deployment bip9_bit2_deployment{};
-    system::chain::chain_state::deployment bip54_timewarp_deployment{};
-    system::chain::chain_state::deployment bip54_timespan_deployment{};
-    system::chain::chain_state::deployment bip54_sigops_deployment{};
-    system::chain::chain_state::deployment bip54_txsize_deployment{};
-    system::chain::chain_state::deployment bip54_coinbase_deployment{};
+    system::chain::chain_state::deployment bip9_bit3_deployment{};
     system::chain::checkpoint top_checkpoint{};
     system::chain::checkpoint milestone{};
     system::chain::script signet_challenge{};

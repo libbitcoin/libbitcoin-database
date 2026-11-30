@@ -1066,6 +1066,7 @@ public:
     bool set_prevouts(const header_link& link, const block& block) NOEXCEPT;
     bool set_prevouts(const header_link& link, const prevout_spends& spends,
         const tx_links& conflicts) NOEXCEPT;
+    bool is_cached_prevouts(const header_link& link) const NOEXCEPT;
 
     bool get_branch(header_states& branch, const hash_digest& hash) const NOEXCEPT;
     bool get_work(uint256_t& work, const header_states& states) const NOEXCEPT;
@@ -1161,10 +1162,6 @@ public:
     /// Value of confirmed outputs not spent by a confirmed tx.
     code get_confirmed_balance(const stopper& cancel, uint64_t& out,
         const hash_digest& key, size_t limit, bool turbo=false) const NOEXCEPT;
-
-    /// Address outputs of confirmable txs, each with its confirmable spenders.
-    code get_unconfirmed_receipts(const stopper& cancel, pool_receipts& out,
-        const hash_digest& key, size_t limit) const NOEXCEPT;
 
     /// Confirmed totals, and receipts with a confirmable tx or spender.
     code get_address_totals(const stopper& cancel, address_totals& confirmed,

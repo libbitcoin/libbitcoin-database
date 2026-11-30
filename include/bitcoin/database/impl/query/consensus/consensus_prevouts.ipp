@@ -118,6 +118,17 @@ bool CLASS::set_prevouts(const header_link& link,
 }
 
 TEMPLATE
+bool CLASS::is_cached_prevouts(const header_link& link) const NOEXCEPT
+{
+    // Transactor required for prevout read because of pruning.
+    // ========================================================================
+    const auto scope = get_transactor();
+
+    return store_.prevout.exists(to_prevout(link));
+    // ========================================================================
+}
+
+TEMPLATE
 bool CLASS::get_block_prevouts(data_chunk& prevouts, prevout_spends& spends,
     tx_links& conflicts, const header_link& link) const NOEXCEPT
 {
