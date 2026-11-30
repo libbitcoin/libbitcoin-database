@@ -208,10 +208,9 @@ TEMPLATE
 bool CLASS::populate_signals(chain_state::data& data,
     const chain_state::map& map, header_link link) const NOEXCEPT
 {
-    constexpr auto unrequested = chain_state::map::unrequested;
     const auto requested = [](const auto& signal) NOEXCEPT
     {
-        return signal.high != unrequested;
+        return signal.high != chain_state::map::unrequested;
     };
 
     if (std::none_of(map.signals.cbegin(), map.signals.cend(), requested))
