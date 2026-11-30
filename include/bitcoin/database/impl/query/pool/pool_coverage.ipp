@@ -126,8 +126,9 @@ code CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
 
         link_t mate{};
         bool conflict{};
-        if (!get_pooled_spender(mate, conflict, out.guards.pool, point, {},
-            false))
+        point_spenders spenders{};
+        get_point_spenders(spenders, conflict, point, {}, false);
+        if (!get_pooled_spender(mate, out.guards.pool, spenders))
             return error::integrity;
 
         out.conflicted |= conflict;

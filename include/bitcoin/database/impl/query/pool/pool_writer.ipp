@@ -116,8 +116,9 @@ bool CLASS::set_pool_row(const tx_link& link, const transaction& tx,
 
         bool conflict{};
         auto& mate = mates.at(at);
-        if (!get_pooled_spender(mate, conflict, store_.pool.get_memory(),
-            point, link, true))
+        point_spenders spenders{};
+        get_point_spenders(spenders, conflict, point, link, true);
+        if (!get_pooled_spender(mate, store_.pool.get_memory(), spenders))
             return false;
 
         conflicted |= conflict;

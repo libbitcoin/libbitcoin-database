@@ -73,8 +73,10 @@ bool CLASS::set_pool_index() NOEXCEPT
             bool conflict{};
             auto& mate = mates.at(at);
             const auto point = get_point_key(to_point(tx, at));
-            if (!get_pooled_spender(mate, conflict, store_.pool.get_memory(),
-                point, tx, true, edge.spends_fk))
+            point_spenders spenders{};
+            get_point_spenders(spenders, conflict, point, tx, true);
+            if (!get_pooled_spender(mate, store_.pool.get_memory(), spenders,
+                edge.spends_fk))
                 return false;
         }
 
@@ -265,19 +267,16 @@ bool CLASS::get_pool_columns(system::pool::algorithm::columns_t& out,
 // protected
 // Point archived with one spender is not in duplicate table.
 TEMPLATE
-bool CLASS::get_pooled_spender(system::pool::algorithm::link_t& out,
-    bool& conflicted, const memory& pool, const point& point,
-    const tx_link& self, bool archived,
-    system::pool::algorithm::link_t bound) const NOEXCEPT
+void CLASS::get_point_spenders(point_spenders& out, bool& conflicted,
+    const point& point, const tx_link& self, bool archived) const NOEXCEPT
 {
     using namespace system;
     using link_t = system::pool::algorithm::link_t;
-    constexpr auto none = system::pool::algorithm::none;
-    out = none;
+    out.clear();
     conflicted = false;
 
     if (archived && !store_.duplicate.exists(point))
-        return true;
+        return;
 
     for (const auto& in: to_spenders(point))
     {
@@ -288,10 +287,21 @@ bool CLASS::get_pooled_spender(system::pool::algorithm::link_t& out,
         if (is_confirmed_tx(tx))
             conflicted = true;
 
-        if (out != none)
-            continue;
+        const auto position = in - to_point(tx, zero).value;
+        out.push_back({ tx.value, possible_narrow_cast<link_t>(position) });
+    }
+}
 
-        const auto row = store_.pool.first(pool, tx);
+// protected
+TEMPLATE
+bool CLASS::get_pooled_spender(system::pool::algorithm::link_t& out,
+    const memory& pool, const point_spenders& spenders,
+    system::pool::algorithm::link_t bound) const NOEXCEPT
+{
+    out = system::pool::algorithm::none;
+    for (const auto& spender: spenders)
+    {
+        const auto row = store_.pool.first(pool, tx_link{ spender.tx });
         if (row.is_terminal())
             continue;
 
@@ -299,11 +309,12 @@ bool CLASS::get_pooled_spender(system::pool::algorithm::link_t& out,
         if (!store_.pool.edges.get_raw(row, edge))
             return false;
 
-        const auto position = in - to_point(tx, zero).value;
-        const auto offset = possible_narrow_cast<link_t>(position);
-        const auto input = edge.spends_fk + offset;
+        const auto input = edge.spends_fk + spender.offset;
         if (input < bound)
+        {
             out = input;
+            break;
+        }
     }
 
     return true;
@@ -331,21 +342,18 @@ bool CLASS::get_pool_conflicts(tx_links& out,
 }
 
 TEMPLATE
-bool CLASS::is_pool_conflicted(bool& out, const memory& pool,
-    const tx_link& link, const pool_link& row) const NOEXCEPT
+bool CLASS::is_pool_conflicted(bool& out, const tx_link& link,
+    const pool_link& row) const NOEXCEPT
 {
     out = false;
     table::pool_edge edge{};
     if (!store_.pool.edges.get_raw(row, edge))
         return false;
 
+    point_spenders spenders{};
     for (uint32_t at{}; !out && at < edge.inputs; ++at)
-    {
-        system::pool::algorithm::link_t mate{};
-        const auto point = get_point_key(to_point(link, at));
-        if (!get_pooled_spender(mate, out, pool, point, link, true))
-            return false;
-    }
+        get_point_spenders(spenders, out, get_point_key(to_point(link, at)),
+            link, true);
 
     return true;
 }
@@ -426,7 +434,7 @@ bool CLASS::set_pool_block(const header_link& link, bool confirmed) NOEXCEPT
 
         // A row still spent by another confirmed tx keeps its conflict.
         auto still = false;
-        if (!confirmed && !is_pool_conflicted(still, guards.pool, tx, row))
+        if (!confirmed && !is_pool_conflicted(still, tx, row))
             return false;
 
         if (!still)
