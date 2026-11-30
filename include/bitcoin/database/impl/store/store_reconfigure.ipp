@@ -90,9 +90,9 @@ code CLASS::evaluate_forks(reflags& out, activations& activated,
     query<CLASS> reader{ *this };
 
     auto tops = reader.get_branch_tops();
-    const auto confirmed = reader.to_top_confirmed();
-    if (!reader.is_candidate_header(confirmed))
-        tops.push_back(confirmed);
+    const auto confirmed_top = reader.to_top_confirmed();
+    if (!reader.is_candidate_header(confirmed_top))
+        tops.push_back(confirmed_top);
 
     std::unordered_map<size_t, std::vector<header_links>> branches{};
     for (const auto top: tops)
@@ -150,15 +150,16 @@ code CLASS::evaluate_forks(reflags& out, activations& activated,
     for (size_t height{}; height <= top; ++height)
     {
         const auto link = reader.to_candidate(height);
-        const auto header = reader.get_header(link);
-        if (!header)
+        const auto candidate_header = reader.get_header(link);
+        if (!candidate_header)
             return error::reconfigure_evaluate;
 
         const auto previous = current->flags();
         if (is_nonzero(height))
-            current = to_shared<state>(*current, *header, bitcoin);
+            current = to_shared<state>(*current, *candidate_header, bitcoin);
 
-        if (!evaluate(failed, *current, *header, link, is_nonzero(height)))
+        if (!evaluate(failed, *current, *candidate_header, link,
+            is_nonzero(height)))
             return error::reconfigure_evaluate;
 
         // Flags activated together are stored together.
@@ -232,8 +233,8 @@ code CLASS::apply_forks(const reflags& changes, const activations& activated,
     constexpr auto revisit = validation | confirmation | scanning;
     query<CLASS> writer{ *this };
 
-    auto confirmed = max_size_t;
-    auto candidate = max_size_t;
+    auto confirmed_height = max_size_t;
+    auto candidate_height = max_size_t;
     for (const auto& change: changes)
     {
         size_t height{};
@@ -245,17 +246,17 @@ code CLASS::apply_forks(const reflags& changes, const activations& activated,
             continue;
 
         if (change.failed && writer.is_candidate_header(link))
-            candidate = std::min(candidate, height);
+            candidate_height = std::min(candidate_height, height);
 
         if ((change.failed || is_nonzero(bit_and(change.gained, revisit))) &&
             writer.is_confirmed_block(link))
-            confirmed = std::min(confirmed, height);
+            confirmed_height = std::min(confirmed_height, height);
     }
 
     size_t row{};
     handler(event_t::migrate_table, table_t::confirmed_table);
-    const auto popped = writer.get_top_confirmed() >= confirmed;
-    while (writer.get_top_confirmed() >= confirmed)
+    const auto popped = writer.get_top_confirmed() >= confirmed_height;
+    while (writer.get_top_confirmed() >= confirmed_height)
     {
         if (!writer.pop_confirmed())
             return error::reconfigure_pop;
@@ -265,7 +266,7 @@ code CLASS::apply_forks(const reflags& changes, const activations& activated,
     }
 
     handler(event_t::migrate_table, table_t::candidate_table);
-    while (writer.get_top_candidate() >= candidate)
+    while (writer.get_top_candidate() >= candidate_height)
         if (!writer.pop_candidate())
             return error::reconfigure_pop;
 
