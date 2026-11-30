@@ -102,6 +102,18 @@ static uint32_t reconfigure_rules(query_t& query,
     return query.get_context(ctx, link) ? ctx.flags : max_uint32;
 }
 
+// One scan row, with block1 mapped to it.
+static bool reconfigure_scanned(store_t& store, query_t& query) NOEXCEPT
+{
+    const auto row = store.scan.allocate(1);
+    if (row.is_terminal())
+        return false;
+
+    store.scan.complete(row, 1);
+    return query.set_scan_start(1, row) && is_one(query.scan_records()) &&
+        !query.get_scan_start(1).is_terminal();
+}
+
 static bool reconfigure_pooled(query_t& query) NOEXCEPT
 {
     constexpr context validated{ 0, 1, 0 };
@@ -256,6 +268,86 @@ BC_AUTO_TEST_CASE(store__reconfigure__bip16_removed_branch__lost)
     BC_REQUIRE(!instance.close(test::events));
 }
 
+BC_AUTO_TEST_CASE(store__reconfigure__bip16_added_branch__gained)
+{
+    auto bitcoin = reconfigure_bitcoin();
+    bitcoin.forks.bip16 = false;
+    const auto configuration = reconfigure_settings(bitcoin);
+    store_t instance{ configuration };
+    query_t query_{ instance };
+    BC_REQUIRE(!instance.create(test::events));
+    BC_REQUIRE(reconfigure_chain(query_, bitcoin));
+    BC_REQUIRE(reconfigure_branch(query_, base_rules | bip30_rule));
+
+    bitcoin.forks.bip16 = true;
+    BC_REQUIRE(!instance.reconfigure(bitcoin, test::events));
+    BC_REQUIRE_EQUAL(reconfigure_rules(query_, 4), base_rules | bip30_rule | bip16_rule);
+    BC_REQUIRE(!query_.is_unconfirmable(4));
+    BC_REQUIRE(!instance.close(test::events));
+}
+
+BC_AUTO_TEST_CASE(store__reconfigure__bip68_added__unvalidated_unconfirmable)
+{
+    auto bitcoin = reconfigure_bitcoin();
+    bitcoin.bip9_bit0_deployment.start = system::chain::chain_state::deployment::always_active;
+    bitcoin.forks.bip68 = false;
+    const auto configuration = reconfigure_settings(bitcoin);
+    store_t instance{ configuration };
+    query_t query_{ instance };
+    BC_REQUIRE(!instance.create(test::events));
+    BC_REQUIRE(reconfigure_chain(query_, bitcoin));
+
+    bitcoin.forks.bip68 = true;
+    BC_REQUIRE(!instance.reconfigure(bitcoin, test::events));
+    BC_REQUIRE(is_zero(query_.get_top_confirmed()));
+    BC_REQUIRE_EQUAL(query_.get_top_candidate(), 3u);
+    BC_REQUIRE(!query_.is_validated(1));
+    BC_REQUIRE(!query_.is_confirmable(1));
+    BC_REQUIRE(!query_.is_unconfirmable(1));
+    BC_REQUIRE(!instance.close(test::events));
+}
+
+BC_AUTO_TEST_CASE(store__reconfigure__bip341_added__unscanned)
+{
+    auto bitcoin = reconfigure_bitcoin();
+    bitcoin.bip9_bit2_deployment.start = system::chain::chain_state::deployment::always_active;
+    bitcoin.forks.bip341 = false;
+    const auto configuration = reconfigure_settings(bitcoin);
+    store_t instance{ configuration };
+    query_t query_{ instance };
+    BC_REQUIRE(!instance.create(test::events));
+    BC_REQUIRE(reconfigure_chain(query_, bitcoin));
+    BC_REQUIRE(is_scanned(query_.get_block_state(1)));
+
+    bitcoin.forks.bip341 = true;
+    BC_REQUIRE(!instance.reconfigure(bitcoin, test::events));
+    BC_REQUIRE(is_zero(query_.get_top_confirmed()));
+    BC_REQUIRE(!is_scanned(query_.get_block_state(1)));
+    BC_REQUIRE(!is_scanned(query_.get_block_state(3)));
+    BC_REQUIRE(!query_.is_validated(1));
+    BC_REQUIRE(query_.is_confirmable(1));
+    BC_REQUIRE(!instance.close(test::events));
+}
+
+BC_AUTO_TEST_CASE(store__reconfigure__bip341_removed__scan_dropped)
+{
+    auto bitcoin = reconfigure_bitcoin();
+    const auto configuration = reconfigure_settings(bitcoin);
+    store_t instance{ configuration };
+    query_t query_{ instance };
+    BC_REQUIRE(!instance.create(test::events));
+    BC_REQUIRE(reconfigure_chain(query_, bitcoin));
+    BC_REQUIRE(reconfigure_scanned(instance, query_));
+
+    bitcoin.forks.bip341 = false;
+    BC_REQUIRE(!instance.reconfigure(bitcoin, test::events));
+    BC_REQUIRE(is_zero(query_.scan_records()));
+    BC_REQUIRE(query_.get_scan_start(1).is_terminal());
+    BC_REQUIRE_EQUAL(query_.get_top_confirmed(), 3u);
+    BC_REQUIRE(query_.is_validated(3));
+    BC_REQUIRE(!instance.close(test::events));
+}
+
 BC_AUTO_TEST_CASE(store__reconfigure__bip30_added__state_unchanged)
 {
     auto bitcoin = reconfigure_bitcoin();
@@ -295,6 +387,24 @@ BC_AUTO_TEST_CASE(store__reconfigure__bip34_added_insufficient_version__unconfir
     BC_REQUIRE(query_.is_unconfirmable(1));
     BC_REQUIRE(query_.is_unconfirmable(2));
     BC_REQUIRE(query_.is_unconfirmable(3));
+    BC_REQUIRE(!instance.close(test::events));
+}
+
+BC_AUTO_TEST_CASE(store__reconfigure__bip34_added_insufficient_version_branch__unconfirmable)
+{
+    auto bitcoin = reconfigure_bitcoin();
+    bitcoin.bip34_enforcement_threshold = 0;
+    bitcoin.forks.bip34 = false;
+    const auto configuration = reconfigure_settings(bitcoin);
+    store_t instance{ configuration };
+    query_t query_{ instance };
+    BC_REQUIRE(!instance.create(test::events));
+    BC_REQUIRE(reconfigure_chain(query_, bitcoin));
+    BC_REQUIRE(reconfigure_branch(query_, base_rules | bip30_rule | bip16_rule));
+
+    bitcoin.forks.bip34 = true;
+    BC_REQUIRE(!instance.reconfigure(bitcoin, test::events));
+    BC_REQUIRE(query_.is_unconfirmable(4));
     BC_REQUIRE(!instance.close(test::events));
 }
 
