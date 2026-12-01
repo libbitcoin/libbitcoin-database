@@ -242,11 +242,11 @@ code CLASS::apply_forks(const reflags& changes, const activations& activated,
             candidate_height = std::min(candidate_height, height);
 
         // A bypassed block is not validated, so only its scan is revisited.
-        const auto scan = height >= envelope_.silent_start_height ?
+        const auto rescan = height >= envelope_.silent_start_height ?
             scanning : 0u;
         const auto bypass = is_bypass(writer.get_block_state(link));
-        const auto revisit = bypass ? scan :
-            validation | confirmation | scan;
+        const auto revisit = bypass ? rescan :
+            validation | confirmation | rescan;
 
         if ((change.failed || is_nonzero(bit_and(change.gained, revisit))) &&
             writer.is_confirmed_block(link))
