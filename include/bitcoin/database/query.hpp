@@ -23,7 +23,7 @@
 #include <semaphore>
 #include <span>
 #include <bitcoin/database/define.hpp>
-#include <bitcoin/database/pool_query.hpp>
+#include <bitcoin/database/tx_pool.hpp>
 #include <bitcoin/database/settings.hpp>
 #include <bitcoin/database/types/types.hpp>
 #include <bitcoin/database/unspent/unspent.hpp>
@@ -739,7 +739,7 @@ public:
     /// -----------------------------------------------------------------------
 
     /// Queries of pool tables.
-    pool_query<Store> pool;
+    tx_pool<Store> pool;
 
     inline bool is_sufficient(const context& current,
         const context& evaluated) const NOEXCEPT;
@@ -1467,7 +1467,7 @@ BC_PUSH_WARNING(NO_THROW_IN_NOEXCEPT)
 #include <bitcoin/database/impl/query/unspent.ipp>
 
 #undef CLASS
-#define CLASS pool_query<Store>
+#define CLASS tx_pool<Store>
 
 #include <bitcoin/database/impl/query/pool/pool_confirmable.ipp>
 #include <bitcoin/database/impl/query/pool/pool_coverage.ipp>

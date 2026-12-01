@@ -16,8 +16,8 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-#ifndef LIBBITCOIN_DATABASE_POOL_QUERY_HPP
-#define LIBBITCOIN_DATABASE_POOL_QUERY_HPP
+#ifndef LIBBITCOIN_DATABASE_TX_POOL_HPP
+#define LIBBITCOIN_DATABASE_TX_POOL_HPP
 
 #include <bitcoin/database/define.hpp>
 #include <bitcoin/database/types/types.hpp>
@@ -31,10 +31,10 @@ class query;
 /// Queries of pool tables, member of query. Setters and those not thread safe
 /// are of the pool strand.
 template <typename Store>
-class pool_query
+class tx_pool
 {
 public:
-    DELETE_COPY_MOVE_DESTRUCT(pool_query);
+    DELETE_COPY_MOVE_DESTRUCT(tx_pool);
     using transactor = typename Store::transactor;
 
     /// Chain type aliases.
@@ -69,7 +69,7 @@ public:
     using ec_secret = system::ec_secret;
     using ec_xonly = system::ec_xonly;
 
-    pool_query(Store& store, const query<Store>& query) NOEXCEPT;
+    tx_pool(Store& store, const query<Store>& query) NOEXCEPT;
 
     /// Pool (thread safe).
     /// -----------------------------------------------------------------------
