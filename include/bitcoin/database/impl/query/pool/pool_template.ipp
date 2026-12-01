@@ -108,7 +108,7 @@ code CLASS::get_template_txs(template_txs& out,
         if (!store_.spends.get(edge.spends_fk, spent))
             return error::integrity;
 
-        template_tx tx{ get_wtxid_key(fk), total.fee, total.sigops, {} };
+        template_tx tx{ get_pooled_wtxid(fk), total.fee, total.sigops, {} };
         for (const auto merged: parents)
         {
             const tx_link parent{ prevout::output_tx_fk(merged) };

@@ -45,7 +45,7 @@ code CLASS::get_unconfirmed_unspent_outpoints(const stopper& cancel,
     return parallel_outpoint_transform(cancel, turbo, out, links,
         [this](const output_link& link, auto& cancel, auto& fail) NOEXCEPT
         {
-            if (cancel || fail || !is_confirmable_tx(to_output_tx(link)) ||
+            if (cancel || fail || !pool.is_confirmable_tx(to_output_tx(link)) ||
                 is_spent(link))
                 return outpoint{};
 
@@ -140,7 +140,7 @@ code CLASS::get_address_outpoints(const stopper& cancel, outpoints& out,
             if (cancel || fail)
                 return outpoint{};
 
-            const auto state = get_tx_state(to_output_tx(link));
+            const auto state = pool.get_tx_state(to_output_tx(link));
             if (state != tx_state::confirmed &&
                 state != tx_state::confirmable)
                 return outpoint{};

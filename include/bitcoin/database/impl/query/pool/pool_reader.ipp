@@ -25,6 +25,12 @@ namespace libbitcoin {
 namespace database {
 
 TEMPLATE
+CLASS::pool_query(Store& store, const query<Store>& query) NOEXCEPT
+  : store_(store), query_(query)
+{
+}
+
+TEMPLATE
 bool CLASS::is_pooled(const tx_link& link) const NOEXCEPT
 {
     return store_.pool.enabled() && !store_.pool.first(link).is_terminal();
@@ -40,7 +46,7 @@ TEMPLATE
 tx_state CLASS::get_tx_state(const tx_link& link) const NOEXCEPT
 {
     using algorithm = system::pool::algorithm;
-    if (is_confirmed_tx(link))
+    if (query_.is_confirmed_tx(link))
         return tx_state::confirmed;
 
     // A row is committed before it is indexed.
@@ -99,7 +105,7 @@ code CLASS::get_pooled(pooled_tx& out, const tx_link& link,
         !store_.pool.medians.get(fk, median))
         return error::integrity;
 
-    if (!is_sufficient(ctx, { flags.value, height.value, median.value }))
+    if (!query_.is_sufficient(ctx, { flags.value, height.value, median.value }))
         return error::unvalidated;
 
     table::pool_edge edge{};

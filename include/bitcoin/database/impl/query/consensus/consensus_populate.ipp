@@ -154,7 +154,7 @@ code CLASS::populate_pooled(pooled_tx& out, const transaction& tx,
 {
     const auto& ins = *tx.inputs_ptr();
     out.prevouts.resize(ins.size());
-    if (const auto ec = get_pooled(out, link, ctx))
+    if (const auto ec = pool.get_pooled(out, link, ctx))
         return ec;
 
     auto prevout = out.prevouts.cbegin();

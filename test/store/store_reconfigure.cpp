@@ -120,7 +120,7 @@ static bool reconfigure_pooled(query_t& query) NOEXCEPT
     const auto& tx = test::tx_spend_one_hash;
     tx.inputs_ptr()->front()->metadata.parent_tx = 42;
     return query.set(tx) &&
-        query.set_pooled(query.to_tx(tx.hash(false)), tx, validated, 0);
+        query.pool.set_pooled(query.to_tx(tx.hash(false)), tx, validated, 0);
 }
 
 BC_AUTO_TEST_CASE(store__reconfigure__unchanged__snapshot_retained)

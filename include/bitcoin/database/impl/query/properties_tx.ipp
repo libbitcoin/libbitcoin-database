@@ -67,7 +67,7 @@ hash_digest CLASS::get_wtxid(const tx_link& link) const NOEXCEPT
 {
     if (store_.pool.enabled())
         if (const auto fk = store_.pool.first(link); !fk.is_terminal())
-            return get_pooled_wtxid(fk);
+            return pool.get_pooled_wtxid(fk);
 
     const auto tx = get_transaction(link, true);
     return tx ? tx->hash(true) : system::null_hash;

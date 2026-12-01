@@ -45,7 +45,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_template__empty__empty)
     store.set_pooling();
     pool_template out{ { 42 } };
     pool_projection projection{};
-    const auto ec = query.get_pool_template(out, projection, block_limit, 25, 0, 20, 1'024);
+    const auto ec = query.pool.get_pool_template(out, projection, block_limit, 25, 0, 20, 1'024);
 
     BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE(out.links.empty());
@@ -72,7 +72,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_template__chain_outbids_rival__chain_asce
     const auto pooled_rival = pool_populated(query, rival);
     pool_template out{};
     pool_projection projection{};
-    const auto ec = query.get_pool_template(out, projection, block_limit, 25, 0, 20, 1'024);
+    const auto ec = query.pool.get_pool_template(out, projection, block_limit, 25, 0, 20, 1'024);
 
     BC_REQUIRE(pooled_parent);
     BC_REQUIRE(pooled_child);
@@ -108,7 +108,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_template__rival_outbids_chain__rival_only
     const auto pooled_rival = pool_populated(query, rival);
     pool_template out{};
     pool_projection projection{};
-    const auto ec = query.get_pool_template(out, projection, block_limit, 25, 0, 20, 1'024);
+    const auto ec = query.pool.get_pool_template(out, projection, block_limit, 25, 0, 20, 1'024);
 
     BC_REQUIRE(pooled_parent);
     BC_REQUIRE(pooled_child);
@@ -138,7 +138,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_template__chain_outbids_rival_at_cutoff__
     const auto pooled_rival = pool_populated(query, rival);
     pool_template out{};
     pool_projection projection{};
-    const auto ec = query.get_pool_template(out, projection, block_limit, 25, 10'000, 20, 1'024);
+    const auto ec = query.pool.get_pool_template(out, projection, block_limit, 25, 10'000, 20, 1'024);
 
     BC_REQUIRE(pooled_parent);
     BC_REQUIRE(pooled_child);
@@ -164,7 +164,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_template__chain_over_budget__leading_tx)
     const auto pooled = pool_populated(query, parent) && pool_populated(query, child);
     pool_template out{};
     pool_projection projection{};
-    const auto ec = query.get_pool_template(out, projection, { 0, weight, 80'000 }, 25, 0, 20, 1'024);
+    const auto ec = query.pool.get_pool_template(out, projection, { 0, weight, 80'000 }, 25, 0, 20, 1'024);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE_EQUAL(ec, error::success);
@@ -188,7 +188,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_template__chain_over_budget__first_block_
     const auto pooled = pool_populated(query, parent) && pool_populated(query, child);
     pool_template out{};
     pool_projection projection{};
-    const auto ec = query.get_pool_template(out, projection, { 0, weight, 80'000 }, 25, 0, 20, 1'024);
+    const auto ec = query.pool.get_pool_template(out, projection, { 0, weight, 80'000 }, 25, 0, 20, 1'024);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE_EQUAL(ec, error::success);
@@ -215,7 +215,7 @@ BC_AUTO_TEST_CASE(query_pool__get_template_txs__parent_and_child__child_depends_
     const auto pooled = pool_populated(query, parent) && pool_populated(query, child);
     const tx_links links{ query.to_tx(parent.hash(false)), query.to_tx(child.hash(false)) };
     template_txs out{};
-    const auto ec = query.get_template_txs(out, links);
+    const auto ec = query.pool.get_template_txs(out, links);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE_EQUAL(ec, error::success);
@@ -240,7 +240,7 @@ BC_AUTO_TEST_CASE(query_pool__get_template_txs__not_pooled__integrity)
 
     store.set_pooling();
     template_txs out{};
-    BC_REQUIRE_EQUAL(query.get_template_txs(out, { 0 }), error::integrity);
+    BC_REQUIRE_EQUAL(query.pool.get_template_txs(out, { 0 }), error::integrity);
 }
 
 BC_AUTO_TEST_SUITE_END()

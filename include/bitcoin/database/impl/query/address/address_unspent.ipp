@@ -134,7 +134,7 @@ unspent_output CLASS::get_tx_unspent(const output_link& link) const NOEXCEPT
         if (!get_tx_position(position, strong, block))
             return {};
     }
-    else if (!is_confirmable_tx(tx))
+    else if (!pool.is_confirmable_tx(tx))
     {
         // Invalid with unconfirmed_position signals no fault.
         return { .position = unspent_output::unconfirmed_position };
@@ -181,7 +181,7 @@ unspent_output CLASS::get_tx_unconfirmed_unspent(const output_link& link) const 
     const auto tx = out.parent_fk;
 
     // Invalid with unconfirmed_position signals no fault.
-    if (!is_confirmable_tx(tx))
+    if (!pool.is_confirmable_tx(tx))
         return { .position = unspent_output::unconfirmed_position };
 
     auto hash = get_tx_key(tx);

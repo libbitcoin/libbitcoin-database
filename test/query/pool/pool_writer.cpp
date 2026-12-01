@@ -41,7 +41,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled__disabled__no_record)
 
     const auto& tx = test::tx_spend_one_hash;
     tx.inputs_ptr()->front()->metadata.parent_tx = 42;
-    BC_REQUIRE(query.set_pooled(1, tx, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(query.pool.set_pooled(1, tx, context{ bip113, 8, 9 }, 0));
 
     pooled_tx pooled{};
     pooled.prevouts.resize(one);
@@ -62,7 +62,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled__time__stored)
     const auto& in = *tx.inputs_ptr()->front();
     in.metadata.parent_tx = 42;
     in.metadata.coinbase = false;
-    BC_REQUIRE(query.set_pooled(1, tx, context{ bip113, 8, 9 }, 0x01020304));
+    BC_REQUIRE(query.pool.set_pooled(1, tx, context{ bip113, 8, 9 }, 0x01020304));
 
     table::pool::record record{};
     BC_REQUIRE(store.pool.get(store.pool.first(tx_link{ 1 }), record));
@@ -83,7 +83,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled__given_sigops__stored)
     in.metadata.parent_tx = 42;
     in.metadata.coinbase = false;
     size_t repooled{ 42 };
-    BC_REQUIRE(query.set_pooled(repooled, 1, tx, context{ bip113, 8, 9 }, 0, 7, false));
+    BC_REQUIRE(query.pool.set_pooled(repooled, 1, tx, context{ bip113, 8, 9 }, 0, 7, false));
     BC_REQUIRE_EQUAL(repooled, 0u);
 
     test::pool_totals totals{};
@@ -105,7 +105,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled__unlinked_parent__resolved)
 
     const auto& tx = test::tx_spend_tx4;
     tx.inputs_ptr()->front()->metadata.parent_tx = max_uint32;
-    BC_REQUIRE(query.set_pooled(2, tx, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(query.pool.set_pooled(2, tx, context{ bip113, 8, 9 }, 0));
 
     pooled_tx pooled{};
     pooled.prevouts.resize(one);
@@ -125,7 +125,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled__missing_parent__false)
 
     const auto& tx = test::tx_spend_one_hash;
     tx.inputs_ptr()->front()->metadata.parent_tx = max_uint32;
-    BC_REQUIRE(!query.set_pooled(1, tx, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(!query.pool.set_pooled(1, tx, context{ bip113, 8, 9 }, 0));
 
     pooled_tx pooled{};
     pooled.prevouts.resize(one);

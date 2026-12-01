@@ -81,7 +81,7 @@ BC_AUTO_TEST_CASE(store__trim__pool__unchanged)
     BC_REQUIRE(query_.set(test::tx_spend_one_hash));
 
     const auto link = query_.to_tx(test::tx_spend_one_hash.hash(false));
-    BC_REQUIRE(query_.set_pooled(link, test::tx_spend_one_hash, validated_context, 0));
+    BC_REQUIRE(query_.pool.set_pooled(link, test::tx_spend_one_hash, validated_context, 0));
     BC_REQUIRE(!instance.trim(test::events));
 
     pooled_tx pooled{};
@@ -102,7 +102,7 @@ BC_AUTO_TEST_CASE(store__trim__faulted_restore__pool_cleared)
     BC_REQUIRE(query_.set(test::tx_spend_one_hash));
 
     const auto link = query_.to_tx(test::tx_spend_one_hash.hash(false));
-    BC_REQUIRE(query_.set_pooled(link, test::tx_spend_one_hash, validated_context, 0));
+    BC_REQUIRE(query_.pool.set_pooled(link, test::tx_spend_one_hash, validated_context, 0));
     BC_REQUIRE(!instance.trim(test::events));
     BC_REQUIRE(!instance.close(test::events));
 

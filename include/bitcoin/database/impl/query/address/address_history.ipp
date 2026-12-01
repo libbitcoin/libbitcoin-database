@@ -142,7 +142,7 @@ history CLASS::get_tx_history(hash_digest&& key, const tx_link& link,
     if (at.is_terminal())
     {
         // Invalid with unconfirmed_position signals no fault.
-        if (!is_confirmable_tx(link))
+        if (!pool.is_confirmable_tx(link))
             return { .position = history::unconfirmed_position };
 
         if (!get_tx_fee(fee, link))
@@ -214,7 +214,7 @@ history CLASS::get_tx_unconfirmed_history(hash_digest&& key,
         return {};
 
     // Invalid with unconfirmed_position signals no fault.
-    if (!is_confirmable_tx(link))
+    if (!pool.is_confirmable_tx(link))
         return { .position = history::unconfirmed_position };
 
     uint64_t fee{};

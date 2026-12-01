@@ -58,7 +58,7 @@ code CLASS::get_compact_links(tx_links& out,
             continue;
 
         // The columns of a record are written before its spine entry.
-        const auto link = to_pool_tx(fk);
+        const auto link = pool.to_pool_tx(fk);
         if (link.is_terminal())
             continue;
 

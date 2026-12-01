@@ -247,7 +247,7 @@ bool CLASS::get_silent_matches(silent_matches& out, const stopper& cancel,
             if (!is_silent_cut(link, height, start, stop, time))
                 out.emplace_back(height, get_tx_key(link), tweak);
         }
-        else if (is_confirmable_tx(link))
+        else if (pool.is_confirmable_tx(link))
         {
             out.emplace_back(zero, get_tx_key(link), tweak);
         }
@@ -875,7 +875,7 @@ TEMPLATE
 bool CLASS::is_silent_selected(const tx_link& link,
     const tx_link& coinbase) const NOEXCEPT
 {
-    return link >= coinbase || !is_pooled(link);
+    return link >= coinbase || !pool.is_pooled(link);
 }
 
 TEMPLATE

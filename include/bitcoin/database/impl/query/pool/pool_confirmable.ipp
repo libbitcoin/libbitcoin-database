@@ -27,8 +27,8 @@ namespace database {
 TEMPLATE
 bool CLASS::is_confirmable_spent(const output_link& link) const NOEXCEPT
 {
-    for (const auto& in: to_spenders(link))
-        if (is_confirmable_tx(to_input_tx(in)))
+    for (const auto& in: query_.to_spenders(link))
+        if (is_confirmable_tx(query_.to_input_tx(in)))
             return true;
 
     return false;
@@ -37,8 +37,8 @@ bool CLASS::is_confirmable_spent(const output_link& link) const NOEXCEPT
 TEMPLATE
 ins_link CLASS::find_confirmable_spender(const point& prevout) const NOEXCEPT
 {
-    for (const auto& in: to_spenders(prevout))
-        if (is_confirmable_tx(to_input_tx(in)))
+    for (const auto& in: query_.to_spenders(prevout))
+        if (is_confirmable_tx(query_.to_input_tx(in)))
             return in;
 
     return {};
@@ -49,9 +49,9 @@ TEMPLATE
 tx_links CLASS::to_confirmable_parents(const tx_link& link) const NOEXCEPT
 {
     tx_links out{};
-    for (const auto& point: to_points(link))
+    for (const auto& point: query_.to_points(link))
     {
-        const auto parent = to_tx(get_point_key(point).hash());
+        const auto parent = query_.to_tx(query_.get_point_key(point).hash());
         if (!parent.is_terminal() && is_confirmable_tx(parent) &&
             !system::contains(out, parent.value))
             out.push_back(parent.value);
@@ -64,11 +64,11 @@ TEMPLATE
 tx_links CLASS::to_confirmable_children(const tx_link& link) const NOEXCEPT
 {
     tx_links out{};
-    for (const auto& output: to_outputs(link))
+    for (const auto& output: query_.to_outputs(link))
     {
-        for (const auto& in: to_spenders(output))
+        for (const auto& in: query_.to_spenders(output))
         {
-            const auto child = to_input_tx(in);
+            const auto child = query_.to_input_tx(in);
             if (!child.is_terminal() && is_confirmable_tx(child) &&
                 !system::contains(out, child.value))
                 out.push_back(child.value);
@@ -407,7 +407,7 @@ bool CLASS::get_confirmable_totals(fee_totals& out, const tx_link& link,
     for (const auto fk: links)
     {
         fee_rate rate{};
-        if (!get_tx_fees(rate, fk))
+        if (!query_.get_tx_fees(rate, fk))
             return false;
 
         // A confirmed relative is not pooled (and has no sigops total).

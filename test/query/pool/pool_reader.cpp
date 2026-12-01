@@ -60,7 +60,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pooled__sufficient__success)
     in.prevout = system::to_shared<output>(0x30, script{});
     in.metadata.parent_tx = 42;
     in.metadata.coinbase = true;
-    BC_REQUIRE(query.set_pooled(1, tx, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(query.pool.set_pooled(1, tx, context{ bip113, 8, 9 }, 0));
 
     pooled_tx pooled{};
     pooled.prevouts.resize(one);
@@ -86,7 +86,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pooled__insufficient__unvalidated)
     const auto& in = *tx.inputs_ptr()->front();
     in.metadata.parent_tx = 42;
     in.metadata.coinbase = false;
-    BC_REQUIRE(query.set_pooled(1, tx, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(query.pool.set_pooled(1, tx, context{ bip113, 8, 9 }, 0));
 
     pooled_tx pooled{};
     pooled.prevouts.resize(one);
@@ -107,7 +107,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pooled__without_bip113__unvalidated)
 
     const auto& tx = test::tx_spend_one_hash;
     tx.inputs_ptr()->front()->metadata.parent_tx = 42;
-    BC_REQUIRE(query.set_pooled(1, tx, context{ 0, 8, 9 }, 0));
+    BC_REQUIRE(query.pool.set_pooled(1, tx, context{ 0, 8, 9 }, 0));
 
     pooled_tx pooled{};
     pooled.prevouts.resize(one);
@@ -129,7 +129,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pooled_time__pooled__expected)
     BC_REQUIRE(query.set(tx));
 
     const auto link = query.to_tx(tx.hash(false));
-    BC_REQUIRE(query.set_pooled(link, tx, context{ bip113, 8, 9 }, 0x01020304));
+    BC_REQUIRE(query.pool.set_pooled(link, tx, context{ bip113, 8, 9 }, 0x01020304));
 
     uint32_t time{};
     BC_REQUIRE(query.get_pooled_time(time, link));
@@ -161,7 +161,7 @@ BC_AUTO_TEST_CASE(query_pool__to_pool_row__not_pooled__terminal)
     BC_REQUIRE(query.initialize(test::genesis));
 
     store.set_pooling();
-    BC_REQUIRE(query.to_pool_row(1).is_terminal());
+    BC_REQUIRE(query.pool.to_pool_row(1).is_terminal());
 }
 
 BC_AUTO_TEST_CASE(query_pool__to_pool_row__pooled__rows_in_order)
@@ -179,8 +179,8 @@ BC_AUTO_TEST_CASE(query_pool__to_pool_row__pooled__rows_in_order)
     const auto pooled = test::pool_populated(query, parent) && test::pool_populated(query, child);
 
     BC_REQUIRE(pooled);
-    BC_REQUIRE_EQUAL(query.to_pool_row(query.to_tx(parent.hash(false))).value, 0u);
-    BC_REQUIRE_EQUAL(query.to_pool_row(query.to_tx(child.hash(false))).value, 1u);
+    BC_REQUIRE_EQUAL(query.pool.to_pool_row(query.to_tx(parent.hash(false))).value, 0u);
+    BC_REQUIRE_EQUAL(query.pool.to_pool_row(query.to_tx(child.hash(false))).value, 1u);
 }
 
 // get_pooled_totals

@@ -82,7 +82,7 @@ code CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
         if (it != out.positions.end())
             spent.parent = it->second;
         else if (in->metadata.parent_tx == max_uint32)
-            spent.parent_tx = to_tx(point.hash());
+            spent.parent_tx = query_.to_tx(point.hash());
 
         bool conflict{};
         get_point_spenders(spent.spenders, conflict, point, {}, false);
@@ -343,7 +343,7 @@ code CLASS::get_pool_limit(pool_limit& out, const pool_graph& graph,
     {
         const auto row = out.component.rows.at(at);
         out.wtxids.push_back(row < graph.table_rows ?
-            get_wtxid_key(pool_link{ row }) : hash_digest{});
+            get_pooled_wtxid(pool_link{ row }) : hash_digest{});
     }
 
     return error::success;

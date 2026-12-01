@@ -182,7 +182,7 @@ BC_AUTO_TEST_CASE(query_pool__get_confirmable_txs__empty__empty)
     BC_REQUIRE(query.initialize(test::genesis));
 
     tx_links out{ 42 };
-    BC_REQUIRE_EQUAL(query.get_confirmable_txs(out), error::success);
+    BC_REQUIRE_EQUAL(query.pool.get_confirmable_txs(out), error::success);
     BC_REQUIRE(out.empty());
 }
 
@@ -197,7 +197,7 @@ BC_AUTO_TEST_CASE(query_pool__get_confirmable_txs__disabled__empty)
     BC_REQUIRE(query.initialize(test::genesis));
 
     tx_links out{ 42 };
-    BC_REQUIRE_EQUAL(query.get_confirmable_txs(out), error::success);
+    BC_REQUIRE_EQUAL(query.pool.get_confirmable_txs(out), error::success);
     BC_REQUIRE(out.empty());
 }
 
@@ -217,7 +217,7 @@ BC_AUTO_TEST_CASE(query_pool__get_confirmable_txs__parent_and_child__pool_order)
     BC_REQUIRE(archive_pool(query, child));
 
     tx_links out{};
-    BC_REQUIRE_EQUAL(query.get_confirmable_txs(out), error::success);
+    BC_REQUIRE_EQUAL(query.pool.get_confirmable_txs(out), error::success);
     BC_REQUIRE_EQUAL(out.size(), 2u);
     BC_REQUIRE_EQUAL(out.front(), query.to_tx(parent.hash(false)).value);
     BC_REQUIRE_EQUAL(out.back(), query.to_tx(child.hash(false)).value);
@@ -240,7 +240,7 @@ BC_AUTO_TEST_CASE(query_pool__get_confirmable_txs__conflicted_and_child__empty)
     BC_REQUIRE(!archive_confirm(query, to_spend(genesis_coinbase(), 3u)).is_terminal());
 
     tx_links out{ 42 };
-    BC_REQUIRE_EQUAL(query.get_confirmable_txs(out), error::success);
+    BC_REQUIRE_EQUAL(query.pool.get_confirmable_txs(out), error::success);
     BC_REQUIRE(out.empty());
 }
 
@@ -261,7 +261,7 @@ BC_AUTO_TEST_CASE(query_pool__get_confirmable_txs__confirmed_parent__child_only)
     BC_REQUIRE(!archive_confirm(query, parent).is_terminal());
 
     tx_links out{};
-    BC_REQUIRE_EQUAL(query.get_confirmable_txs(out), error::success);
+    BC_REQUIRE_EQUAL(query.pool.get_confirmable_txs(out), error::success);
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.front(), query.to_tx(child.hash(false)).value);
 }
@@ -282,11 +282,11 @@ BC_AUTO_TEST_CASE(query_pool__get_confirmable_txs__insufficient_context__exclude
     BC_REQUIRE(pool_populated(query, later, 9));
 
     size_t count{};
-    BC_REQUIRE(query.set_pool_context(count, context{ bip113, 8, 9 }));
+    BC_REQUIRE(query.pool.set_pool_context(count, context{ bip113, 8, 9 }));
     BC_REQUIRE_EQUAL(count, 1u);
 
     tx_links out{};
-    BC_REQUIRE_EQUAL(query.get_confirmable_txs(out), error::success);
+    BC_REQUIRE_EQUAL(query.pool.get_confirmable_txs(out), error::success);
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.front(), query.to_tx(other.hash(false)).value);
 }
@@ -303,7 +303,7 @@ BC_AUTO_TEST_CASE(query_pool__get_confirmable_fees__empty__empty)
     BC_REQUIRE(query.initialize(test::genesis));
 
     fee_rates out{ fee_rate{} };
-    BC_REQUIRE_EQUAL(query.get_confirmable_fees(out), error::success);
+    BC_REQUIRE_EQUAL(query.pool.get_confirmable_fees(out), error::success);
     BC_REQUIRE(out.empty());
 }
 
@@ -323,7 +323,7 @@ BC_AUTO_TEST_CASE(query_pool__get_confirmable_fees__parent_and_child__totals)
     BC_REQUIRE(pool_populated(query, child, 9));
 
     fee_rates out{};
-    BC_REQUIRE_EQUAL(query.get_confirmable_fees(out), error::success);
+    BC_REQUIRE_EQUAL(query.pool.get_confirmable_fees(out), error::success);
     BC_REQUIRE_EQUAL(out.size(), 2u);
     BC_REQUIRE_EQUAL(out.at(0).fee, 1'000u);
     BC_REQUIRE_EQUAL(out.at(0).bytes, parent.virtual_size());
@@ -350,7 +350,7 @@ BC_AUTO_TEST_CASE(query_pool__get_confirmable_fees__conflicted_and_child__empty)
     BC_REQUIRE(!archive_confirm(query, to_spend(genesis_coinbase(), 3u)).is_terminal());
 
     fee_rates out{ fee_rate{} };
-    BC_REQUIRE_EQUAL(query.get_confirmable_fees(out), error::success);
+    BC_REQUIRE_EQUAL(query.pool.get_confirmable_fees(out), error::success);
     BC_REQUIRE(out.empty());
 }
 
@@ -444,12 +444,12 @@ BC_AUTO_TEST_CASE(query_pool__get_pooled_ancestry__pooled_chain__rows_by_row)
     const auto parent_link = query.to_tx(parent.hash(false));
     const auto child_link = query.to_tx(child.hash(false));
     const auto grandchild_link = query.to_tx(grandchild.hash(false));
-    BC_REQUIRE_EQUAL(query.get_pooled_ancestry(out, { grandchild_link, child_link }), error::success);
+    BC_REQUIRE_EQUAL(query.pool.get_pooled_ancestry(out, { grandchild_link, child_link }), error::success);
     BC_REQUIRE_EQUAL(out.size(), 3u);
     BC_REQUIRE_EQUAL(out[0].tx, parent_link.value);
     BC_REQUIRE_EQUAL(out[1].tx, child_link.value);
     BC_REQUIRE_EQUAL(out[2].tx, grandchild_link.value);
-    BC_REQUIRE_EQUAL(out[0].row, query.to_pool_row(parent_link).value);
+    BC_REQUIRE_EQUAL(out[0].row, query.pool.to_pool_row(parent_link).value);
 
     test::pool_totals totals{};
     BC_REQUIRE(query.get_pooled_totals(totals, grandchild_link));
@@ -475,7 +475,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pooled_ancestry__confirmed_parent__child_only)
 
     pooled_rows out{};
     const auto child_link = query.to_tx(child.hash(false));
-    BC_REQUIRE_EQUAL(query.get_pooled_ancestry(out, { child_link }), error::success);
+    BC_REQUIRE_EQUAL(query.pool.get_pooled_ancestry(out, { child_link }), error::success);
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out[0].tx, child_link.value);
 }
@@ -491,7 +491,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pooled_ancestry__not_pooled__integrity)
 
     store.set_pooling();
     pooled_rows out{};
-    BC_REQUIRE_EQUAL(query.get_pooled_ancestry(out, { 0 }), error::integrity);
+    BC_REQUIRE_EQUAL(query.pool.get_pooled_ancestry(out, { 0 }), error::integrity);
 }
 
 // to_confirmable_ancestors
