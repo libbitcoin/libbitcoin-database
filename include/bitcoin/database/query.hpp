@@ -842,20 +842,13 @@ public:
     /// Coverage.
     /// -----------------------------------------------------------------------
 
-    /// Accessors held across spans over pool columns and index heads.
-    struct pool_guards
-    {
-        memory pool{};
-        memory pool_index{};
-        memory spends_index{};
-    };
-
     /// Pool columns with txs appended as candidates.
     struct pool_graph
     {
         using algorithm = system::pool::algorithm;
         using link_t = algorithm::link_t;
-        pool_guards guards{};
+        link_t table_rows{};
+        link_t table_inputs{};
         pool_links cells{};
         pool_links children{};
         std::vector<algorithm::edges_t> edges{};
@@ -888,6 +881,30 @@ public:
     code get_pool_coverage(bool& out, const pool_graph& graph, size_t first,
         uint64_t rate, uint32_t bytes_per_sigop, const pool_totals& limit,
         size_t maximum_outcomes) const NOEXCEPT;
+
+    /// Component over a limit, with wtxid of each pooled member.
+    struct pool_limit
+    {
+        enum class check : uint8_t
+        {
+            none,
+            collect,
+            relate,
+            ancestry,
+            outcomes
+        };
+
+        check failed{};
+        size_t candidate{};
+        size_t outcomes{};
+        pool_totals sum{};
+        system::pool::algorithm::component_t component{};
+        hashes wtxids{};
+    };
+
+    /// First component of candidates from first that is over a limit.
+    code get_pool_limit(pool_limit& out, const pool_graph& graph, size_t first,
+        const pool_totals& limit, size_t maximum_outcomes) const NOEXCEPT;
 
     /// Template.
     /// -----------------------------------------------------------------------
@@ -1280,6 +1297,23 @@ protected:
 
     /// Pool.
     /// -----------------------------------------------------------------------
+
+    /// Accessors held across spans over pool columns and index heads.
+    struct pool_guards
+    {
+        memory pool{};
+        memory pool_index{};
+        memory spends_index{};
+    };
+
+    /// Archived spender of a point and offset of its spending input.
+    struct point_spender
+    {
+        tx_link::integer tx{};
+        system::pool::algorithm::link_t offset{};
+    };
+    using point_spenders = std::vector<point_spender>;
+
     tx_link to_pool_tx(const memory& pool,
         const pool_link& link) const NOEXCEPT;
     tx_link to_pool_tx(const pool_link& link) const NOEXCEPT;
@@ -1325,14 +1359,6 @@ protected:
     bool set_pool_repooled(const tx_links& purged,
         const pool_amender& amend) NOEXCEPT;
 
-    /// Archived spender of a point and offset of its spending input.
-    struct point_spender
-    {
-        tx_link::integer tx{};
-        system::pool::algorithm::link_t offset{};
-    };
-    using point_spenders = std::vector<point_spender>;
-
     /// Archived spenders of point other than self, and if confirmed spent.
     void get_point_spenders(point_spenders& out, bool& conflicted,
         const point& point, const tx_link& self, bool archived) const NOEXCEPT;
@@ -1346,9 +1372,8 @@ protected:
     /// Archived spenders of points spent by txs (txs among them).
     bool get_pool_conflicts(tx_links& out, const tx_links& txs) const NOEXCEPT;
 
-    /// A point of pooled tx is spent by a confirmed tx (guard required).
-    bool is_pool_conflicted(bool& out, const tx_link& link,
-        const pool_link& row) const NOEXCEPT;
+    /// A point of tx is spent by a confirmed tx other than itself.
+    bool is_pool_conflicted(bool& out, const tx_link& link) const NOEXCEPT;
 
     /// Confirmable ancestors or descendants of tx (excluding tx).
     tx_links to_confirmable_relatives(const tx_link& link,

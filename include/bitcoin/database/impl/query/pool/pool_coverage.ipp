@@ -62,19 +62,51 @@ code CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
     using link_t = algorithm::link_t;
     constexpr auto none = algorithm::none;
 
-    auto& table = out.graph.table;
-    if (out.candidates.empty() && !get_pool_columns(table, out.guards))
+    struct spend
+    {
+        link_t parent{ algorithm::none };
+        tx_link parent_tx{};
+        point_spenders spenders{};
+    };
+
+    const auto& ins = *tx.inputs_ptr();
+    std::vector<spend> spends{};
+    spends.reserve(ins.size());
+    for (const auto& in: ins)
+    {
+        const auto& point = in->point();
+        auto& spent = spends.emplace_back();
+        spent.parent_tx = tx_link{ in->metadata.parent_tx };
+        const auto it = out.positions.find(point.hash());
+        if (it != out.positions.end())
+            spent.parent = it->second;
+        else if (in->metadata.parent_tx == max_uint32)
+            spent.parent_tx = to_tx(point.hash());
+
+        bool conflict{};
+        get_point_spenders(spent.spenders, conflict, point, {}, false);
+        out.conflicted |= conflict;
+    }
+
+    pool_guards guards{};
+    algorithm::columns_t table{};
+    if (!get_pool_columns(table, guards))
         return error::integrity;
 
-    const auto rows = possible_narrow_cast<link_t>(table.cells.size());
-    const auto inputs = possible_narrow_cast<link_t>(table.rows.size());
+    if (out.candidates.empty())
+    {
+        out.table_rows = possible_narrow_cast<link_t>(table.cells.size());
+        out.table_inputs = possible_narrow_cast<link_t>(table.rows.size());
+    }
+
+    const auto rows = out.table_rows;
+    const auto inputs = out.table_inputs;
     const auto row = possible_narrow_cast<link_t>(rows +
         out.candidates.size());
 
     auto input = possible_narrow_cast<link_t>(inputs + out.rows.size());
     const auto bip16 = ctx.is_enabled(chain::flags::bip16_rule);
     const auto bip141 = ctx.is_enabled(chain::flags::bip141_rule);
-    const auto& ins = *tx.inputs_ptr();
     const auto count = possible_narrow_cast<link_t>(ins.size());
     const auto sigops = tx.signature_operations(bip16, bip141);
     out.positions.emplace(tx.get_hash(false), row);
@@ -91,20 +123,14 @@ code CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
         possible_narrow_cast<uint32_t>(sigops)
     }));
 
+    auto spent = spends.cbegin();
     for (const auto& in: ins)
     {
         const auto& point = in->point();
-        auto parent = none;
-        tx_link parent_tx{ in->metadata.parent_tx };
-        const auto it = out.positions.find(point.hash());
-        if (it != out.positions.end())
-            parent = it->second;
-        else if (in->metadata.parent_tx == max_uint32)
-            parent_tx = to_tx(point.hash());
-
-        if (parent == none && !parent_tx.is_terminal())
+        auto parent = spent->parent;
+        if (parent == none && !spent->parent_tx.is_terminal())
         {
-            const auto fk = store_.pool.first(out.guards.pool, parent_tx);
+            const auto fk = store_.pool.first(guards.pool, spent->parent_tx);
             if (!fk.is_terminal())
                 parent = possible_narrow_cast<link_t>(fk.value);
         }
@@ -125,13 +151,9 @@ code CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
         }
 
         link_t mate{};
-        bool conflict{};
-        point_spenders spenders{};
-        get_point_spenders(spenders, conflict, point, {}, false);
-        if (!get_pooled_spender(mate, out.guards.pool, spenders))
+        if (!get_pooled_spender(mate, guards.pool, spent->spenders))
             return error::integrity;
 
-        out.conflicted |= conflict;
         if (mate != none)
         {
             out.rivals.back() = algorithm::to_column(mate);
@@ -152,6 +174,7 @@ code CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
         }
 
         ++input;
+        ++spent;
     }
 
     out.graph.extra =
@@ -175,14 +198,19 @@ code CLASS::get_pool_coverage(bool& out, const pool_graph& graph,
     using link_t = algorithm::link_t;
     using mask_t = algorithm::mask_t;
     constexpr auto none = algorithm::none;
-    const auto& g = graph.graph;
-    const auto rows = possible_narrow_cast<link_t>(g.table.cells.size());
-    const auto inputs = possible_narrow_cast<link_t>(g.table.rows.size());
     out = false;
 
     // A point of the candidates spent by a confirmed tx cannot be confirmed.
     if (graph.conflicted)
         return error::success;
+
+    pool_guards guards{};
+    auto g = graph.graph;
+    if (!get_pool_columns(g.table, guards))
+        return error::integrity;
+
+    const auto rows = possible_narrow_cast<link_t>(g.table.cells.size());
+    const auto inputs = possible_narrow_cast<link_t>(g.table.rows.size());
 
     // A candidate with an absent parent cannot be confirmed.
     for (const auto candidate: graph.candidates)
@@ -250,6 +278,63 @@ code CLASS::get_pool_coverage(bool& out, const pool_graph& graph,
         limit.weight, rate, bytes_per_sigop, maximum_outcomes);
 
     out = bounded ? algorithm::covered(fee, weight, rate) : each;
+
+    return error::success;
+}
+
+TEMPLATE
+code CLASS::get_pool_limit(pool_limit& out, const pool_graph& graph,
+    size_t first, const pool_totals& limit,
+    size_t maximum_outcomes) const NOEXCEPT
+{
+    using namespace system;
+    using algorithm = system::pool::algorithm;
+    using check = typename pool_limit::check;
+    out = {};
+
+    {
+        pool_guards guards{};
+        auto g = graph.graph;
+        if (!get_pool_columns(g.table, guards))
+            return error::integrity;
+
+        for (auto at = first; at < graph.candidates.size(); ++at)
+        {
+            pool_totals sum{};
+            algorithm::component_t component{};
+            auto failed = check::none;
+            if (!algorithm::collect(component, g, graph.candidates.at(at)))
+                failed = check::collect;
+            else if (!algorithm::relate(component, g))
+                failed = check::relate;
+            else if (is_nonzero(component.contests) &&
+                !algorithm::ancestry(sum, g, component, limit))
+                failed = check::ancestry;
+            else if (is_zero(maximum_outcomes))
+                failed = check::outcomes;
+
+            if (failed == check::none)
+                continue;
+
+            const auto related = failed == check::ancestry ||
+                failed == check::outcomes;
+
+            out.failed = failed;
+            out.candidate = at;
+            out.outcomes = related ? algorithm::outcomes(component) : zero;
+            out.sum = sum;
+            out.component = component;
+            break;
+        }
+    }
+
+    out.wtxids.reserve(out.component.count);
+    for (size_t at{}; at < out.component.count; ++at)
+    {
+        const auto row = out.component.rows.at(at);
+        out.wtxids.push_back(row < graph.table_rows ?
+            get_wtxid_key(pool_link{ row }) : hash_digest{});
+    }
 
     return error::success;
 }
