@@ -534,7 +534,7 @@ BC_AUTO_TEST_CASE(store__read_envelope__fault_locked__fault_lock)
     BC_REQUIRE_EQUAL(instance.read_envelope(stored), error::fault_lock);
 }
 
-BC_AUTO_TEST_CASE(store__read_envelope__flush_locked_without_snapshot__flush_lock_compiled)
+BC_AUTO_TEST_CASE(store__read_envelope__flush_locked_without_snapshot__missing_snapshot_compiled)
 {
     settings configuration{ test::database_settings() };
     configuration.path = TEST_DIRECTORY;
@@ -543,8 +543,26 @@ BC_AUTO_TEST_CASE(store__read_envelope__flush_locked_without_snapshot__flush_loc
     BC_REQUIRE(!instance.create(test::events));
     BC_REQUIRE(!instance.close(test::events));
     BC_REQUIRE(test::create(instance.flush_lock_file()));
+    BC_REQUIRE_EQUAL(instance.read_envelope(stored), error::missing_snapshot);
+    BC_REQUIRE(stored.schema == envelope::compiled);
+}
+
+BC_AUTO_TEST_CASE(store__read_envelope__flush_locked_snapshot__flush_lock_snapshot_envelope)
+{
+    settings configuration{ test::database_settings() };
+    configuration.path = TEST_DIRECTORY;
+    configuration.envelope.network = system::chain::selection::testnet4;
+    configuration.outs.buckets = 0;
+    database::envelope stored{};
+    test::map_store instance{ configuration };
+    BC_REQUIRE(!instance.create(test::events));
+    BC_REQUIRE(!instance.snapshot(test::events));
+    BC_REQUIRE(!instance.close(test::events));
+    BC_REQUIRE(test::create(instance.flush_lock_file()));
     BC_REQUIRE_EQUAL(instance.read_envelope(stored), error::flush_lock);
     BC_REQUIRE(stored.schema == envelope::compiled);
+    BC_REQUIRE(stored.network == system::chain::selection::testnet4);
+    BC_REQUIRE_EQUAL(stored.outs_buckets, 0u);
 }
 
 BC_AUTO_TEST_CASE(store__read_envelope__created__stored)

@@ -118,8 +118,7 @@ code CLASS::evaluate_forks(reflags& out, activations& activated,
     const auto mask = bit_or(added, removed);
     const auto interval = bitcoin.retargeting_interval();
     const auto evaluate = [&](bool& failed, const state& current,
-        const chain::header& header, const header_link& link,
-        bool accept) NOEXCEPT
+        const chain::header& header, const header_link& link) NOEXCEPT
     {
         context stored{};
         if (!reader.get_context(stored, link))
@@ -131,7 +130,7 @@ code CLASS::evaluate_forks(reflags& out, activations& activated,
         const auto lost = bit_and(removed,
             bit_and(flags, bit_not(current.flags())));
 
-        failed = failed || (accept && is_nonzero(added) &&
+        failed = failed || (is_nonzero(added) &&
             header.accept(current.context(), interval));
 
         if (failed || is_nonzero(bit_or(gained, lost)))
@@ -154,13 +153,14 @@ code CLASS::evaluate_forks(reflags& out, activations& activated,
         if (!candidate_header)
             return error::reconfigure_evaluate;
 
+        // Genesis context is not that of its chain state, and never changes.
         const auto previous = current->flags();
         if (is_nonzero(height))
+        {
             current = to_shared<state>(*current, *candidate_header, bitcoin);
-
-        if (!evaluate(failed, *current, *candidate_header, link,
-            is_nonzero(height)))
-            return error::reconfigure_evaluate;
+            if (!evaluate(failed, *current, *candidate_header, link))
+                return error::reconfigure_evaluate;
+        }
 
         // Flags activated together are stored together.
         const auto gained = bit_and(current->flags(), bit_not(previous));
@@ -181,7 +181,7 @@ code CLASS::evaluate_forks(reflags& out, activations& activated,
                         return error::reconfigure_evaluate;
 
                     fork = to_shared<state>(*fork, *child, bitcoin);
-                    if (!evaluate(invalid, *fork, *child, fk, true))
+                    if (!evaluate(invalid, *fork, *child, fk))
                         return error::reconfigure_evaluate;
                 }
             }
@@ -220,17 +220,10 @@ code CLASS::apply_forks(const reflags& changes, const activations& activated,
     using namespace system;
     using namespace system::chain;
     using state_t = table::state::clear;
-    constexpr uint32_t confirmation = flags::bip68_rule;
+    constexpr uint32_t confirmation = flags::confirm_rules;
+    constexpr uint32_t validation = flags::validation_rules;
     constexpr uint32_t scanning = flags::bip341_rule;
-    constexpr uint32_t validation =
-        flags::bip16_rule | flags::bip34_rule | flags::bip65_rule |
-        flags::bip66_rule | flags::bip68_rule | flags::bip112_rule |
-        flags::bip113_rule | flags::bip141_rule | flags::bip143_rule |
-        flags::bip147_rule | flags::bip42_rule | flags::bip341_rule |
-        flags::bip342_rule | flags::bip54_sigops_rule |
-        flags::bip54_txsize_rule | flags::bip54_coinbase_rule;
 
-    constexpr auto revisit = validation | confirmation | scanning;
     query<CLASS> writer{ *this };
 
     auto confirmed_height = max_size_t;
@@ -247,6 +240,13 @@ code CLASS::apply_forks(const reflags& changes, const activations& activated,
 
         if (change.failed && writer.is_candidate_header(link))
             candidate_height = std::min(candidate_height, height);
+
+        // A bypassed block is not validated, so only its scan is revisited.
+        const auto rescan = height >= envelope_.silent_start_height ?
+            scanning : 0u;
+        const auto bypass = is_bypass(writer.get_block_state(link));
+        const auto revisit = bypass ? rescan :
+            validation | confirmation | rescan;
 
         if ((change.failed || is_nonzero(bit_and(change.gained, revisit))) &&
             writer.is_confirmed_block(link))
@@ -325,14 +325,16 @@ code CLASS::apply_forks(const reflags& changes, const activations& activated,
         const auto current = static_cast<block_state>(state.at(key));
         if (!is_bypass(current))
         {
-            if (is_nonzero(bit_and(change.gained, validation)))
+            if (is_validation_evaluated(change.gained))
                 clear = bit_or<uint8_t>(clear, block_state::valid);
 
-            if (is_nonzero(bit_and(change.gained, confirmation)))
+            if (is_confirm_evaluated(change.gained))
                 clear = bit_or<uint8_t>(clear, block_state::confirmable);
         }
 
-        if (is_nonzero(bit_and(change.gained, scanning)))
+        // Silent payments are indexed from the start height.
+        if (is_nonzero(bit_and(change.gained, scanning)) &&
+            record.ctx.height >= envelope_.silent_start_height)
             clear = bit_or<uint8_t>(clear, block_state::scanned);
 
         if (is_nonzero(change.lost) && is_unconfirmable(current))

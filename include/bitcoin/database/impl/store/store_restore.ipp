@@ -52,9 +52,11 @@ code CLASS::restore(const event_handler& handler) NOEXCEPT
         return error::flush_lock;
     }
 
-    system::config::version version{};
-    auto ec = read_snapshot(version);
-    if (!ec && version != database::envelope::compiled)
+    database::envelope snapshot{};
+    auto ec = read_snapshot(snapshot);
+    if (ec == error::missing_snapshot)
+        ec = error::success;
+    else if (!ec && snapshot.schema != database::envelope::compiled)
         ec = error::schema_version;
 
     if (ec)
