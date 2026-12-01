@@ -299,7 +299,7 @@ code CLASS::get_pool_limit(pool_limit& out, const pool_graph& graph,
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
-    using check = typename pool_limit::check;
+    using check = pool_limit::check;
     out = {};
 
     {
