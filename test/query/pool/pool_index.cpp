@@ -363,7 +363,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled__reorganized_parent__descendants_repool
     const auto repooled = query.set_pooled(link, parent, context{ bip113, 8, 9 }, 0);
     tx_links listed{};
     const auto listed_ec = query.get_confirmable_txs(listed);
-    tx_links out{};
+    pool_template out{};
     pool_projection projection{};
     const auto ec = query.get_pool_template(out, projection, block_limit, 25, 0, 20, 1'024);
     const tx_links expected{ link, query.to_tx(child.hash(false)), query.to_tx(grandchild.hash(false)) };
@@ -378,7 +378,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled__reorganized_parent__descendants_repool
     BC_REQUIRE(!listed_ec);
     BC_REQUIRE(listed == expected);
     BC_REQUIRE_EQUAL(ec, error::success);
-    BC_REQUIRE(out == expected);
+    BC_REQUIRE(out.links == expected);
 }
 
 BC_AUTO_TEST_CASE(query_pool__set_pooled__reorganized_parent__descendant_by_two_paths_repooled_after_both)

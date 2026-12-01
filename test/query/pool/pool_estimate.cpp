@@ -120,7 +120,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_projection__after_template__continued)
     const auto child = to_spend(parent.hash(false), 4'999'990'000);
     const auto weight = system::possible_narrow_cast<uint32_t>(parent.weight());
     const auto pooled = pool_populated(query, parent) && pool_populated(query, child);
-    tx_links out{};
+    pool_template out{};
     pool_projection projection{};
     const pool_totals budget{ 0, weight, 80'000 };
     const auto template_ec = query.get_pool_template(out, projection, budget, 25, 0, 20, 1'024);

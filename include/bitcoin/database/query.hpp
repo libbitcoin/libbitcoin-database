@@ -774,7 +774,7 @@ public:
     bool get_descendant_totals(fee_totals& out,
         const tx_link& link) const NOEXCEPT;
 
-    /// Ids, totals and parent positions of each pooled tx of template.
+    /// Witness hash, totals and parent positions of each template tx.
     code get_template_txs(template_txs& out,
         const tx_links& links) const NOEXCEPT;
 
@@ -868,7 +868,7 @@ public:
 
     /// Pooled txs of a block template within budget, parents first, leaves
     /// chosen at cutoff rate.
-    code get_pool_template(tx_links& out, pool_projection& projection,
+    code get_pool_template(pool_template& out, pool_projection& projection,
         const pool_totals& budget, size_t depth, uint64_t cutoff,
         uint32_t bytes_per_sigop, size_t maximum_outcomes) const NOEXCEPT;
 

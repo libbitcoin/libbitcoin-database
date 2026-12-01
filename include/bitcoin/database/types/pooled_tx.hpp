@@ -40,10 +40,17 @@ struct pooled_tx
     std::vector<prevout> prevouts{};
 };
 
-/// Pooled tx of template, ids and totals with positions of its parents.
+/// Template txs in order, witness leaves of their block and fee sum.
+struct pool_template
+{
+    std::vector<table::transaction::link::integer> links{};
+    system::hashes witness_leaves{};
+    uint64_t fees{};
+};
+
+/// Template tx witness hash and totals, with positions of its parents.
 struct template_tx
 {
-    system::hash_digest txid{};
     system::hash_digest wtxid{};
     uint64_t fee{};
     size_t sigops{};
