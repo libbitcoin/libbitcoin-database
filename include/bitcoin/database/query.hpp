@@ -842,36 +842,6 @@ public:
     /// Coverage.
     /// -----------------------------------------------------------------------
 
-    /// Accessors held across spans over pool columns and index heads.
-    struct pool_guards
-    {
-        memory pool{};
-        memory pool_index{};
-        memory spends_index{};
-    };
-
-    /// Pool columns with txs appended as candidates.
-    struct pool_graph
-    {
-        using algorithm = system::pool::algorithm;
-        using link_t = algorithm::link_t;
-        pool_guards guards{};
-        pool_links cells{};
-        pool_links children{};
-        std::vector<algorithm::edges_t> edges{};
-        std::vector<algorithm::totals_t> totals{};
-        pool_links rows{};
-        pool_links siblings{};
-        pool_links rivals{};
-        std::vector<algorithm::bridge_t> child_bridges{};
-        std::vector<algorithm::bridge_t> rival_bridges{};
-        pool_links candidates{};
-        std::unordered_map<hash_digest, link_t> positions{};
-        std::unordered_map<point, link_t> points{};
-        algorithm::graph_t graph{};
-        bool conflicted{};
-    };
-
     /// True if fee the package adds to pool covers it at rate.
     code get_pool_coverage(bool& out,
         const system::chain::transaction_cptrs& txs,
@@ -888,6 +858,10 @@ public:
     code get_pool_coverage(bool& out, const pool_graph& graph, size_t first,
         uint64_t rate, uint32_t bytes_per_sigop, const pool_totals& limit,
         size_t maximum_outcomes) const NOEXCEPT;
+
+    /// First component of candidates from first that is over a limit.
+    code get_pool_limit(pool_limit& out, const pool_graph& graph, size_t first,
+        const pool_totals& limit, size_t maximum_outcomes) const NOEXCEPT;
 
     /// Template.
     /// -----------------------------------------------------------------------
@@ -1280,6 +1254,8 @@ protected:
 
     /// Pool.
     /// -----------------------------------------------------------------------
+    tx_link to_pool_tx(const memory& pool,
+        const pool_link& link) const NOEXCEPT;
     tx_link to_pool_tx(const pool_link& link) const NOEXCEPT;
     bool get_pooled_fee(uint64_t& out, const tx_link& link) const NOEXCEPT;
     bool get_pooled_fee(uint64_t& fee, size_t& height,
@@ -1323,19 +1299,21 @@ protected:
     bool set_pool_repooled(const tx_links& purged,
         const pool_amender& amend) NOEXCEPT;
 
-    /// Input of a pooled spender of point below bound, and if confirmed spent.
+    /// Archived spenders of point other than self, and if confirmed spent.
+    void get_point_spenders(point_spenders& out, bool& conflicted,
+        const point& point, const tx_link& self, bool archived) const NOEXCEPT;
+
+    /// Input of a pooled spender below bound.
     bool get_pooled_spender(system::pool::algorithm::link_t& out,
-        bool& conflicted, const point& point, const tx_link& self,
-        bool archived,
+        const memory& pool, const point_spenders& spenders,
         system::pool::algorithm::link_t bound=system::pool::algorithm::none)
         const NOEXCEPT;
 
     /// Archived spenders of points spent by txs (txs among them).
     bool get_pool_conflicts(tx_links& out, const tx_links& txs) const NOEXCEPT;
 
-    /// A point of pooled tx is spent by a confirmed tx.
-    bool is_pool_conflicted(bool& out, const tx_link& link,
-        const pool_link& row) const NOEXCEPT;
+    /// A point of tx is spent by a confirmed tx other than itself.
+    bool is_pool_conflicted(bool& out, const tx_link& link) const NOEXCEPT;
 
     /// Confirmable ancestors or descendants of tx (excluding tx).
     tx_links to_confirmable_relatives(const tx_link& link,

@@ -129,10 +129,17 @@ code CLASS::get_pooled(pooled_tx& out, const tx_link& link,
 // protected
 // Tx of uncommitted record (its key does not resolve to it) is terminal.
 TEMPLATE
+tx_link CLASS::to_pool_tx(const memory& pool,
+    const pool_link& link) const NOEXCEPT
+{
+    const tx_link tx{ store_.pool.get_key(pool, link) };
+    return store_.pool.first(pool, tx) == link ? tx : tx_link{};
+}
+
+TEMPLATE
 tx_link CLASS::to_pool_tx(const pool_link& link) const NOEXCEPT
 {
-    const tx_link tx{ store_.pool.get_key(link) };
-    return store_.pool.first(tx) == link ? tx : tx_link{};
+    return to_pool_tx(store_.pool.get_memory(), link);
 }
 
 TEMPLATE

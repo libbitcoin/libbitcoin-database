@@ -89,7 +89,7 @@ bool CLASS::get_compact_matches(compact_matches& out,
     using link_t = table::pool::link::integer;
     static_assert(is_same_type<siphash_columns::value_type,
         std::span<const lane_t>>);
-    const auto guard = store_.pool.get_memory();
+    auto guard = store_.pool.get_memory();
     if (!guard)
         return false;
 
@@ -137,6 +137,7 @@ bool CLASS::get_compact_matches(compact_matches& out,
             }
         });
 
+    guard.reset();
     for (const auto& matches: found)
         out.insert(out.end(), matches.cbegin(), matches.cend());
 

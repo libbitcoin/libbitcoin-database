@@ -295,6 +295,20 @@ inline memory::iterator CLASS::get_raw() const NOEXCEPT
 }
 
 TEMPLATE
+inline Key CLASS::get_key(const memory& ptr, const Link& link) const NOEXCEPT
+{
+    using namespace system;
+    if (!ptr || link.is_terminal())
+        return {};
+
+    const auto offset = ptr.offset(body::link_to_position(link));
+    if (is_null(offset))
+        return {};
+
+    return unsafe_array_cast<uint8_t, key_size>(std::next(offset, Link::size));
+}
+
+TEMPLATE
 Key CLASS::get_key(const Link& link) NOEXCEPT
 {
     using namespace system;

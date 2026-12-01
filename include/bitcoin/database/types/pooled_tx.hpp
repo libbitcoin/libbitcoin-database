@@ -73,6 +73,68 @@ struct pool_receipt
 
 using pool_receipts = std::vector<pool_receipt>;
 
+/// Accessors held across spans over pool columns and index heads.
+struct pool_guards
+{
+    memory pool{};
+    memory pool_index{};
+    memory spends_index{};
+};
+
+/// Archived spender of a point and offset of its spending input.
+struct point_spender
+{
+    table::transaction::link::integer tx{};
+    system::pool::algorithm::link_t offset{};
+};
+
+using point_spenders = std::vector<point_spender>;
+
+/// Pool columns with txs appended as candidates.
+struct pool_graph
+{
+    using algorithm = system::pool::algorithm;
+    using link_t = algorithm::link_t;
+    using links_t = std::vector<link_t>;
+
+    link_t table_rows{};
+    link_t table_inputs{};
+    links_t cells{};
+    links_t children{};
+    std::vector<algorithm::edges_t> edges{};
+    std::vector<algorithm::totals_t> totals{};
+    links_t rows{};
+    links_t siblings{};
+    links_t rivals{};
+    std::vector<algorithm::bridge_t> child_bridges{};
+    std::vector<algorithm::bridge_t> rival_bridges{};
+    links_t candidates{};
+    std::unordered_map<system::hash_digest, link_t> positions{};
+    std::unordered_map<system::chain::point, link_t> points{};
+    algorithm::graph_t graph{};
+    bool conflicted{};
+};
+
+/// Component over a limit, with wtxid of each pooled member.
+struct pool_limit
+{
+    enum class check : uint8_t
+    {
+        none,
+        collect,
+        relate,
+        ancestry,
+        outcomes
+    };
+
+    check failed{};
+    size_t candidate{};
+    size_t outcomes{};
+    system::pool::algorithm::totals_t sum{};
+    system::pool::algorithm::component_t component{};
+    system::hashes wtxids{};
+};
+
 } // namespace database
 } // namespace libbitcoin
 

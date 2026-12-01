@@ -73,7 +73,9 @@ bool CLASS::set_pool_index() NOEXCEPT
             bool conflict{};
             auto& mate = mates.at(at);
             const auto point = get_point_key(to_point(tx, at));
-            if (!get_pooled_spender(mate, conflict, point, tx, true,
+            point_spenders spenders{};
+            get_point_spenders(spenders, conflict, point, tx, true);
+            if (!get_pooled_spender(mate, store_.pool.get_memory(), spenders,
                 edge.spends_fk))
                 return false;
         }
@@ -265,18 +267,16 @@ bool CLASS::get_pool_columns(system::pool::algorithm::columns_t& out,
 // protected
 // Point archived with one spender is not in duplicate table.
 TEMPLATE
-bool CLASS::get_pooled_spender(system::pool::algorithm::link_t& out,
-    bool& conflicted, const point& point, const tx_link& self,
-    bool archived, system::pool::algorithm::link_t bound) const NOEXCEPT
+void CLASS::get_point_spenders(point_spenders& out, bool& conflicted,
+    const point& point, const tx_link& self, bool archived) const NOEXCEPT
 {
     using namespace system;
     using link_t = system::pool::algorithm::link_t;
-    constexpr auto none = system::pool::algorithm::none;
-    out = none;
+    out.clear();
     conflicted = false;
 
     if (archived && !store_.duplicate.exists(point))
-        return true;
+        return;
 
     for (const auto& in: to_spenders(point))
     {
@@ -287,22 +287,34 @@ bool CLASS::get_pooled_spender(system::pool::algorithm::link_t& out,
         if (is_confirmed_tx(tx))
             conflicted = true;
 
-        if (out != none)
-            continue;
+        const auto position = in - to_point(tx, zero).value;
+        out.push_back({ tx.value, possible_narrow_cast<link_t>(position) });
+    }
+}
 
-        const auto row = store_.pool.first(tx);
+// protected
+TEMPLATE
+bool CLASS::get_pooled_spender(system::pool::algorithm::link_t& out,
+    const memory& pool, const point_spenders& spenders,
+    system::pool::algorithm::link_t bound) const NOEXCEPT
+{
+    out = system::pool::algorithm::none;
+    for (const auto& spender: spenders)
+    {
+        const auto row = store_.pool.first(pool, tx_link{ spender.tx });
         if (row.is_terminal())
             continue;
 
         table::pool_edge edge{};
-        if (!store_.pool.edges.get(row, edge))
+        if (!store_.pool.edges.get_raw(row, edge))
             return false;
 
-        const auto position = in - to_point(tx, zero).value;
-        const auto offset = possible_narrow_cast<link_t>(position);
-        const auto input = edge.spends_fk + offset;
+        const auto input = edge.spends_fk + spender.offset;
         if (input < bound)
+        {
             out = input;
+            break;
+        }
     }
 
     return true;
@@ -330,21 +342,18 @@ bool CLASS::get_pool_conflicts(tx_links& out,
 }
 
 TEMPLATE
-bool CLASS::is_pool_conflicted(bool& out, const tx_link& link,
-    const pool_link& row) const NOEXCEPT
+bool CLASS::is_pool_conflicted(bool& out, const tx_link& link) const NOEXCEPT
 {
     out = false;
-    table::pool_edge edge{};
-    if (!store_.pool.edges.get(row, edge))
+    table::transaction::get_puts record{};
+    if (!store_.tx.get(link, record))
         return false;
 
-    for (uint32_t at{}; !out && at < edge.inputs; ++at)
-    {
-        system::pool::algorithm::link_t mate{};
-        const auto point = get_point_key(to_point(link, at));
-        if (!get_pooled_spender(mate, out, point, link, true))
-            return false;
-    }
+    // Point links are contiguous (computed).
+    point_spenders spenders{};
+    const auto end = record.points_fk + record.ins_count;
+    for (auto fk = record.points_fk; !out && fk < end; ++fk)
+        get_point_spenders(spenders, out, get_point_key(fk), link, true);
 
     return true;
 }
@@ -374,71 +383,90 @@ bool CLASS::set_pool_block(const header_link& link, bool confirmed) NOEXCEPT
     if (!store_.txs.at(to_txs(link), txs) || txs.tx_fks.empty())
         return false;
 
-    pool_guards guards{};
-    algorithm::columns_t columns{};
-    if (!get_pool_columns(columns, guards))
-        return false;
-
-    const auto beyond = [&](link_t row) NOEXCEPT
-    {
-        return row >= columns.cells.size();
-    };
-
-    // First tx is coinbase, which is not pooled and spends nothing.
     pool_links block{};
     tx_links unpooled{};
-    for (auto fk = std::next(txs.tx_fks.cbegin()); fk != txs.tx_fks.cend();
-        ++fk)
-    {
-        const auto row = store_.pool.first(tx_link{ *fk });
-        if (row.is_terminal() || row.value >= count || beyond(row.value))
-            unpooled.push_back(*fk);
-        else
-            block.push_back(possible_narrow_cast<link_t>(row.value));
-    }
-
     tx_links spenders{};
-    if (!is_zero(store_.duplicate.body_size()))
+    const auto doubles = !is_zero(store_.duplicate.body_size());
     {
-        pool_links rivals{};
-        algorithm::rivals(rivals, columns, block);
-        for (const auto row: rivals)
-            spenders.push_back(tx_link{ store_.pool.get_key(row) }.value);
-
-        if (!get_pool_conflicts(spenders, unpooled))
+        pool_guards guards{};
+        algorithm::columns_t columns{};
+        if (!get_pool_columns(columns, guards))
             return false;
+
+        const auto beyond = [&](link_t row) NOEXCEPT
+        {
+            return row >= columns.cells.size();
+        };
+
+        // First tx is coinbase, which is not pooled and spends nothing.
+        for (auto fk = std::next(txs.tx_fks.cbegin()); fk != txs.tx_fks.cend();
+            ++fk)
+        {
+            const auto row = store_.pool.first(guards.pool, tx_link{ *fk });
+            if (row.is_terminal() || row.value >= count || beyond(row.value))
+                unpooled.push_back(*fk);
+            else
+                block.push_back(possible_narrow_cast<link_t>(row.value));
+        }
+
+        if (doubles)
+        {
+            pool_links rivals{};
+            algorithm::rivals(rivals, columns, block);
+            for (const auto row: rivals)
+                spenders.push_back(tx_link{ store_.pool.get_key(guards.pool,
+                    row) }.value);
+        }
     }
+
+    if (doubles && !get_pool_conflicts(spenders, unpooled))
+        return false;
 
     auto own = txs.tx_fks;
     std::ranges::sort(own);
-    pool_links conflicts{};
+    tx_links conflicting{};
     for (const auto conflict: spenders)
     {
         if (std::ranges::binary_search(own, conflict))
             continue;
 
-        const tx_link tx{ conflict };
-        const auto row = store_.pool.first(tx);
-        if (row.is_terminal() || row.value >= count)
-            continue;
-
-        // A row still spent by another confirmed tx keeps its conflict.
+        // A tx still spent by another confirmed tx keeps its conflict.
         auto still = false;
-        if (!confirmed && !is_pool_conflicted(still, tx, row))
+        if (!confirmed && !is_pool_conflicted(still, tx_link{ conflict }))
             return false;
 
         if (!still)
-            conflicts.push_back(possible_narrow_cast<link_t>(row.value));
+            conflicting.push_back(conflict);
     }
 
-    std::erase_if(conflicts, beyond);
-    const auto complete = confirmed ?
-        algorithm::confirm(columns, block, conflicts) :
-        algorithm::unconfirm(columns, block, conflicts);
+    {
+        pool_guards guards{};
+        algorithm::columns_t columns{};
+        if (!get_pool_columns(columns, guards))
+            return false;
 
-    // A component over the member limit is labeled by the columns.
-    if (!complete)
-        system::pool::label(columns);
+        const auto beyond = [&](link_t row) NOEXCEPT
+        {
+            return row >= columns.cells.size();
+        };
+
+        pool_links conflicts{};
+        for (const auto conflict: conflicting)
+        {
+            const tx_link tx{ conflict };
+            const auto row = store_.pool.first(guards.pool, tx);
+            if (!row.is_terminal() && row.value < count && !beyond(row.value))
+                conflicts.push_back(possible_narrow_cast<link_t>(row.value));
+        }
+
+        const auto complete = confirmed ?
+            algorithm::confirm(columns, block, conflicts) :
+            algorithm::unconfirm(columns, block, conflicts);
+
+        // A component over the member limit is labeled by the columns.
+        if (!complete)
+            system::pool::label(columns);
+    }
 
     return !confirmed || store_.set_pool_top(link);
     // ========================================================================
