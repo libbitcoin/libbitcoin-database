@@ -124,7 +124,7 @@ code CLASS::validate_pooled(const header_link& link, const chain_context& ctx,
     const system::chain::script& challenge) NOEXCEPT
 {
     using prevout = table::prevout;
-    if (!store_.pool.enabled())
+    if (!pool.enabled())
         return error::unvalidated;
 
     code ec{};

@@ -75,12 +75,26 @@ public:
     /// -----------------------------------------------------------------------
     /// Each reads a pool record or one cell of pool index, as of the read.
 
+    bool enabled() const NOEXCEPT;
     bool is_pooled(const tx_link& link) const NOEXCEPT;
     pool_link to_pool_row(const tx_link& link) const NOEXCEPT;
     bool get_pooled_time(uint32_t& out, const tx_link& link) const NOEXCEPT;
     bool get_pooled_totals(pool_totals& out, const tx_link& link) const NOEXCEPT;
     code get_pooled(pooled_tx& out, const tx_link& link,
         const context& ctx) const NOEXCEPT;
+
+    /// Pooled tx of witness hash, terminal if none.
+    tx_link to_witness_tx(const hash_digest& key) const NOEXCEPT;
+
+    /// Witness hash of tx, false if not pooled.
+    bool get_pooled_wtxid(hash_digest& out,
+        const tx_link& link) const NOEXCEPT;
+
+    /// Pooled tx links by compact block short id (masked siphash of wtxid),
+    /// terminal where not pooled or ambiguous.
+    code get_compact_links(tx_links& out,
+        const std::vector<short_id>& short_ids,
+        const system::siphash_key& key) const NOEXCEPT;
 
     /// Confirmed (block), confirmable or unconfirmable (pool), else unknown.
     tx_state get_tx_state(const tx_link& link) const NOEXCEPT;
@@ -236,6 +250,11 @@ public:
     hash_digest get_pooled_wtxid(const table::pool::link& link) const NOEXCEPT;
 
 protected:
+    /// Called by get_compact_links.
+    bool get_compact_matches(compact_matches& out,
+        const std::unordered_map<short_id, size_t>& positions,
+        const system::siphash_key& key) const NOEXCEPT;
+
     /// Table columns and heads as spans (guards held).
     bool get_pool_columns(system::pool::algorithm::columns_t& out,
         pool_guards& guards) const NOEXCEPT;
@@ -296,6 +315,9 @@ protected:
         bool ancestors) const NOEXCEPT;
 
 private:
+    // Fewest pool records hashed by one task of compact short id scan.
+    static constexpr size_t short_id_minimum_records = system::power2(10u);
+
     Store& store_;
     const query<Store>& query_;
 };

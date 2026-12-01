@@ -1164,11 +1164,6 @@ protected:
         size_t subsidy_interval, uint64_t initial_subsidy,
         const system::chain::script& challenge) const NOEXCEPT;
 
-    /// Called by get_compact_links.
-    bool get_compact_matches(compact_matches& out,
-        const std::unordered_map<short_id, size_t>& positions,
-        const system::siphash_key& key) const NOEXCEPT;
-
     /// Support set_strong and set_unstrong writers.
     bool set_strong(const header_link& link, const tx_links& fks,
         bool positive) NOEXCEPT;
@@ -1377,9 +1372,6 @@ private:
     // Minimum elements per parallel task for single-read transforms.
     static constexpr size_t parallel_floor = 32;
 
-    // Fewest pool records hashed by one task of compact short id scan.
-    static constexpr size_t short_id_minimum_records = system::power2(10u);
-
     // Chain objects.
     template <typename Bool>
     static bool push_bool(std::vector<Bool>& stack,
@@ -1434,7 +1426,6 @@ BC_PUSH_WARNING(NO_THROW_IN_NOEXCEPT)
 
 #include <bitcoin/database/impl/query/consensus/consensus_block.ipp>
 #include <bitcoin/database/impl/query/consensus/consensus_chain_state.ipp>
-#include <bitcoin/database/impl/query/consensus/consensus_compact.ipp>
 #include <bitcoin/database/impl/query/consensus/consensus_forks.ipp>
 #include <bitcoin/database/impl/query/consensus/consensus_populate.ipp>
 #include <bitcoin/database/impl/query/consensus/consensus_prevouts.ipp>
@@ -1469,6 +1460,7 @@ BC_PUSH_WARNING(NO_THROW_IN_NOEXCEPT)
 #undef CLASS
 #define CLASS tx_pool<Store>
 
+#include <bitcoin/database/impl/query/pool/pool_compact.ipp>
 #include <bitcoin/database/impl/query/pool/pool_confirmable.ipp>
 #include <bitcoin/database/impl/query/pool/pool_coverage.ipp>
 #include <bitcoin/database/impl/query/pool/pool_estimate.ipp>

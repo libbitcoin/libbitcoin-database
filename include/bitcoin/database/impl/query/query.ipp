@@ -163,6 +163,14 @@ bool CLASS::get_descendant_totals(fee_totals& out,
 }
 
 TEMPLATE
+code CLASS::get_compact_links(tx_links& out,
+    const std::vector<short_id>& short_ids,
+    const system::siphash_key& key) const NOEXCEPT
+{
+    return pool.get_compact_links(out, short_ids, key);
+}
+
+TEMPLATE
 typename CLASS::transactor CLASS::get_transactor() const NOEXCEPT
 {
     return store_.get_transactor();

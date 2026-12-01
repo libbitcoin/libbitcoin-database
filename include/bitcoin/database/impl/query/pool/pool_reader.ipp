@@ -31,6 +31,45 @@ CLASS::tx_pool(Store& store, const query<Store>& query) NOEXCEPT
 }
 
 TEMPLATE
+bool CLASS::enabled() const NOEXCEPT
+{
+    return store_.pool.enabled();
+}
+
+// Candidates verified against pool following iterator disposal.
+TEMPLATE
+tx_link CLASS::to_witness_tx(const hash_digest& key) const NOEXCEPT
+{
+    std::vector<table::pool::link> candidates{};
+    for (auto it = store_.wtxid.it({ key }); it; ++it)
+        candidates.push_back(*it);
+
+    for (const auto& fk: candidates)
+    {
+        const tx_link link{ store_.pool.get_key(fk) };
+        if (store_.pool.first(link) == fk && get_pooled_wtxid(fk) == key)
+            return link;
+    }
+
+    return {};
+}
+
+TEMPLATE
+bool CLASS::get_pooled_wtxid(hash_digest& out,
+    const tx_link& link) const NOEXCEPT
+{
+    if (!store_.pool.enabled())
+        return false;
+
+    const auto fk = store_.pool.first(link);
+    if (fk.is_terminal())
+        return false;
+
+    out = get_pooled_wtxid(fk);
+    return true;
+}
+
+TEMPLATE
 bool CLASS::is_pooled(const tx_link& link) const NOEXCEPT
 {
     return store_.pool.enabled() && !store_.pool.first(link).is_terminal();
