@@ -114,7 +114,7 @@ bool CLASS::scan_silent(const stopper& cancel,
             merged.emplace_back(low, high);
     }
 
-    const auto strong = store_.strong.get_memory();
+    auto strong = store_.strong.get_memory();
     const auto selected = [&](link_t link) NOEXCEPT
     {
         const auto it = std::upper_bound(merged.cbegin(), merged.cend(), link,
@@ -129,7 +129,7 @@ bool CLASS::scan_silent(const stopper& cancel,
         return to_block(strong, link).is_terminal();
     };
 
-    const auto guard = store_.scan.guard();
+    auto guard = store_.scan.guard();
     const auto prefix_ptr = store_.scan_prefix.get_memory();
 
     using correlate_t = table::scan_correlate::span;
@@ -161,6 +161,7 @@ bool CLASS::scan_silent(const stopper& cancel,
                     rows.at(index).push_back(row);
         });
 
+    strong.reset();
     if (cancel)
         return false;
 
@@ -188,6 +189,7 @@ bool CLASS::scan_silent(const stopper& cancel,
             }
         });
 
+    guard.reset();
     const auto prefixes = possible_narrow_cast<size_t>(
         store_.scan_prefix.count().value);
 
@@ -595,10 +597,10 @@ code CLASS::compute_silents(const stopper& cancel, bool& used_gpu,
         return error::integrity;
 
     // Guard against remap (required for nomaps::put(fk)).
-    const auto guard = store_.scan.guard();
-    const auto bank_guard = bank_table.guard();
-    const auto prefix_ptr = bank_prefix.get_memory();
-    const auto scan_prefix_ptr = store_.scan_prefix.get_memory();
+    auto guard = store_.scan.guard();
+    auto bank_guard = bank_table.guard();
+    auto prefix_ptr = bank_prefix.get_memory();
+    auto scan_prefix_ptr = store_.scan_prefix.get_memory();
     const auto prefixes = pointer_cast<prefix_t>(prefix_ptr.data());
     const auto words = pointer_cast<word_t>(guard.data());
     const auto sums = pointer_cast<sum_t>(bank_table.sum.get_raw());
@@ -643,7 +645,12 @@ code CLASS::compute_silents(const stopper& cancel, bool& used_gpu,
 
     data_chunk valid(txs);
     const silent::batch in{ { sums, txs }, { hashes, txs } };
-    if (!silent::batch::compute(cancel, used_gpu, points, valid, in, write))
+    const auto computed = silent::batch::compute(cancel, used_gpu, points,
+        valid, in, write);
+
+    prefix_ptr.reset();
+    scan_prefix_ptr.reset();
+    if (!computed)
         return error::query_canceled;
 
     if (failed.load())
@@ -671,6 +678,8 @@ code CLASS::compute_silents(const stopper& cancel, bool& used_gpu,
     }
 
     store_.scan.complete(fk, possible_narrow_cast<scan_int>(txs));
+    guard.reset();
+    bank_guard.reset();
     return set_scanned_(bank) ? error::success : error::integrity;
     // ========================================================================
 }

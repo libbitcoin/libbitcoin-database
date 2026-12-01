@@ -65,6 +65,7 @@ code CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
     struct spend
     {
         link_t parent{ algorithm::none };
+        link_t mate{ algorithm::none };
         tx_link parent_tx{};
         point_spenders spenders{};
     };
@@ -88,15 +89,34 @@ code CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
         out.conflicted |= conflict;
     }
 
-    pool_guards guards{};
-    algorithm::columns_t table{};
-    if (!get_pool_columns(table, guards))
-        return error::integrity;
-
-    if (out.candidates.empty())
     {
-        out.table_rows = possible_narrow_cast<link_t>(table.cells.size());
-        out.table_inputs = possible_narrow_cast<link_t>(table.rows.size());
+        pool_guards guards{};
+        algorithm::columns_t table{};
+        if (!get_pool_columns(table, guards))
+            return error::integrity;
+
+        if (out.candidates.empty())
+        {
+            out.table_rows = possible_narrow_cast<link_t>(
+                table.cells.size());
+            out.table_inputs = possible_narrow_cast<link_t>(
+                table.rows.size());
+        }
+
+        for (auto& spent: spends)
+        {
+            if (spent.parent == none && !spent.parent_tx.is_terminal())
+            {
+                const auto fk = store_.pool.first(guards.pool,
+                    spent.parent_tx);
+
+                if (!fk.is_terminal())
+                    spent.parent = possible_narrow_cast<link_t>(fk.value);
+            }
+
+            if (!get_pooled_spender(spent.mate, guards.pool, spent.spenders))
+                return error::integrity;
+        }
     }
 
     const auto rows = out.table_rows;
@@ -127,14 +147,8 @@ code CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
     for (const auto& in: ins)
     {
         const auto& point = in->point();
-        auto parent = spent->parent;
-        if (parent == none && !spent->parent_tx.is_terminal())
-        {
-            const auto fk = store_.pool.first(guards.pool, spent->parent_tx);
-            if (!fk.is_terminal())
-                parent = possible_narrow_cast<link_t>(fk.value);
-        }
-
+        const auto parent = spent->parent;
+        const auto mate = spent->mate;
         out.rows.push_back(algorithm::to_column(parent));
         out.siblings.push_back(algorithm::to_column(none));
         out.rivals.push_back(algorithm::to_column(none));
@@ -149,10 +163,6 @@ code CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
             out.siblings.back() = head;
             head = algorithm::to_column(input);
         }
-
-        link_t mate{};
-        if (!get_pooled_spender(mate, guards.pool, spent->spenders))
-            return error::integrity;
 
         if (mate != none)
         {
