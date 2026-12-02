@@ -322,6 +322,34 @@ code CLASS::get_confirmed_touches(touches& out, const point& prevout,
     return error::success;
 }
 
+// server/native
+TEMPLATE
+code CLASS::get_address_touches(const stopper& cancel, address_touches& out,
+    const tx_links& txs) const NOEXCEPT
+{
+    out.clear();
+    out.reserve(txs.size());
+    for (const auto& tx: txs)
+    {
+        if (cancel)
+            return error::query_canceled;
+
+        auto outputs = to_outputs(tx);
+        const auto prevouts = to_prevouts(tx);
+        outputs.insert(outputs.cend(), prevouts.cbegin(), prevouts.cend());
+
+        hashes keys{};
+        keys.reserve(outputs.size());
+        for (const auto& output: outputs)
+            if (const auto script = get_output_script(output))
+                keys.push_back(script->hash());
+
+        out.emplace_back(get_tx_key(tx), std::move(keys));
+    }
+
+    return error::success;
+}
+
 // protected
 TEMPLATE
 bool CLASS::push_confirmed_touch(touches& out, const tx_link& link,
