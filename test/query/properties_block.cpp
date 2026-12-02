@@ -370,6 +370,58 @@ BC_AUTO_TEST_CASE(query_properties_block__get_tx_keys__not_found__empty)
     BC_CHECK(!store.close(test::events_handler));
 }
 
+BC_AUTO_TEST_CASE(query_properties_block__get_tx_keys__no_links__empty)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_CHECK(!store.create(test::events_handler));
+    BC_CHECK(query.get_tx_keys(tx_links{}).empty());
+    BC_CHECK(!store.close(test::events_handler));
+}
+
+BC_AUTO_TEST_CASE(query_properties_block__get_tx_keys__links__hashes_in_order)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_CHECK(!store.create(test::events_handler));
+    BC_CHECK(query.initialize(test::genesis));
+    BC_CHECK(query.set(test::block1, context{}, {}, false, false));
+    const tx_links links{ query.to_tx(test::block1.transaction_hashes(false).front()), query.to_tx(test::genesis.transaction_hashes(false).front()) };
+    BC_CHECK_EQUAL(query.get_tx_keys(links), system::hashes({ test::block1.transaction_hashes(false).front(), test::genesis.transaction_hashes(false).front() }));
+    BC_CHECK(!store.close(test::events_handler));
+}
+
+// get_merkle_leaves
+
+BC_AUTO_TEST_CASE(query_properties_block__get_merkle_leaves__no_links__null_leaf)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_CHECK(!store.create(test::events_handler));
+    BC_CHECK_EQUAL(query.get_merkle_leaves(tx_links{}), system::hashes{ system::null_hash });
+    BC_CHECK(!store.close(test::events_handler));
+}
+
+BC_AUTO_TEST_CASE(query_properties_block__get_merkle_leaves__links__null_leaf_then_hashes_in_order)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_CHECK(!store.create(test::events_handler));
+    BC_CHECK(query.initialize(test::genesis));
+    BC_CHECK(query.set(test::block1, context{}, {}, false, false));
+    const tx_links links{ query.to_tx(test::block1.transaction_hashes(false).front()), query.to_tx(test::genesis.transaction_hashes(false).front()) };
+    BC_CHECK_EQUAL(query.get_merkle_leaves(links), system::hashes({ system::null_hash, test::block1.transaction_hashes(false).front(), test::genesis.transaction_hashes(false).front() }));
+    BC_CHECK(!store.close(test::events_handler));
+}
+
 // get_height1
 
 BC_AUTO_TEST_CASE(query_properties_block__get_height1__always__expected)

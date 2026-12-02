@@ -479,6 +479,7 @@ public:
     hash_digest get_top_confirmed_hash() const NOEXCEPT;
     hash_digest get_top_candidate_hash() const NOEXCEPT;
     hashes get_tx_keys(const header_link& link) const NOEXCEPT;
+    hashes get_tx_keys(const tx_links& links) const NOEXCEPT;
     hashes get_wtxids(const header_link& link) const NOEXCEPT;
     bool is_witness_committed(const hash_digest& witness_root,
         const header_link& link) const NOEXCEPT;
@@ -491,6 +492,9 @@ public:
     inline hash_digest get_outs_key(const outs_link& link) const NOEXCEPT;
     inline hash_digest get_wtxid_key(const pool_link& link) const NOEXCEPT;
     inline hash_digest get_point_hash(const ins_link& link) const NOEXCEPT;
+
+    /// Tx keys of links as merkle leaves, behind null leaf of coinbase.
+    hashes get_merkle_leaves(const tx_links& links) const NOEXCEPT;
 
     /// False position implies not confirmed (or fault).
     bool get_tx_height(size_t& out, const tx_link& link) const NOEXCEPT;
