@@ -383,6 +383,9 @@
     <ClInclude Include="..\..\..\..\include\bitcoin\database\tables\tables.hpp">
       <Filter>include\bitcoin\database\tables</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\..\..\include\bitcoin\database\tx_pool.hpp">
+      <Filter>include\bitcoin\database</Filter>
+    </ClInclude>
     <ClInclude Include="..\..\..\..\include\bitcoin\database\types\association.hpp">
       <Filter>include\bitcoin\database\types</Filter>
     </ClInclude>
@@ -444,6 +447,9 @@
       <Filter>include\bitcoin\database\types</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\include\bitcoin\database\types\unspent_totals.hpp">
+      <Filter>include\bitcoin\database\types</Filter>
+    </ClInclude>
+    <ClInclude Include="..\..\..\..\include\bitcoin\database\types\wire.hpp">
       <Filter>include\bitcoin\database\types</Filter>
     </ClInclude>
     <ClInclude Include="..\..\..\..\include\bitcoin\database\unspent\unspent.hpp">
@@ -603,9 +609,6 @@
     <None Include="..\..\..\..\include\bitcoin\database\impl\query\consensus\consensus_chain_state.ipp">
       <Filter>include\bitcoin\database\impl\query\consensus</Filter>
     </None>
-    <None Include="..\..\..\..\include\bitcoin\database\impl\query\consensus\consensus_compact.ipp">
-      <Filter>include\bitcoin\database\impl\query\consensus</Filter>
-    </None>
     <None Include="..\..\..\..\include\bitcoin\database\impl\query\consensus\consensus_forks.ipp">
       <Filter>include\bitcoin\database\impl\query\consensus</Filter>
     </None>
@@ -665,6 +668,9 @@
     </None>
     <None Include="..\..\..\..\include\bitcoin\database\impl\query\navigate\navigate_reverse.ipp">
       <Filter>include\bitcoin\database\impl\query\navigate</Filter>
+    </None>
+    <None Include="..\..\..\..\include\bitcoin\database\impl\query\pool\pool_compact.ipp">
+      <Filter>include\bitcoin\database\impl\query\pool</Filter>
     </None>
     <None Include="..\..\..\..\include\bitcoin\database\impl\query\pool\pool_confirmable.ipp">
       <Filter>include\bitcoin\database\impl\query\pool</Filter>

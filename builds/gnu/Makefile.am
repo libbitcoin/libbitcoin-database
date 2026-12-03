@@ -98,6 +98,7 @@ include_bitcoin_database_HEADERS = \
     ${srcdir}/../../include/bitcoin/database/query.hpp \
     ${srcdir}/../../include/bitcoin/database/settings.hpp \
     ${srcdir}/../../include/bitcoin/database/store.hpp \
+    ${srcdir}/../../include/bitcoin/database/tx_pool.hpp \
     include/bitcoin/database/version.hpp
 
 include_bitcoin_database_filedir = \
@@ -197,7 +198,6 @@ include_bitcoin_database_impl_query_consensusdir = \
 include_bitcoin_database_impl_query_consensus_HEADERS = \
     ${srcdir}/../../include/bitcoin/database/impl/query/consensus/consensus_block.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/query/consensus/consensus_chain_state.ipp \
-    ${srcdir}/../../include/bitcoin/database/impl/query/consensus/consensus_compact.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/query/consensus/consensus_forks.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/query/consensus/consensus_populate.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/query/consensus/consensus_prevouts.ipp \
@@ -220,6 +220,7 @@ include_bitcoin_database_impl_query_pooldir = \
     ${includedir}/bitcoin/database/impl/query/pool
 
 include_bitcoin_database_impl_query_pool_HEADERS = \
+    ${srcdir}/../../include/bitcoin/database/impl/query/pool/pool_compact.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/query/pool/pool_confirmable.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/query/pool/pool_coverage.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/query/pool/pool_estimate.ipp \
@@ -398,7 +399,8 @@ include_bitcoin_database_types_HEADERS = \
     ${srcdir}/../../include/bitcoin/database/types/types.hpp \
     ${srcdir}/../../include/bitcoin/database/types/unspent_coin.hpp \
     ${srcdir}/../../include/bitcoin/database/types/unspent_output.hpp \
-    ${srcdir}/../../include/bitcoin/database/types/unspent_totals.hpp
+    ${srcdir}/../../include/bitcoin/database/types/unspent_totals.hpp \
+    ${srcdir}/../../include/bitcoin/database/types/wire.hpp
 
 include_bitcoin_database_unspentdir = \
     ${includedir}/bitcoin/database/unspent

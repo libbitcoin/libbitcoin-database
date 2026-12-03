@@ -210,6 +210,7 @@
     <ClInclude Include="..\..\..\..\include\bitcoin\database\tables\schema.hpp" />
     <ClInclude Include="..\..\..\..\include\bitcoin\database\tables\table.hpp" />
     <ClInclude Include="..\..\..\..\include\bitcoin\database\tables\tables.hpp" />
+    <ClInclude Include="..\..\..\..\include\bitcoin\database\tx_pool.hpp" />
     <ClInclude Include="..\..\..\..\include\bitcoin\database\types\association.hpp" />
     <ClInclude Include="..\..\..\..\include\bitcoin\database\types\associations.hpp" />
     <ClInclude Include="..\..\..\..\include\bitcoin\database\types\block_amounts.hpp" />
@@ -231,6 +232,7 @@
     <ClInclude Include="..\..\..\..\include\bitcoin\database\types\unspent_coin.hpp" />
     <ClInclude Include="..\..\..\..\include\bitcoin\database\types\unspent_output.hpp" />
     <ClInclude Include="..\..\..\..\include\bitcoin\database\types\unspent_totals.hpp" />
+    <ClInclude Include="..\..\..\..\include\bitcoin\database\types\wire.hpp" />
     <ClInclude Include="..\..\..\..\include\bitcoin\database\unspent\unspent.hpp" />
     <ClInclude Include="..\..\..\..\include\bitcoin\database\unspent\unspent_counter.hpp" />
     <ClInclude Include="..\..\..\..\include\bitcoin\database\unspent\unspent_matcher.hpp" />
@@ -282,7 +284,6 @@
     <None Include="..\..\..\..\include\bitcoin\database\impl\query\confirmed.ipp" />
     <None Include="..\..\..\..\include\bitcoin\database\impl\query\consensus\consensus_block.ipp" />
     <None Include="..\..\..\..\include\bitcoin\database\impl\query\consensus\consensus_chain_state.ipp" />
-    <None Include="..\..\..\..\include\bitcoin\database\impl\query\consensus\consensus_compact.ipp" />
     <None Include="..\..\..\..\include\bitcoin\database\impl\query\consensus\consensus_forks.ipp" />
     <None Include="..\..\..\..\include\bitcoin\database\impl\query\consensus\consensus_populate.ipp" />
     <None Include="..\..\..\..\include\bitcoin\database\impl\query\consensus\consensus_prevouts.ipp" />
@@ -303,6 +304,7 @@
     <None Include="..\..\..\..\include\bitcoin\database\impl\query\navigate\navigate_hashmap.ipp" />
     <None Include="..\..\..\..\include\bitcoin\database\impl\query\navigate\navigate_natural.ipp" />
     <None Include="..\..\..\..\include\bitcoin\database\impl\query\navigate\navigate_reverse.ipp" />
+    <None Include="..\..\..\..\include\bitcoin\database\impl\query\pool\pool_compact.ipp" />
     <None Include="..\..\..\..\include\bitcoin\database\impl\query\pool\pool_confirmable.ipp" />
     <None Include="..\..\..\..\include\bitcoin\database\impl\query\pool\pool_coverage.ipp" />
     <None Include="..\..\..\..\include\bitcoin\database\impl\query\pool\pool_estimate.ipp" />
