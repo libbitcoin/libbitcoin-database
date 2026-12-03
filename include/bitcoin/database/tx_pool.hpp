@@ -71,6 +71,9 @@ public:
     /// Witness hash of tx, false if not pooled.
     bool get_pooled_wtxid(hash_digest& out, const tx_link& link) const NOEXCEPT;
 
+    /// Witness hash of the pooled tx of the pool link.
+    hash_digest get_pooled_wtxid(const table::pool::link& link) const NOEXCEPT;
+
     /// Pooled tx links by short id, terminal if not pooled or ambiguous.
     code get_compact_links(tx_links& out,
         const std::vector<short_id>& short_ids,
@@ -204,7 +207,6 @@ protected:
     tx_link to_pool_tx(const memory& pool,
         const pool_link& link) const NOEXCEPT;
     tx_link to_pool_tx(const pool_link& link) const NOEXCEPT;
-    hash_digest get_pooled_wtxid(const table::pool::link& link) const NOEXCEPT;
 
     bool get_compact_matches(compact_matches& out,
         const std::unordered_map<short_id, size_t>& positions,
