@@ -34,39 +34,19 @@ class tx_pool
 {
 public:
     DELETE_COPY_MOVE_DESTRUCT(tx_pool);
-    using transactor = typename Store::transactor;
 
     /// Chain type aliases.
     using block = system::chain::block;
-    using block_view = system::chain::view::block;
     using point = system::chain::point;
     using input = system::chain::input;
     using output = system::chain::output;
-    using header = system::chain::header;
-    using script = system::chain::script;
-    using witness = system::chain::witness;
-    using headers = system::chain::header_cptrs;
     using transaction = system::chain::transaction;
-    using transaction_view = system::chain::view::transaction;
-    using transactions = system::chain::transaction_cptrs;
-    using inputs_ptr = system::chain::inputs_ptr;
-    using outputs_ptr = system::chain::outputs_ptr;
-    using transactions_ptr = system::chain::transactions_ptr;
-    using chain_state = system::chain::chain_state;
-    using chain_state_cptr = system::chain::chain_state::cptr;
     using chain_context = system::chain::context;
-    using prevout_spends = table::prevout::spends;
     using short_id = system::chain::short_id::integer;
     using pool_totals = system::pool::algorithm::totals_t;
     using pool_projection = system::pool::algorithm::projection_t;
     using pool_links = std::vector<system::pool::algorithm::link_t>;
     using pool_arrivals = std::vector<system::pool::algorithm::takes_t>;
-    using ec_compresseds = system::ec_compresseds;
-    using ec_compressed = system::ec_compressed;
-    using ec_signatures = system::ec_signatures;
-    using ec_signature = system::ec_signature;
-    using ec_secret = system::ec_secret;
-    using ec_xonly = system::ec_xonly;
 
     tx_pool(Store& store, const query<Store>& query) NOEXCEPT;
 
