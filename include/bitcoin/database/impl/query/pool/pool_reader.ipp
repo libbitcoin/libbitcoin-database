@@ -40,6 +40,7 @@ bool CLASS::enabled() const NOEXCEPT
 TEMPLATE
 tx_link CLASS::to_witness_tx(const hash_digest& key) const NOEXCEPT
 {
+    std::shared_lock lock{ compact_mutex_ };
     std::vector<table::pool::link> candidates{};
     for (auto it = store_.wtxid.it({ key }); it; ++it)
         candidates.push_back(*it);
@@ -61,6 +62,7 @@ bool CLASS::get_pooled_wtxid(hash_digest& out,
     if (!store_.pool.enabled())
         return false;
 
+    std::shared_lock lock{ compact_mutex_ };
     const auto fk = store_.pool.first(link);
     if (fk.is_terminal())
         return false;
@@ -72,7 +74,11 @@ bool CLASS::get_pooled_wtxid(hash_digest& out,
 TEMPLATE
 bool CLASS::is_pooled(const tx_link& link) const NOEXCEPT
 {
-    return store_.pool.enabled() && !store_.pool.first(link).is_terminal();
+    if (!store_.pool.enabled())
+        return false;
+
+    std::shared_lock lock{ compact_mutex_ };
+    return !store_.pool.first(link).is_terminal();
 }
 
 TEMPLATE
@@ -87,6 +93,8 @@ tx_state CLASS::get_tx_state(const tx_link& link) const NOEXCEPT
     using algorithm = system::pool::algorithm;
     if (query_.is_confirmed_tx(link))
         return tx_state::confirmed;
+
+    std::shared_lock lock{ compact_mutex_ };
 
     // A row is committed before it is indexed.
     const auto row = to_pool_row(link);
@@ -114,6 +122,7 @@ bool CLASS::get_pooled_time(uint32_t& out, const tx_link& link) const NOEXCEPT
     if (!store_.pool.enabled())
         return false;
 
+    std::shared_lock lock{ compact_mutex_ };
     const auto fk = store_.pool.first(link);
     if (fk.is_terminal())
         return false;
@@ -134,6 +143,7 @@ code CLASS::get_pooled(pooled_tx& out, const tx_link& link,
     if (!store_.pool.enabled())
         return error::unvalidated;
 
+    std::shared_lock lock{ compact_mutex_ };
     const auto fk = store_.pool.first(link);
     if (fk.is_terminal())
         return error::unvalidated;
@@ -194,6 +204,7 @@ bool CLASS::get_pooled_totals(pool_totals& out,
     if (!store_.pool.enabled())
         return false;
 
+    std::shared_lock lock{ compact_mutex_ };
     const auto fk = store_.pool.first(link);
     if (fk.is_terminal())
         return false;
@@ -228,6 +239,7 @@ bool CLASS::get_pooled_fee(uint64_t& fee, size_t& weight, size_t& height,
     if (!store_.pool.enabled())
         return false;
 
+    std::shared_lock lock{ compact_mutex_ };
     const auto fk = store_.pool.first(link);
     if (fk.is_terminal())
         return false;

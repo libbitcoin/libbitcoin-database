@@ -79,6 +79,9 @@ public:
     /// Trim cache tables (from loaded, leaves loaded).
     code trim(const event_handler& handler) NOEXCEPT;
 
+    /// Compact pool tables (from loaded, leaves loaded).
+    code compact(const event_handler& handler) NOEXCEPT;
+
     /// Snapshot the set of tables (from loaded, leaves loaded).
     code snapshot(const event_handler& handler, bool trim=false) NOEXCEPT;
 
@@ -241,8 +244,7 @@ protected:
 
     using retentions = std::vector<retention>;
 
-    /// Retain the pool records of txs that can yet confirm (open helpers).
-    code compact(const event_handler& handler) NOEXCEPT;
+    /// Retain the pool records of txs that can yet confirm (compact helpers).
     bool retain_pool(retentions& out) NOEXCEPT;
     bool retain_cells(retentions& out) NOEXCEPT;
     bool is_retained(bool& out, const tx_link& link,

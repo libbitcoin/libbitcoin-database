@@ -19,6 +19,7 @@
 #ifndef LIBBITCOIN_DATABASE_TX_POOL_HPP
 #define LIBBITCOIN_DATABASE_TX_POOL_HPP
 
+#include <shared_mutex>
 #include <bitcoin/database/define.hpp>
 #include <bitcoin/database/types/types.hpp>
 
@@ -70,9 +71,6 @@ public:
 
     /// Witness hash of tx, false if not pooled.
     bool get_pooled_wtxid(hash_digest& out, const tx_link& link) const NOEXCEPT;
-
-    /// Witness hash of the pooled tx of the pool link.
-    hash_digest get_pooled_wtxid(const table::pool::link& link) const NOEXCEPT;
 
     /// Pooled tx links by short id, terminal if not pooled or ambiguous.
     code get_compact_links(tx_links& out,
@@ -140,6 +138,9 @@ public:
 
     pool_link to_pool_row(const tx_link& link) const NOEXCEPT;
 
+    /// Witness hash of the pooled tx of the pool link.
+    hash_digest get_pooled_wtxid(const table::pool::link& link) const NOEXCEPT;
+
     /// Rows of pooled txs and of their unconfirmed pooled ancestors, by row.
     code get_pooled_ancestry(pooled_rows& out,
         const tx_links& links) const NOEXCEPT;
@@ -202,6 +203,10 @@ public:
 
     /// Rebuild pool index heads from pool (after compaction).
     bool set_pool_index() NOEXCEPT;
+
+    /// Compact pool tables, deferred if a pool table read is underway.
+    code compact(bool& deferred,
+        const typename Store::event_handler& handler) NOEXCEPT;
 
 protected:
     tx_link to_pool_tx(const memory& pool,
@@ -270,6 +275,9 @@ protected:
 private:
     // Fewest pool records hashed by one task of compact short id scan.
     static constexpr size_t short_id_minimum_records = system::power2(10u);
+
+    // Shared by pool table reads off the pool strand, exclusive to compact.
+    mutable std::shared_mutex compact_mutex_{};
 
     Store& store_;
     const query<Store>& query_;

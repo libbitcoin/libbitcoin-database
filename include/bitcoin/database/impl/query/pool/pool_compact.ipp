@@ -48,6 +48,7 @@ code CLASS::get_compact_links(tx_links& out,
             ambiguous.at(index) = ambiguous.at(it->second) = true;
     }
 
+    std::shared_lock lock{ compact_mutex_ };
     compact_matches matches{};
     if (!get_compact_matches(matches, positions, key))
         return error::integrity;

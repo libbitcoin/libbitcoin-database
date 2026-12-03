@@ -412,9 +412,12 @@ bool CLASS::get_confirmable_totals(fee_totals& out, const tx_link& link,
 
         // A confirmed relative is not pooled (and has no sigops total).
         table::pool_total total{};
-        const auto row = store_.pool.first(tx_link{ fk });
-        if (!row.is_terminal() && !store_.pool.totals.get(row, total))
-            return false;
+        {
+            std::shared_lock lock{ compact_mutex_ };
+            const auto row = store_.pool.first(tx_link{ fk });
+            if (!row.is_terminal() && !store_.pool.totals.get(row, total))
+                return false;
+        }
 
         ++out.count;
         out.bytes = ceilinged_add(out.bytes, rate.bytes);
