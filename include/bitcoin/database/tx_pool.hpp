@@ -28,8 +28,7 @@ namespace database {
 template <typename Store>
 class query;
 
-/// Queries of pool tables, member of query. Setters and those not thread safe
-/// are of the pool strand.
+/// Queries of pool tables.
 template <typename Store>
 class tx_pool
 {
@@ -73,7 +72,6 @@ public:
 
     /// Pool (thread safe).
     /// -----------------------------------------------------------------------
-    /// Each reads a pool record or one cell of pool index, as of the read.
 
     bool enabled() const NOEXCEPT;
     bool is_pooled(const tx_link& link) const NOEXCEPT;
@@ -87,11 +85,9 @@ public:
     tx_link to_witness_tx(const hash_digest& key) const NOEXCEPT;
 
     /// Witness hash of tx, false if not pooled.
-    bool get_pooled_wtxid(hash_digest& out,
-        const tx_link& link) const NOEXCEPT;
+    bool get_pooled_wtxid(hash_digest& out, const tx_link& link) const NOEXCEPT;
 
-    /// Pooled tx links by compact block short id (masked siphash of wtxid),
-    /// terminal where not pooled or ambiguous.
+    /// Pooled tx links by short id, terminal if not pooled or ambiguous.
     code get_compact_links(tx_links& out,
         const std::vector<short_id>& short_ids,
         const system::siphash_key& key) const NOEXCEPT;
@@ -101,22 +97,16 @@ public:
 
     /// Pooled, not confirmed, and able to confirm.
     bool is_confirmable_tx(const tx_link& link) const NOEXCEPT;
-
-    /// Spent by a confirmable tx.
     bool is_confirmable_spent(const output_link& link) const NOEXCEPT;
-
-    /// Spender of prevout in a confirmable tx, terminal if none.
     ins_link find_confirmable_spender(const point& prevout) const NOEXCEPT;
 
-    /// Confirmable txs spent by, and spending, tx (direct only).
+    /// Confirmable relatives of tx (excluding tx).
     tx_links to_confirmable_parents(const tx_link& link) const NOEXCEPT;
     tx_links to_confirmable_children(const tx_link& link) const NOEXCEPT;
-
-    /// Confirmable ancestors, or descendants, of tx (excluding tx).
     tx_links to_confirmable_ancestors(const tx_link& link) const NOEXCEPT;
     tx_links to_confirmable_descendants(const tx_link& link) const NOEXCEPT;
 
-    /// Totals of tx with its confirmable ancestors, or descendants.
+    /// Totals of tx with its confirmable ancestors or descendants.
     bool get_ancestor_totals(fee_totals& out,
         const tx_link& link) const NOEXCEPT;
     bool get_descendant_totals(fee_totals& out,
@@ -128,8 +118,6 @@ public:
 
     /// Pool (not thread safe).
     /// -----------------------------------------------------------------------
-    /// Each walks or writes pool index, so caller serializes them, with those
-    /// of coverage, template and estimate.
 
     /// Confirmable tx links, in pool order (requires pool).
     code get_confirmable_txs(tx_links& out) const NOEXCEPT;
@@ -176,11 +164,9 @@ public:
     /// Apply pool context to index, out rows it does not satisfy.
     bool set_pool_context(size_t& out, const context& ctx) NOEXCEPT;
 
-    /// Set context of pooled tx, as validated under it.
+    /// Set context and sigops of pooled txs, as validated under it.
     bool set_pooled_context(const tx_link& link, const context& ctx,
         size_t sigops) NOEXCEPT;
-
-    /// Set context of pooled txs with sigops of each, as validated under it.
     bool set_pooled_contexts(const tx_links& links,
         const std::vector<size_t>& sigops, const context& ctx) NOEXCEPT;
 
@@ -197,12 +183,11 @@ public:
         uint32_t bytes_per_sigop, const pool_totals& limit,
         size_t maximum_outcomes) const NOEXCEPT;
 
-    /// Append tx to graph as a candidate (parents berfore children).
+    /// Append tx to graph as a candidate (parents before children).
     code get_pool_candidate(pool_graph& out, const transaction& tx,
         const context& ctx) const NOEXCEPT;
 
-    /// True if fee candidates from first add to pool, given those before it,
-    /// covers them at rate.
+    /// True if fee added by candidates from first covers them at rate.
     code get_pool_coverage(bool& out, const pool_graph& graph, size_t first,
         uint64_t rate, uint32_t bytes_per_sigop, const pool_totals& limit,
         size_t maximum_outcomes) const NOEXCEPT;
@@ -214,8 +199,7 @@ public:
     /// Template.
     /// -----------------------------------------------------------------------
 
-    /// Pooled txs of a block template within budget, parents first, leaves
-    /// chosen at cutoff rate.
+    /// Pooled txs of block template within budget, leaves at cutoff rate.
     code get_pool_template(pool_template& out, pool_projection& projection,
         const pool_totals& budget, size_t depth, uint64_t cutoff,
         uint32_t bytes_per_sigop, size_t maximum_outcomes) const NOEXCEPT;
@@ -250,7 +234,6 @@ public:
     hash_digest get_pooled_wtxid(const table::pool::link& link) const NOEXCEPT;
 
 protected:
-    /// Called by get_compact_links.
     bool get_compact_matches(compact_matches& out,
         const std::unordered_map<short_id, size_t>& positions,
         const system::siphash_key& key) const NOEXCEPT;
@@ -285,8 +268,7 @@ protected:
         const tx_link& link) const NOEXCEPT;
 
     /// Pool again each purged tx, in order, stored context and sigops amended.
-    using pool_amender = std::function<void(context&, size_t&,
-        const tx_link&)>;
+    using pool_amender = std::function<void(context&, size_t&, const tx_link&)>;
     bool set_pool_repooled(const tx_links& purged,
         const pool_amender& amend) NOEXCEPT;
 
@@ -306,11 +288,8 @@ protected:
     /// A point of tx is spent by a confirmed tx other than itself.
     bool is_pool_conflicted(bool& out, const tx_link& link) const NOEXCEPT;
 
-    /// Confirmable ancestors or descendants of tx (excluding tx).
     tx_links to_confirmable_relatives(const tx_link& link,
         bool ancestors) const NOEXCEPT;
-
-    /// Totals of tx with its confirmable ancestors or descendants.
     bool get_confirmable_totals(fee_totals& out, const tx_link& link,
         bool ancestors) const NOEXCEPT;
 
