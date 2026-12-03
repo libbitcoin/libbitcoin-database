@@ -742,9 +742,6 @@ public:
     /// Pool.
     /// -----------------------------------------------------------------------
 
-    /// Queries of pool tables.
-    tx_pool<Store> pool;
-
     inline bool is_sufficient(const context& current,
         const context& evaluated) const NOEXCEPT;
 
@@ -1373,6 +1370,10 @@ private:
     mutable std::atomic<size_t> span_{};
     mutable std::counting_semaphore<> cold_reads_;
     Store& store_;
+
+public:
+    /// Queries of pool tables.
+    tx_pool<Store> pool;
 };
 
 } // namespace database
