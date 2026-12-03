@@ -50,14 +50,18 @@ public:
 
     tx_pool(Store& store, const query<Store>& query) NOEXCEPT;
 
-    /// Pool (thread safe).
+    /// Sync (thread safe).
     /// -----------------------------------------------------------------------
 
     bool enabled() const NOEXCEPT;
     bool is_pooled(const tx_link& link) const NOEXCEPT;
-    pool_link to_pool_row(const tx_link& link) const NOEXCEPT;
     bool get_pooled_time(uint32_t& out, const tx_link& link) const NOEXCEPT;
     bool get_pooled_totals(pool_totals& out, const tx_link& link) const NOEXCEPT;
+    bool get_pooled_fee(uint64_t& out, const tx_link& link) const NOEXCEPT;
+    bool get_pooled_fee(uint64_t& fee, size_t& height,
+        const tx_link& link) const NOEXCEPT;
+    bool get_pooled_fee(uint64_t& fee, size_t& weight, size_t& height,
+        const tx_link& link) const NOEXCEPT;
     code get_pooled(pooled_tx& out, const tx_link& link,
         const context& ctx) const NOEXCEPT;
 
@@ -92,19 +96,11 @@ public:
     bool get_descendant_totals(fee_totals& out,
         const tx_link& link) const NOEXCEPT;
 
-    /// Witness hash, totals and parent positions of each template tx.
-    code get_template_txs(template_txs& out,
-        const tx_links& links) const NOEXCEPT;
-
-    /// Pool (not thread safe).
+    /// Async (pool strand).
     /// -----------------------------------------------------------------------
 
     /// Confirmable tx links, in pool order (requires pool).
     code get_confirmable_txs(tx_links& out) const NOEXCEPT;
-
-    /// Rows of pooled txs and of their unconfirmed pooled ancestors, by row.
-    code get_pooled_ancestry(pooled_rows& out,
-        const tx_links& links) const NOEXCEPT;
 
     /// Confirmable fee rate tuples, in pool order (requires pool).
     code get_confirmable_fees(fee_rates& out) const NOEXCEPT;
@@ -113,48 +109,37 @@ public:
     code get_unconfirmed_totals(address_totals& worst, address_totals& best,
         const pool_receipts& receipts, size_t maximum_outcomes) const NOEXCEPT;
 
-    /// Get txs not validated under context, in pool order (requires pool).
-    code get_pool_revalidation(tx_links& out,
-        const context& ctx) const NOEXCEPT;
+    /// Pooled txs of block template within budget, leaves at cutoff rate.
+    code get_pool_template(pool_template& out, pool_projection& projection,
+        const pool_totals& budget, size_t depth, uint64_t cutoff,
+        uint32_t bytes_per_sigop, size_t maximum_outcomes) const NOEXCEPT;
 
-    /// Pooled txs out as not validated, in pool order (requires pool).
-    code get_pool_unvalidated(tx_links& out) const NOEXCEPT;
+    /// Witness hash, totals and parent positions of each template tx.
+    code get_template_txs(template_txs& out,
+        const tx_links& links) const NOEXCEPT;
 
-    /// Setters.
-    bool set_pooled(const tx_link& link, const transaction& tx,
-        const context& ctx, uint32_t time) NOEXCEPT;
-    bool set_pooled(const tx_link& link, const transaction& tx,
-        const chain_context& ctx, uint32_t time) NOEXCEPT;
+    /// Projection extended to count of blocks, or to exhaustion.
+    code get_pool_projection(pool_projection& projection, size_t count,
+        const pool_totals& budget, size_t depth, uint64_t cutoff,
+        uint32_t bytes_per_sigop, size_t maximum_outcomes) const NOEXCEPT;
 
-    /// Pool tx, out count of its pooled descendants pooled again after it.
-    bool set_pooled(size_t& repooled, const tx_link& link,
-        const transaction& tx, const context& ctx, uint32_t time) NOEXCEPT;
+    /// Projection extended over rows it holds, later rows left out.
+    code get_pool_continuation(pool_projection& projection, size_t count,
+        const pool_totals& budget, size_t depth,
+        uint32_t bytes_per_sigop) const NOEXCEPT;
 
-    /// As above with sigops counted, descendants only if archived before.
-    bool set_pooled(size_t& repooled, const tx_link& link,
-        const transaction& tx, const context& ctx, uint32_t time,
-        size_t sigops, bool archived) NOEXCEPT;
+    /// Rate and weight of rows pooled at each height below top, top first.
+    code get_pool_arrivals(pool_arrivals& out, size_t top, size_t count,
+        uint32_t bytes_per_sigop) const NOEXCEPT;
 
-    /// Rebuild pool index heads from pool (after compaction).
-    bool set_pool_index() NOEXCEPT;
-
-    /// Apply confirmation (pool top) or reorganization of block to index.
-    bool set_pool_block(const header_link& link, bool confirmed) NOEXCEPT;
-
-    /// Apply pool context to index, out rows it does not satisfy.
-    bool set_pool_context(size_t& out, const context& ctx) NOEXCEPT;
-
-    /// Set context and sigops of pooled txs, as validated under it.
-    bool set_pooled_context(const tx_link& link, const context& ctx,
-        size_t sigops) NOEXCEPT;
-    bool set_pooled_contexts(const tx_links& links,
-        const std::vector<size_t>& sigops, const context& ctx) NOEXCEPT;
-
-    /// Set pooled spenders of block's txs not validated, parent pool top.
-    bool set_pool_unvalidated(size_t& out, const header_link& link) NOEXCEPT;
-
-    /// Coverage.
+    /// Internal (pool strand).
     /// -----------------------------------------------------------------------
+
+    pool_link to_pool_row(const tx_link& link) const NOEXCEPT;
+
+    /// Rows of pooled txs and of their unconfirmed pooled ancestors, by row.
+    code get_pooled_ancestry(pooled_rows& out,
+        const tx_links& links) const NOEXCEPT;
 
     /// True if fee the package adds to pool covers it at rate.
     code get_pool_coverage(bool& out,
@@ -176,44 +161,51 @@ public:
     code get_pool_limit(pool_limit& out, const pool_graph& graph, size_t first,
         const pool_totals& limit, size_t maximum_outcomes) const NOEXCEPT;
 
-    /// Template.
-    /// -----------------------------------------------------------------------
+    bool set_pooled(const tx_link& link, const transaction& tx,
+        const context& ctx, uint32_t time) NOEXCEPT;
+    bool set_pooled(const tx_link& link, const transaction& tx,
+        const chain_context& ctx, uint32_t time) NOEXCEPT;
 
-    /// Pooled txs of block template within budget, leaves at cutoff rate.
-    code get_pool_template(pool_template& out, pool_projection& projection,
-        const pool_totals& budget, size_t depth, uint64_t cutoff,
-        uint32_t bytes_per_sigop, size_t maximum_outcomes) const NOEXCEPT;
+    /// Pool tx, out count of its pooled descendants pooled again after it.
+    bool set_pooled(size_t& repooled, const tx_link& link,
+        const transaction& tx, const context& ctx, uint32_t time) NOEXCEPT;
 
-    /// Estimate.
-    /// -----------------------------------------------------------------------
+    /// As above with sigops counted, descendants only if archived before.
+    bool set_pooled(size_t& repooled, const tx_link& link,
+        const transaction& tx, const context& ctx, uint32_t time,
+        size_t sigops, bool archived) NOEXCEPT;
 
-    /// Projection extended to count of blocks, or to exhaustion.
-    code get_pool_projection(pool_projection& projection, size_t count,
-        const pool_totals& budget, size_t depth, uint64_t cutoff,
-        uint32_t bytes_per_sigop, size_t maximum_outcomes) const NOEXCEPT;
+    /// Apply confirmation (pool top) or reorganization of block to index.
+    bool set_pool_block(const header_link& link, bool confirmed) NOEXCEPT;
 
-    /// Projection extended over rows it holds, later rows left out.
-    code get_pool_continuation(pool_projection& projection, size_t count,
-        const pool_totals& budget, size_t depth,
-        uint32_t bytes_per_sigop) const NOEXCEPT;
+    /// Apply pool context to index, out rows it does not satisfy.
+    bool set_pool_context(size_t& out, const context& ctx) NOEXCEPT;
 
-    /// Rate and weight of rows pooled at each height below top, top first.
-    code get_pool_arrivals(pool_arrivals& out, size_t top, size_t count,
-        uint32_t bytes_per_sigop) const NOEXCEPT;
+    /// Set context and sigops of pooled txs, as validated under it.
+    bool set_pooled_context(const tx_link& link, const context& ctx,
+        size_t sigops) NOEXCEPT;
+    bool set_pooled_contexts(const tx_links& links,
+        const std::vector<size_t>& sigops, const context& ctx) NOEXCEPT;
 
-    /// Rows.
-    /// -----------------------------------------------------------------------
+    /// Set pooled spenders of block's txs not validated, parent pool top.
+    bool set_pool_unvalidated(size_t& out, const header_link& link) NOEXCEPT;
+
+    /// Get txs not validated under context, in pool order (requires pool).
+    code get_pool_revalidation(tx_links& out,
+        const context& ctx) const NOEXCEPT;
+
+    /// Pooled txs out as not validated, in pool order (requires pool).
+    code get_pool_unvalidated(tx_links& out) const NOEXCEPT;
+
+    /// Rebuild pool index heads from pool (after compaction).
+    bool set_pool_index() NOEXCEPT;
+
+protected:
     tx_link to_pool_tx(const memory& pool,
         const pool_link& link) const NOEXCEPT;
     tx_link to_pool_tx(const pool_link& link) const NOEXCEPT;
-    bool get_pooled_fee(uint64_t& out, const tx_link& link) const NOEXCEPT;
-    bool get_pooled_fee(uint64_t& fee, size_t& height,
-        const tx_link& link) const NOEXCEPT;
-    bool get_pooled_fee(uint64_t& fee, size_t& weight, size_t& height,
-        const tx_link& link) const NOEXCEPT;
     hash_digest get_pooled_wtxid(const table::pool::link& link) const NOEXCEPT;
 
-protected:
     bool get_compact_matches(compact_matches& out,
         const std::unordered_map<short_id, size_t>& positions,
         const system::siphash_key& key) const NOEXCEPT;
