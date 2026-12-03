@@ -50,30 +50,30 @@ bool CLASS::populate_with_metadata(const block& block,
 
 TEMPLATE
 bool CLASS::populate_with_metadata(const transaction& tx, bool chain,
-    bool pool) const NOEXCEPT
+    bool pooled) const NOEXCEPT
 {
     // This override makes the public method safe for coinbase calling.
-    return tx.is_coinbase() || populate_with_metadata_(tx, chain, pool);
+    return tx.is_coinbase() || populate_with_metadata_(tx, chain, pooled);
 }
 
 // protected
 TEMPLATE
 bool CLASS::populate_with_metadata_(const transaction& tx, bool chain,
-    bool pool) const NOEXCEPT
+    bool pooled) const NOEXCEPT
 {
     BC_ASSERT(!tx.is_coinbase());
 
     const auto& ins = tx.inputs_ptr();
     return std::all_of(ins->begin(), ins->end(),
-        [this, chain, pool](const auto& in) NOEXCEPT
+        [this, chain, pooled](const auto& in) NOEXCEPT
         {
-            return this->populate_with_metadata(*in, chain, pool);
+            return this->populate_with_metadata(*in, chain, pooled);
         });
 }
 
 TEMPLATE
 bool CLASS::populate_with_metadata(const input& input, bool chain,
-    bool pool) const NOEXCEPT
+    bool pooled) const NOEXCEPT
 {
     // Null point would return nullptr and be interpreted as missing.
     ////BC_ASSERT(!input.point().is_null());
@@ -120,7 +120,7 @@ bool CLASS::populate_with_metadata(const input& input, bool chain,
 
         // Genesis coinbase is unspendable, so no confirmed spender is at zero,
         // which therefore distinguishes unconfirmed spender.
-        if (pool && !store_.ins.exists(input.point()))
+        if (pooled && !store_.ins.exists(input.point()))
         {
             // Any spender (including duplicate tx) not found.
             metadata.spender_height = max_uint32;
@@ -135,7 +135,7 @@ bool CLASS::populate_with_metadata(const input& input, bool chain,
         else
         {
             // Confirmed spender not found.
-            metadata.spender_height = pool ? 0_u32 : max_uint32;
+            metadata.spender_height = pooled ? 0_u32 : max_uint32;
         }
     }
 

@@ -590,10 +590,10 @@ public:
     /// False implies missing prevouts, node input.metadata is populated.
     /// Pool implies free tx, where any conflict implies is spent at height 0.
     bool populate_with_metadata(const input& input, bool chain=false,
-        bool pool=false) const NOEXCEPT;
+        bool pooled=false) const NOEXCEPT;
     bool populate_with_metadata(const block& block, bool chain=false) const NOEXCEPT;
     bool populate_with_metadata(const transaction& tx, bool chain=false,
-        bool pool=false) const NOEXCEPT;
+        bool pooled=false) const NOEXCEPT;
 
     /// Success implies tx pooled under sufficient context, input.metadata
     /// populated for each input not populated by its block (internal spend).
@@ -1211,7 +1211,7 @@ protected:
 
     /// Bypasses and only asserts coinbase guard (internal use).
     bool populate_with_metadata_(const transaction& tx, bool chain,
-        bool pool) const NOEXCEPT;
+        bool pooled) const NOEXCEPT;
 
     /// Merkle
     /// -----------------------------------------------------------------------
