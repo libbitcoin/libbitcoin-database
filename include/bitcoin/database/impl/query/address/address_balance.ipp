@@ -82,13 +82,13 @@ code CLASS::get_address_totals(const stopper& cancel,
             continue;
 
         const auto chain = is_strong && is_confirmed_block(block);
-        if (!chain && !is_confirmable_tx(parent))
+        if (!chain && !pool.is_confirmable_tx(parent))
             continue;
 
         auto spent = false;
         pool_receipt receipt{ pool_link::terminal };
         if (!chain)
-            receipt.row = to_pool_row(parent).value;
+            receipt.row = pool.to_pool_row(parent).value;
 
         if (!get_value(receipt.value, out))
             return error::integrity;
@@ -96,10 +96,10 @@ code CLASS::get_address_totals(const stopper& cancel,
         for (const auto& in: to_spenders(out))
         {
             const auto spender = to_input_tx(in);
-            const auto state = get_tx_state(spender);
+            const auto state = pool.get_tx_state(spender);
             spent |= (state == tx_state::confirmed);
             if (state == tx_state::confirmable)
-                receipt.spenders.push_back(to_pool_row(spender).value);
+                receipt.spenders.push_back(pool.to_pool_row(spender).value);
         }
 
         if (chain)

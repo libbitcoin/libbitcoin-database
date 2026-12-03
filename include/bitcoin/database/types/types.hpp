@@ -39,5 +39,6 @@
 #include <bitcoin/database/types/unspent_output.hpp>
 #include <bitcoin/database/types/unspent_coin.hpp>
 #include <bitcoin/database/types/unspent_totals.hpp>
+#include <bitcoin/database/types/wire.hpp>
 
 #endif

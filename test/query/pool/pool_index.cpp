@@ -131,7 +131,7 @@ BC_AUTO_TEST_CASE(query_pool__push_pop_confirmed__rival__excluded_and_revived)
     const auto parent_confirmed = pool_cell(query, store, parent);
     const auto child_confirmed = pool_cell(query, store, child);
     const auto popped = query.pop_confirmed();
-    const auto reverted = query.set_pool_block(block, false);
+    const auto reverted = query.pool.set_pool_block(block, false);
 
     BC_REQUIRE(pooled_parent);
     BC_REQUIRE(pooled_child);
@@ -190,7 +190,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_block__rival_pooled_after_prevout_cache__
     const auto pooled = pool_populated(query, rival);
     const auto before = pool_cell(query, store, rival);
     const auto pushed = query.push_candidate(link) && query.push_confirmed(link, true);
-    const auto applied = query.set_pool_block(link, true);
+    const auto applied = query.pool.set_pool_block(link, true);
 
     BC_REQUIRE(stored);
     BC_REQUIRE(cached);
@@ -222,7 +222,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_block__pooled_spender_rival_pooled_after_
     const auto pooled_rival = pool_populated(query, rival);
     const auto before = pool_cell(query, store, rival);
     const auto pushed = query.push_candidate(link) && query.push_confirmed(link, true);
-    const auto applied = query.set_pool_block(link, true);
+    const auto applied = query.pool.set_pool_block(link, true);
 
     BC_REQUIRE(pooled_spender);
     BC_REQUIRE(stored);
@@ -256,7 +256,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_block__unpooled_rival_no_prevout_cache__e
     const auto parent_confirmed = pool_cell(query, store, parent);
     const auto child_confirmed = pool_cell(query, store, child);
     const auto popped = query.pop_confirmed();
-    const auto reverted = query.set_pool_block(block, false);
+    const auto reverted = query.pool.set_pool_block(block, false);
 
     BC_REQUIRE(pooled_parent);
     BC_REQUIRE(pooled_child);
@@ -284,25 +284,25 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_block__pooled_while_rival_confirmed__riva
     const auto second = to_spend(genesis_coinbase(), 4'999'998'500);
     BC_REQUIRE(pool_populated(query, second));
     const auto one = confirm(query, to_block(first, 1));
-    BC_REQUIRE(query.set_pool_block(one, true));
+    BC_REQUIRE(query.pool.set_pool_block(one, true));
     BC_REQUIRE_EQUAL(pool_cell(query, store, second), absent_conflicted);
 
     // Reorganized to block of second, archive ahead of pool.
     size_t count{};
     BC_REQUIRE(query.pop_confirmed());
     const auto two = confirm(query, to_block(second, 2));
-    BC_REQUIRE(query.set_pool_block(one, false));
-    BC_REQUIRE(query.set_pool_unvalidated(count, one));
-    BC_REQUIRE(query.set_pooled(count, query.to_tx(first.hash(false)), first, context{ bip113, 8, 9 }, 0));
-    BC_REQUIRE(query.set_pool_block(two, true));
+    BC_REQUIRE(query.pool.set_pool_block(one, false));
+    BC_REQUIRE(query.pool.set_pool_unvalidated(count, one));
+    BC_REQUIRE(query.pool.set_pooled(count, query.to_tx(first.hash(false)), first, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(query.pool.set_pool_block(two, true));
     BC_REQUIRE_EQUAL(pool_cell(query, store, second), system::pool::algorithm::boundary);
 
     // Reorganized back to block of first.
     BC_REQUIRE(query.pop_confirmed());
     BC_REQUIRE(query.push_confirmed(one, true));
-    BC_REQUIRE(query.set_pool_block(two, false));
-    BC_REQUIRE(query.set_pool_unvalidated(count, two));
-    BC_REQUIRE(query.set_pool_block(one, true));
+    BC_REQUIRE(query.pool.set_pool_block(two, false));
+    BC_REQUIRE(query.pool.set_pool_unvalidated(count, two));
+    BC_REQUIRE(query.pool.set_pool_block(one, true));
     BC_REQUIRE_EQUAL(pool_cell(query, store, first), system::pool::algorithm::boundary);
     BC_REQUIRE_EQUAL(pool_cell(query, store, second), system::bit_or(absent_rivaled, system::pool::algorithm::conflicted));
 }
@@ -324,7 +324,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled__reorganized_parent__child_repooled_aft
     const auto popped = query.pop_confirmed();
     const auto link = query.to_tx(parent.hash(false));
     size_t count{};
-    const auto repooled = query.set_pooled(count, link, parent, context{ bip113, 8, 9 }, 0);
+    const auto repooled = query.pool.set_pooled(count, link, parent, context{ bip113, 8, 9 }, 0);
     const auto rivaled = pool_populated(query, to_spend(genesis_coinbase(), 4'999'998'500));
     constexpr auto purged = system::bit_or(system::pool::algorithm::absent, system::pool::algorithm::purged);
 
@@ -334,7 +334,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled__reorganized_parent__child_repooled_aft
     BC_REQUIRE(repooled);
     BC_REQUIRE_EQUAL(count, 1u);
     BC_REQUIRE(rivaled);
-    BC_REQUIRE_EQUAL(query.to_pool_row(query.to_tx(child.hash(false))).value, 2u);
+    BC_REQUIRE_EQUAL(query.pool.to_pool_row(query.to_tx(child.hash(false))).value, 2u);
     BC_REQUIRE_EQUAL(store.pool_index.cells.at(0u), purged);
     BC_REQUIRE_EQUAL(store.spends_index.rows.at(0u), system::pool::algorithm::none);
     BC_REQUIRE_EQUAL(store.spends_index.rows.at(2u), 1u);
@@ -360,25 +360,25 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled__reorganized_parent__descendants_repool
     const auto pooled = pool_populated(query, child) && pool_populated(query, grandchild);
     const auto popped = query.pop_confirmed();
     const auto link = query.to_tx(parent.hash(false));
-    const auto repooled = query.set_pooled(link, parent, context{ bip113, 8, 9 }, 0);
+    const auto repooled = query.pool.set_pooled(link, parent, context{ bip113, 8, 9 }, 0);
     tx_links listed{};
-    const auto listed_ec = query.get_confirmable_txs(listed);
-    tx_links out{};
+    const auto listed_ec = query.pool.get_confirmable_txs(listed);
+    pool_template out{};
     pool_projection projection{};
-    const auto ec = query.get_pool_template(out, projection, block_limit, 25, 0, 20, 1'024);
+    const auto ec = query.pool.get_pool_template(out, projection, block_limit, 25, 0, 20, 1'024);
     const tx_links expected{ link, query.to_tx(child.hash(false)), query.to_tx(grandchild.hash(false)) };
 
     BC_REQUIRE(confirmed);
     BC_REQUIRE(pooled);
     BC_REQUIRE(popped);
     BC_REQUIRE(repooled);
-    BC_REQUIRE_EQUAL(query.to_pool_row(link).value, 2u);
-    BC_REQUIRE_EQUAL(query.to_pool_row(query.to_tx(child.hash(false))).value, 3u);
-    BC_REQUIRE_EQUAL(query.to_pool_row(query.to_tx(grandchild.hash(false))).value, 4u);
+    BC_REQUIRE_EQUAL(query.pool.to_pool_row(link).value, 2u);
+    BC_REQUIRE_EQUAL(query.pool.to_pool_row(query.to_tx(child.hash(false))).value, 3u);
+    BC_REQUIRE_EQUAL(query.pool.to_pool_row(query.to_tx(grandchild.hash(false))).value, 4u);
     BC_REQUIRE(!listed_ec);
     BC_REQUIRE(listed == expected);
     BC_REQUIRE_EQUAL(ec, error::success);
-    BC_REQUIRE(out == expected);
+    BC_REQUIRE(out.links == expected);
 }
 
 BC_AUTO_TEST_CASE(query_pool__set_pooled__reorganized_parent__descendant_by_two_paths_repooled_after_both)
@@ -401,17 +401,17 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled__reorganized_parent__descendant_by_two_
     const auto popped = query.pop_confirmed();
     const auto link = query.to_tx(parent.hash(false));
     size_t count{};
-    const auto repooled = query.set_pooled(count, link, parent, context{ bip113, 8, 9 }, 0);
+    const auto repooled = query.pool.set_pooled(count, link, parent, context{ bip113, 8, 9 }, 0);
 
     BC_REQUIRE(confirmed);
     BC_REQUIRE(pooled);
     BC_REQUIRE(popped);
     BC_REQUIRE(repooled);
     BC_REQUIRE_EQUAL(count, 3u);
-    BC_REQUIRE_EQUAL(query.to_pool_row(link).value, 3u);
-    BC_REQUIRE_EQUAL(query.to_pool_row(query.to_tx(child.hash(false))).value, 4u);
-    BC_REQUIRE_EQUAL(query.to_pool_row(query.to_tx(grandchild.hash(false))).value, 5u);
-    BC_REQUIRE_EQUAL(query.to_pool_row(query.to_tx(joined.hash(false))).value, 6u);
+    BC_REQUIRE_EQUAL(query.pool.to_pool_row(link).value, 3u);
+    BC_REQUIRE_EQUAL(query.pool.to_pool_row(query.to_tx(child.hash(false))).value, 4u);
+    BC_REQUIRE_EQUAL(query.pool.to_pool_row(query.to_tx(grandchild.hash(false))).value, 5u);
+    BC_REQUIRE_EQUAL(query.pool.to_pool_row(query.to_tx(joined.hash(false))).value, 6u);
     BC_REQUIRE_EQUAL(store.spends_index.rows.at(5u), 3u);
     BC_REQUIRE_EQUAL(store.spends_index.rows.at(6u), 4u);
     BC_REQUIRE_EQUAL(store.spends_index.rows.at(7u), 3u);
@@ -434,8 +434,8 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_index__repooled_child__purged_row_kept_pu
     const auto pooled = pool_populated(query, child);
     const auto popped = query.pop_confirmed();
     const auto link = query.to_tx(parent.hash(false));
-    const auto repooled = query.set_pooled(link, parent, context{ bip113, 8, 9 }, 0);
-    const auto rebuilt = query.set_pool_index();
+    const auto repooled = query.pool.set_pooled(link, parent, context{ bip113, 8, 9 }, 0);
+    const auto rebuilt = query.pool.set_pool_index();
     constexpr auto purged = system::bit_or(system::pool::algorithm::absent, system::pool::algorithm::purged);
 
     BC_REQUIRE(confirmed);
@@ -523,7 +523,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_block__reorganized__pool_top_unchanged)
     const auto pooled = pool_populated(query, to_spend(genesis_coinbase(), 4'999'998'500));
     const auto link = archive_confirm(query, to_spend(genesis_coinbase(), 4'999'999'000));
     const auto popped = query.pop_confirmed();
-    const auto reverted = query.set_pool_block(link, false);
+    const auto reverted = query.pool.set_pool_block(link, false);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(!link.is_terminal());
@@ -545,7 +545,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_unvalidated__block__pool_top_parent)
     const auto link = archive_confirm(query, to_spend(genesis_coinbase(), 4'999'999'000));
     const auto popped = query.pop_confirmed();
     size_t marked{};
-    const auto unvalidated = query.set_pool_unvalidated(marked, link);
+    const auto unvalidated = query.pool.set_pool_unvalidated(marked, link);
 
     BC_REQUIRE(!link.is_terminal());
     BC_REQUIRE(popped);
@@ -564,8 +564,8 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_block__disabled__pool_top_terminal)
     BC_REQUIRE(query.initialize(test::genesis));
 
     size_t marked{};
-    BC_REQUIRE(query.set_pool_block(query.to_header(test::genesis.hash()), true));
-    BC_REQUIRE(query.set_pool_unvalidated(marked, query.to_header(test::genesis.hash())));
+    BC_REQUIRE(query.pool.set_pool_block(query.to_header(test::genesis.hash()), true));
+    BC_REQUIRE(query.pool.set_pool_unvalidated(marked, query.to_header(test::genesis.hash())));
     BC_REQUIRE(query.get_pool_top().is_terminal());
 }
 

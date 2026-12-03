@@ -248,7 +248,12 @@ bool CLASS::get_height(size_t& out, const header_link& link) const NOEXCEPT
 TEMPLATE
 hashes CLASS::get_tx_keys(const header_link& link) const NOEXCEPT
 {
-    const auto tx_fks = to_transactions(link);
+    return get_tx_keys(to_transactions(link));
+}
+
+TEMPLATE
+hashes CLASS::get_tx_keys(const tx_links& tx_fks) const NOEXCEPT
+{
     if (tx_fks.empty())
         return {};
 
@@ -262,6 +267,21 @@ hashes CLASS::get_tx_keys(const header_link& link) const NOEXCEPT
         hashes.push_back(get_tx_key(tx_fk));
 
     // Return of any null_hash implies failure.
+    return hashes;
+}
+
+TEMPLATE
+hashes CLASS::get_merkle_leaves(const tx_links& tx_fks) const NOEXCEPT
+{
+    // Overallocate as required for the common merkle scenario.
+    const auto count = add1(tx_fks.size());
+    const auto size = is_odd(count) && !is_one(count) ? add1(count) : count;
+
+    system::hashes hashes{ system::null_hash };
+    hashes.reserve(size);
+    for (const auto& tx_fk: tx_fks)
+        hashes.push_back(get_tx_key(tx_fk));
+
     return hashes;
 }
 

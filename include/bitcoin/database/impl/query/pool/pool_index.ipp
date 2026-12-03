@@ -72,7 +72,7 @@ bool CLASS::set_pool_index() NOEXCEPT
 
             bool conflict{};
             auto& mate = mates.at(at);
-            const auto point = get_point_key(to_point(tx, at));
+            const auto point = query_.get_point_key(query_.to_point(tx, at));
             point_spenders spenders{};
             get_point_spenders(spenders, conflict, point, tx, true);
             if (!get_pooled_spender(mate, store_.pool.get_memory(), spenders,
@@ -278,16 +278,16 @@ void CLASS::get_point_spenders(point_spenders& out, bool& conflicted,
     if (archived && !store_.duplicate.exists(point))
         return;
 
-    for (const auto& in: to_spenders(point))
+    for (const auto& in: query_.to_spenders(point))
     {
-        const auto tx = to_input_tx(in);
+        const auto tx = query_.to_input_tx(in);
         if (tx == self)
             continue;
 
-        if (is_confirmed_tx(tx))
+        if (query_.is_confirmed_tx(tx))
             conflicted = true;
 
-        const auto position = in - to_point(tx, zero).value;
+        const auto position = in - query_.to_point(tx, zero).value;
         out.push_back({ tx.value, possible_narrow_cast<link_t>(position) });
     }
 }
@@ -334,7 +334,7 @@ bool CLASS::get_pool_conflicts(tx_links& out,
         // Point links are contiguous (computed).
         const auto end = record.points_fk + record.ins_count;
         for (auto fk = record.points_fk; fk < end; ++fk)
-            if (!get_doubles(out, get_point_key(fk)))
+            if (!query_.get_doubles(out, query_.get_point_key(fk)))
                 return false;
     }
 
@@ -353,7 +353,7 @@ bool CLASS::is_pool_conflicted(bool& out, const tx_link& link) const NOEXCEPT
     point_spenders spenders{};
     const auto end = record.points_fk + record.ins_count;
     for (auto fk = record.points_fk; !out && fk < end; ++fk)
-        get_point_spenders(spenders, out, get_point_key(fk), link, true);
+        get_point_spenders(spenders, out, query_.get_point_key(fk), link, true);
 
     return true;
 }
@@ -373,14 +373,14 @@ bool CLASS::set_pool_block(const header_link& link, bool confirmed) NOEXCEPT
         return true;
 
     // ========================================================================
-    const auto scope = get_transactor();
+    const auto scope = query_.get_transactor();
 
     const auto count = store_.pool.count().value;
     if (is_zero(count))
         return !confirmed || store_.set_pool_top(link);
 
     table::txs::get_txs txs{};
-    if (!store_.txs.at(to_txs(link), txs) || txs.tx_fks.empty())
+    if (!store_.txs.at(query_.to_txs(link), txs) || txs.tx_fks.empty())
         return false;
 
     pool_links block{};

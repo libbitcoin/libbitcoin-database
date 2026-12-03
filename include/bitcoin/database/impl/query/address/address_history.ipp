@@ -142,7 +142,7 @@ history CLASS::get_tx_history(hash_digest&& key, const tx_link& link,
     if (at.is_terminal())
     {
         // Invalid with unconfirmed_position signals no fault.
-        if (!is_confirmable_tx(link))
+        if (!pool.is_confirmable_tx(link))
             return { .position = history::unconfirmed_position };
 
         if (!get_tx_fee(fee, link))
@@ -214,7 +214,7 @@ history CLASS::get_tx_unconfirmed_history(hash_digest&& key,
         return {};
 
     // Invalid with unconfirmed_position signals no fault.
-    if (!is_confirmable_tx(link))
+    if (!pool.is_confirmable_tx(link))
         return { .position = history::unconfirmed_position };
 
     uint64_t fee{};
@@ -319,6 +319,34 @@ code CLASS::get_confirmed_touches(touches& out, const point& prevout,
             return error::integrity;
 
     touch::sort_and_merge(out);
+    return error::success;
+}
+
+// server/native
+TEMPLATE
+code CLASS::get_address_touches(const stopper& cancel, address_touches& out,
+    const tx_links& txs) const NOEXCEPT
+{
+    out.clear();
+    out.reserve(txs.size());
+    for (const auto& tx: txs)
+    {
+        if (cancel)
+            return error::query_canceled;
+
+        auto outputs = to_outputs(tx);
+        const auto prevouts = to_prevouts(tx);
+        outputs.insert(outputs.cend(), prevouts.cbegin(), prevouts.cend());
+
+        hashes keys{};
+        keys.reserve(outputs.size());
+        for (const auto& output: outputs)
+            if (const auto script = get_output_script(output))
+                keys.push_back(script->hash());
+
+        out.emplace_back(get_tx_key(tx), std::move(keys));
+    }
+
     return error::success;
 }
 

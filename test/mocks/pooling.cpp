@@ -55,7 +55,7 @@ bool archive_pool(query_t& query, const transaction& tx,
     const auto stored = query.set(tx);
     const auto link = query.to_tx(tx.hash(false));
     const database::context ctx{ bip113, height, 9 };
-    return stored && query.set_pooled(link, tx, ctx, 0);
+    return stored && query.pool.set_pooled(link, tx, ctx, 0);
 }
 
 block to_block(const transaction& tx) NOEXCEPT
@@ -77,7 +77,7 @@ database::header_link archive_confirm(query_t& query,
     const auto link = query.to_header(block.hash());
     const auto candidate = stored && query.push_candidate(link);
     const auto confirmed = candidate && query.push_confirmed(link, true);
-    const auto applied = confirmed && query.set_pool_block(link, true);
+    const auto applied = confirmed && query.pool.set_pool_block(link, true);
     return applied ? link : database::header_link{};
 }
 

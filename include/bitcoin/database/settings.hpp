@@ -83,9 +83,6 @@ struct BCD_API settings
     /// Enable concurrency in individual client-server queries.
     bool turbo{ true };
 
-    /// Limit of concurrent prefetched block reads from disk (zero unlimited).
-    uint16_t cold_reads{ 0 };
-
     /// Unused physical memory restored by body cache release while current
     /// (bytes, zero disables).
     uint64_t memory_reserve{ 0 };

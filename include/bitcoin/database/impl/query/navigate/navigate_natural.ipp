@@ -64,20 +64,11 @@ inline tx_link CLASS::to_tx(const hash_digest& key) const NOEXCEPT
 }
 
 // Pooled tx by witness hash, otherwise unsegregated tx (txid == wtxid).
-// Candidates verified against pool following iterator disposal.
 TEMPLATE
 inline tx_link CLASS::to_witness_tx(const hash_digest& key) const NOEXCEPT
 {
-    std::vector<table::pool::link> candidates{};
-    for (auto it = store_.wtxid.it({ key }); it; ++it)
-        candidates.push_back(*it);
-
-    for (const auto& fk: candidates)
-    {
-        const tx_link link{ store_.pool.get_key(fk) };
-        if (store_.pool.first(link) == fk && get_pooled_wtxid(fk) == key)
-            return link;
-    }
+    if (const auto link = pool.to_witness_tx(key); !link.is_terminal())
+        return link;
 
     for (const auto& link: to_duplicates(key))
         if (!is_tx_segregated(link))
@@ -147,7 +138,7 @@ inline hash_digest CLASS::get_outs_key(const outs_link& link) const NOEXCEPT
 TEMPLATE
 inline hash_digest CLASS::get_wtxid_key(const pool_link& link) const NOEXCEPT
 {
-    return get_pooled_wtxid(link);
+    return pool.get_pooled_wtxid(link);
 }
 
 TEMPLATE

@@ -59,8 +59,8 @@ BC_AUTO_TEST_CASE(query_consensus__get_compact_links__pooled__expected)
     tx_link link5{};
     BC_REQUIRE(!query.set_code(link4, tx4));
     BC_REQUIRE(!query.set_code(link5, tx5));
-    BC_REQUIRE(query.set_pooled(link4, tx4, context{ bip113, 8, 9 }, 0));
-    BC_REQUIRE(query.set_pooled(link5, tx5, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(query.pool.set_pooled(link4, tx4, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(query.pool.set_pooled(link5, tx5, context{ bip113, 8, 9 }, 0));
 
     tx_links out{};
     const std::vector<uint64_t> ids{ to_short_id(tx5), 0x0000424242424242_u64, to_short_id(tx4) };
@@ -85,7 +85,7 @@ BC_AUTO_TEST_CASE(query_consensus__get_compact_links__duplicate_short_id__termin
 
     tx_link link5{};
     BC_REQUIRE(!query.set_code(link5, tx5));
-    BC_REQUIRE(query.set_pooled(link5, tx5, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(query.pool.set_pooled(link5, tx5, context{ bip113, 8, 9 }, 0));
 
     tx_links out{};
     const std::vector<uint64_t> ids{ to_short_id(tx5), to_short_id(tx5) };
@@ -107,8 +107,8 @@ BC_AUTO_TEST_CASE(query_consensus__get_compact_links__ambiguous_pool__terminal)
     tx5.inputs_ptr()->at(0)->metadata.parent_tx = 42;
 
     // The same wtxid pooled under two distinct links.
-    BC_REQUIRE(query.set_pooled(1, tx5, context{ bip113, 8, 9 }, 0));
-    BC_REQUIRE(query.set_pooled(2, tx5, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(query.pool.set_pooled(1, tx5, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(query.pool.set_pooled(2, tx5, context{ bip113, 8, 9 }, 0));
 
     tx_links out{};
     const std::vector<uint64_t> ids{ to_short_id(tx5) };
@@ -130,7 +130,7 @@ BC_AUTO_TEST_CASE(query_consensus__get_compact_links__allocated_record__pooled_m
 
     tx_link link5{};
     BC_REQUIRE(!query.set_code(link5, tx5));
-    BC_REQUIRE(query.set_pooled(link5, tx5, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(query.pool.set_pooled(link5, tx5, context{ bip113, 8, 9 }, 0));
 
     // A spine record allocated ahead of its columns (a concurrent pool write).
     BC_REQUIRE(!store.pool.allocate(1).is_terminal());

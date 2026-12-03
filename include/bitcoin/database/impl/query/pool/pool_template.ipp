@@ -25,13 +25,16 @@ namespace libbitcoin {
 namespace database {
 
 TEMPLATE
-code CLASS::get_pool_template(tx_links& out, pool_projection& projection,
+code CLASS::get_pool_template(pool_template& out, pool_projection& projection,
     const pool_totals& budget, size_t depth, uint64_t cutoff,
     uint32_t bytes_per_sigop, size_t maximum_outcomes) const NOEXCEPT
 {
+    using namespace system;
     using algorithm = system::pool::algorithm;
-    out.clear();
+    using lane_t = schema::pool::witness_lane;
+    out = {};
     projection = {};
+    out.witness_leaves.push_back(null_hash);
     if (!store_.pool.enabled())
         return error::success;
 
@@ -50,14 +53,33 @@ code CLASS::get_pool_template(tx_links& out, pool_projection& projection,
     algorithm::project(rows, projection, columns, budget, depth,
         bytes_per_sigop);
 
-    out.reserve(rows.size());
+    const std::array lanes
+    {
+        store_.pool.id0.get_raw(), store_.pool.id1.get_raw(),
+        store_.pool.id2.get_raw(), store_.pool.id3.get_raw()
+    };
+
+    // Overallocate as required for the common merkle scenario.
+    const auto count = add1(rows.size());
+    const auto size = is_odd(count) && !is_one(count) ? add1(count) : count;
+    out.links.reserve(rows.size());
+    out.witness_leaves.reserve(size);
     for (const auto row: rows)
     {
         const tx_link tx{ store_.pool.get_key(guards.pool, pool_link{ row }) };
         if (tx.is_terminal())
             return error::integrity;
 
-        out.push_back(tx);
+        hash_digest wtxid{};
+        auto it = wtxid.begin();
+        for (const auto lane: lanes)
+            it = std::copy_n(std::next(lane, row * sizeof(lane_t)),
+                sizeof(lane_t), it);
+
+        const auto totals = algorithm::from_column(columns.totals[row]);
+        out.fees = ceilinged_add(out.fees, totals.fee);
+        out.witness_leaves.push_back(wtxid);
+        out.links.push_back(tx);
     }
 
     return error::success;
@@ -86,8 +108,7 @@ code CLASS::get_template_txs(template_txs& out,
         if (!store_.spends.get(edge.spends_fk, spent))
             return error::integrity;
 
-        template_tx tx{ get_tx_key(link), get_wtxid_key(fk), total.fee,
-            total.sigops, {} };
+        template_tx tx{ get_pooled_wtxid(fk), total.fee, total.sigops, {} };
         for (const auto merged: parents)
         {
             const tx_link parent{ prevout::output_tx_fk(merged) };

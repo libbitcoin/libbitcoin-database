@@ -21,6 +21,7 @@
 #include <bitcoin/database/query.hpp>
 #include <bitcoin/database/settings.hpp>
 #include <bitcoin/database/store.hpp>
+#include <bitcoin/database/tx_pool.hpp>
 #include <bitcoin/database/version.hpp>
 #include <bitcoin/database/file/advice.hpp>
 #include <bitcoin/database/file/file.hpp>
@@ -112,6 +113,7 @@
 #include <bitcoin/database/types/unspent_coin.hpp>
 #include <bitcoin/database/types/unspent_output.hpp>
 #include <bitcoin/database/types/unspent_totals.hpp>
+#include <bitcoin/database/types/wire.hpp>
 #include <bitcoin/database/unspent/unspent.hpp>
 #include <bitcoin/database/unspent/unspent_counter.hpp>
 #include <bitcoin/database/unspent/unspent_matcher.hpp>

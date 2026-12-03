@@ -62,7 +62,7 @@ bool CLASS::set_pooled(size_t& repooled, const tx_link& link,
         return true;
 
     // ========================================================================
-    const auto scope = get_transactor();
+    const auto scope = query_.get_transactor();
 
     if (!set_pool_row(link, tx, ctx, time, sigops))
         return false;
@@ -103,10 +103,10 @@ bool CLASS::set_pool_row(const tx_link& link, const transaction& tx,
         // Prevouts populated from the tx's own package are not yet linked.
         if (in.metadata.parent_tx == max_uint32)
         {
-            if ((parent = to_tx(point.hash())).is_terminal())
+            if ((parent = query_.to_tx(point.hash())).is_terminal())
                 return false;
 
-            coinbase = is_coinbase(parent);
+            coinbase = query_.is_coinbase(parent);
         }
 
         prevouts.at(at) = table::prevout::merge(coinbase, parent);
@@ -246,12 +246,12 @@ bool CLASS::set_pool_purged(tx_links& out, const tx_links& links,
     {
         const tx_link parent{ pending.back() };
         pending.pop_back();
-        const auto outputs = to_outputs(parent).size();
+        const auto outputs = query_.to_outputs(parent).size();
         for (uint32_t index{}; index < outputs; ++index)
         {
-            for (const auto& in: to_spenders(parent, index))
+            for (const auto& in: query_.to_spenders(parent, index))
             {
-                const auto child = to_input_tx(in);
+                const auto child = query_.to_input_tx(in);
                 const auto row = store_.pool.first(child);
                 if (!row.is_terminal() && !purge(child, row))
                     return false;
@@ -310,8 +310,8 @@ bool CLASS::set_pool_repooled(const tx_links& purged,
         if (!get_pool_stored(ctx, time, sigops, link))
             return false;
 
-        const auto tx = get_transaction(link, true);
-        if (!tx || !populate_with_metadata(*tx, true, true))
+        const auto tx = query_.get_transaction(link, true);
+        if (!tx || !query_.populate_with_metadata(*tx, true, true))
             return false;
 
         if (amend)

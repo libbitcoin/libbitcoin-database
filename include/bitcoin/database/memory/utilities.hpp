@@ -20,7 +20,6 @@
 #define LIBBITCOIN_DATABASE_MEMORY_UTILITIES_HPP
 
 #include <filesystem>
-#include <span>
 #include <bitcoin/database/define.hpp>
 
 namespace libbitcoin {
@@ -49,6 +48,22 @@ BCD_API uint64_t system_available() NOEXCEPT;
 /// zero if failed or platform provides no source.
 BCD_API uint64_t process_resident() NOEXCEPT;
 
+/// Bytes of virtual memory of process,
+/// zero if failed or platform provides no source.
+BCD_API uint64_t process_virtual() NOEXCEPT;
+
+/// Seconds of processor time of process (user and system),
+/// zero if failed or platform provides no source.
+BCD_API double process_processor() NOEXCEPT;
+
+/// Number of open handles (file descriptors) of process,
+/// zero if failed or platform provides no source.
+BCD_API size_t process_handles() NOEXCEPT;
+
+/// Limit of open handles (file descriptors) of process,
+/// zero if failed, unlimited or platform provides no source.
+BCD_API uint64_t process_handle_limit() NOEXCEPT;
+
 /// System memory pressure level (1 normal, 2 warning, 4 critical), zero if
 /// failed or platform provides no source.
 BCD_API size_t system_pressure() NOEXCEPT;
@@ -56,15 +71,6 @@ BCD_API size_t system_pressure() NOEXCEPT;
 /// Bytes held by system memory compression (pressure precursor), zero if failed
 /// or platform provides no source.
 BCD_API uint64_t system_compressed() NOEXCEPT;
-
-/// True if first and last pages of region are in working set,
-/// or platform provides no source.
-BCD_API bool resident(const system::data_slab& region) NOEXCEPT;
-
-/// Read regions into memory as one request (advisory),
-/// no effect if platform provides no source.
-BCD_API void prefetch(
-    const std::span<const system::data_slab>& regions) NOEXCEPT;
 
 /// Number of cores, no less than one.
 BCD_API size_t cores() NOEXCEPT;

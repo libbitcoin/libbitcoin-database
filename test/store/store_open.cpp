@@ -648,7 +648,7 @@ static bool pool(query<store<database::mmap>>& query_, const spend_t& tx) NOEXCE
 {
     const auto stored = query_.set(tx);
     const auto link = query_.to_tx(tx.hash(false));
-    return stored && query_.set_pooled(link, tx, validated_context, 0);
+    return stored && query_.pool.set_pooled(link, tx, validated_context, 0);
 }
 
 // Confirm block of coinbase and tx above genesis (pooled tx is associated by
@@ -695,7 +695,7 @@ static code pooled(query<store<database::mmap>>& query_, const spend_t& tx) NOEX
 // Confirm and apply its pool transition, so pool top is confirmed top.
 static bool confirm_pooled(query<store<database::mmap>>& query_, const spend_t& tx) NOEXCEPT
 {
-    return confirm(query_, tx) && query_.set_pool_block(query_.to_top_confirmed(), true);
+    return confirm(query_, tx) && query_.pool.set_pool_block(query_.to_top_confirmed(), true);
 }
 
 BC_AUTO_TEST_CASE(store__open__unconfirmed_pooled__retained)
@@ -853,7 +853,7 @@ BC_AUTO_TEST_CASE(store__open__child_pooled_before_parent__retained)
     const auto child = spend(parent.hash(false), 1u);
     BC_REQUIRE(query_.set(parent));
     BC_REQUIRE(pool(query_, child));
-    BC_REQUIRE(query_.set_pooled(query_.to_tx(parent.hash(false)), parent, validated_context, 0));
+    BC_REQUIRE(query_.pool.set_pooled(query_.to_tx(parent.hash(false)), parent, validated_context, 0));
     BC_REQUIRE(!instance.close(test::events));
     BC_REQUIRE(!instance.open(test::events));
     BC_REQUIRE_EQUAL(pooled(query_, parent), error::success);
@@ -1111,7 +1111,7 @@ BC_AUTO_TEST_CASE(store__open__pool_top__retained)
     instance.set_pooling();
 
     BC_REQUIRE(confirm(query_, spend(genesis_coinbase(), 1u)));
-    BC_REQUIRE(query_.set_pool_block(query_.to_confirmed(1), true));
+    BC_REQUIRE(query_.pool.set_pool_block(query_.to_confirmed(1), true));
     BC_REQUIRE(!instance.close(test::events));
     BC_REQUIRE(!instance.open(test::events));
     BC_REQUIRE_EQUAL(query_.get_pool_top().value, 1u);
@@ -1328,7 +1328,7 @@ BC_AUTO_TEST_CASE(store__open__current_child_pooled_before_parent__retained)
     const auto child = spend(parent.hash(false), 1u);
     BC_REQUIRE(query_.set(parent));
     BC_REQUIRE(pool(query_, child));
-    BC_REQUIRE(query_.set_pooled(query_.to_tx(parent.hash(false)), parent, validated_context, 0));
+    BC_REQUIRE(query_.pool.set_pooled(query_.to_tx(parent.hash(false)), parent, validated_context, 0));
     BC_REQUIRE(query_.set_pool_top(query_.to_top_confirmed()));
     BC_REQUIRE(!instance.close(test::events));
     BC_REQUIRE(!instance.open(test::events));
@@ -1353,7 +1353,7 @@ BC_AUTO_TEST_CASE(store__open__current_child_pooled_before_rivaled_parent__dropp
     const auto confirmed = spend(genesis_coinbase(), 1u);
     BC_REQUIRE(query_.set(parent));
     BC_REQUIRE(pool(query_, child));
-    BC_REQUIRE(query_.set_pooled(query_.to_tx(parent.hash(false)), parent, validated_context, 0));
+    BC_REQUIRE(query_.pool.set_pooled(query_.to_tx(parent.hash(false)), parent, validated_context, 0));
     BC_REQUIRE(pool(query_, confirmed));
     BC_REQUIRE(confirm_pooled(query_, confirmed));
     BC_REQUIRE(!instance.close(test::events));

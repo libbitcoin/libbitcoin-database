@@ -16,8 +16,8 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-#ifndef LIBBITCOIN_DATABASE_QUERY_CONSENSUS_COMPACT_IPP
-#define LIBBITCOIN_DATABASE_QUERY_CONSENSUS_COMPACT_IPP
+#ifndef LIBBITCOIN_DATABASE_QUERY_POOL_COMPACT_IPP
+#define LIBBITCOIN_DATABASE_QUERY_POOL_COMPACT_IPP
 
 #include <bitcoin/database/define.hpp>
 
@@ -34,7 +34,7 @@ code CLASS::get_compact_links(tx_links& out,
 {
     using namespace system;
     out.assign(short_ids.size(), tx_link::terminal);
-    if (short_ids.empty() || !store_.pool.enabled())
+    if (short_ids.empty() || !enabled())
         return error::success;
 
     // A short id duplicated within the block is ambiguous.

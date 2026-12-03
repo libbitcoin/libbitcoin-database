@@ -58,7 +58,7 @@ code CLASS::compact(const event_handler& handler) NOEXCEPT
         });
 
     if (rows == pool.count().value && inputs == spends.count().value)
-        return current || writer.set_pool_index() ? error::success :
+        return current || writer.pool.set_pool_index() ? error::success :
             error::compact_index;
 
     code ec{ error::success };
@@ -95,7 +95,7 @@ code CLASS::compact(const event_handler& handler) NOEXCEPT
             ec = error::compact_truncate;
         else if (!index_pool())
             ec = error::compact_wtxid;
-        else if (!writer.set_pool_index())
+        else if (!writer.pool.set_pool_index())
             ec = error::compact_index;
         else if (!pool.backup() || !spends.backup() || !wtxid.backup())
             ec = error::compact_count;

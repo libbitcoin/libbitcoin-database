@@ -124,7 +124,7 @@ code CLASS::validate_pooled(const header_link& link, const chain_context& ctx,
     const system::chain::script& challenge) NOEXCEPT
 {
     using prevout = table::prevout;
-    if (!store_.pool.enabled())
+    if (!pool.enabled())
         return error::unvalidated;
 
     code ec{};
@@ -169,7 +169,7 @@ code CLASS::get_pooled_block(pooled_block& out, const header_link& link,
     {
         auto& tx = out.pooled.at(index);
         tx.prevouts.resize(out.records.at(index).ins_count);
-        if (const auto ec = get_pooled(tx, out.txs.at(index), ctx))
+        if (const auto ec = pool.get_pooled(tx, out.txs.at(index), ctx))
             return ec;
 
         out.fees = ceilinged_add(out.fees, tx.fee);

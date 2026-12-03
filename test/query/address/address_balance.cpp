@@ -170,7 +170,7 @@ BC_AUTO_TEST_CASE(query_address__get_address_totals__confirmable__unconfirmed)
     address_totals worst{};
     address_totals best{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
-    BC_REQUIRE(!query.get_unconfirmed_totals(worst, best, receipts, 8u));
+    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, receipts, 8u));
     BC_REQUIRE_EQUAL(confirmed.funded_count, 0u);
     BC_REQUIRE_EQUAL(worst.funded_count, 2u);
     BC_REQUIRE_EQUAL(worst.funded_value, 3u);
@@ -199,7 +199,7 @@ BC_AUTO_TEST_CASE(query_address__get_address_totals__confirmed_spent_by_confirma
     pool_receipts receipts{};
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
-    BC_REQUIRE(!query.get_unconfirmed_totals(worst, best, receipts, 8u));
+    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, receipts, 8u));
     BC_REQUIRE_EQUAL(confirmed.funded_value, 3u);
     BC_REQUIRE_EQUAL(confirmed.spent_count, 0u);
     BC_REQUIRE_EQUAL(worst.funded_count, 1u);
@@ -299,7 +299,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__spent_parent__funded_an
     pool_receipts receipts{};
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
-    BC_REQUIRE(!query.get_unconfirmed_totals(worst, best, receipts, 8u));
+    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, receipts, 8u));
     BC_REQUIRE_EQUAL(receipts.size(), 2u);
     BC_REQUIRE_EQUAL(worst.funded_value, 3u);
     BC_REQUIRE_EQUAL(worst.spent_value, 2u);
@@ -328,7 +328,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__rivals__least_and_great
     pool_receipts receipts{};
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
-    BC_REQUIRE(!query.get_unconfirmed_totals(worst, best, receipts, 8u));
+    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, receipts, 8u));
     BC_REQUIRE_EQUAL(receipts.size(), 2u);
     BC_REQUIRE_EQUAL(worst.funded_value, 3u);
     BC_REQUIRE_EQUAL(worst.spent_value, 0u);
@@ -357,7 +357,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__rivals_over_limit__none
     pool_receipts receipts{};
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
-    BC_REQUIRE(!query.get_unconfirmed_totals(worst, best, receipts, 1u));
+    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, receipts, 1u));
     BC_REQUIRE_EQUAL(worst.funded_value, 0u);
     BC_REQUIRE_EQUAL(worst.spent_value, 0u);
     BC_REQUIRE_EQUAL(best.funded_value, 8u);
@@ -387,7 +387,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__confirmed_spent_over_li
     pool_receipts receipts{};
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
-    BC_REQUIRE(!query.get_unconfirmed_totals(worst, best, receipts, 1u));
+    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, receipts, 1u));
     BC_REQUIRE_EQUAL(receipts.size(), 2u);
     BC_REQUIRE_EQUAL(confirmed.funded_value, 4u);
     BC_REQUIRE_EQUAL(worst.funded_value, 0u);
@@ -420,7 +420,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__rival_with_child__least
     pool_receipts receipts{};
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
-    BC_REQUIRE(!query.get_unconfirmed_totals(worst, best, receipts, 8u));
+    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, receipts, 8u));
     BC_REQUIRE_EQUAL(receipts.size(), 3u);
     BC_REQUIRE_EQUAL(worst.funded_value, 6u);
     BC_REQUIRE_EQUAL(worst.spent_value, 5u);
@@ -451,7 +451,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__rival_spenders__least_a
     pool_receipts receipts{};
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
-    BC_REQUIRE(!query.get_unconfirmed_totals(worst, best, receipts, 8u));
+    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, receipts, 8u));
     BC_REQUIRE_EQUAL(receipts.size(), 2u);
     BC_REQUIRE_EQUAL(worst.funded_value, 4u);
     BC_REQUIRE_EQUAL(worst.spent_value, 4u);

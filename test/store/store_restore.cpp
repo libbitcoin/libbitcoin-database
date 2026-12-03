@@ -279,7 +279,7 @@ BC_AUTO_TEST_CASE(store__restore__pooled_snapshot__pool_empty)
     BC_REQUIRE(query_.set(test::tx_spend_one_hash));
 
     const auto link = query_.to_tx(test::tx_spend_one_hash.hash(false));
-    BC_REQUIRE(query_.set_pooled(link, test::tx_spend_one_hash, context, 0));
+    BC_REQUIRE(query_.pool.set_pooled(link, test::tx_spend_one_hash, context, 0));
     BC_REQUIRE(!instance.snapshot(test::events));
     BC_REQUIRE(!instance.close(test::events));
     BC_REQUIRE(test::create(test::flush_lock_file(configuration.path)));

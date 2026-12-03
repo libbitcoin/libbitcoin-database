@@ -901,4 +901,58 @@ BC_AUTO_TEST_CASE(query_address__get_confirmed_touches__prevout_height_range__ex
     BC_CHECK_EQUAL(out.at(0).height, 3u);
 }
 
+// get_address_touches
+
+BC_AUTO_TEST_CASE(query_address__get_address_touches__funding_spending_tx__all_keys)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_CHECK(!store.create(test::events_handler));
+    BC_CHECK(test::setup_three_block_confirmed_address_store(query));
+
+    // tx2 spends tx1 and funds, both of address0.
+    const auto& tx = *test::block2a.transactions_ptr()->at(0);
+    address_touches out{};
+    const std::atomic_bool cancel{};
+    BC_REQUIRE_EQUAL(query.get_address_touches(cancel, out, { query.to_tx(tx.hash(false)) }), error::success);
+    BC_REQUIRE_EQUAL(out.size(), 1u);
+    BC_CHECK_EQUAL(out.front().first, tx.hash(false));
+
+    const auto& keys = out.front().second;
+    BC_CHECK_EQUAL(keys.size(), tx.outputs_ptr()->size() + tx.inputs_ptr()->size());
+    BC_CHECK(std::count(keys.cbegin(), keys.cend(), test::block1a_address0) >= 2);
+}
+
+BC_AUTO_TEST_CASE(query_address__get_address_touches__no_txs__empty)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_CHECK(!store.create(test::events_handler));
+    BC_CHECK(test::setup_three_block_confirmed_address_store(query));
+
+    address_touches out{};
+    const std::atomic_bool cancel{};
+    BC_REQUIRE_EQUAL(query.get_address_touches(cancel, out, {}), error::success);
+    BC_REQUIRE(out.empty());
+}
+
+BC_AUTO_TEST_CASE(query_address__get_address_touches__canceled__query_canceled)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_CHECK(!store.create(test::events_handler));
+    BC_CHECK(test::setup_three_block_confirmed_address_store(query));
+
+    address_touches out{};
+    const std::atomic_bool cancel{ true };
+    BC_REQUIRE_EQUAL(query.get_address_touches(cancel, out, { query.to_tx(test::block2a.transactions_ptr()->at(0)->hash(false)) }), error::query_canceled);
+    BC_REQUIRE(out.empty());
+}
+
 BC_AUTO_TEST_SUITE_END()

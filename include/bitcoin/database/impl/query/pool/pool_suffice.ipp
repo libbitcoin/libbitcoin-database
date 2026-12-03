@@ -121,7 +121,7 @@ bool CLASS::set_pooled_contexts(const tx_links& links,
         counts.emplace(links.at(index), sigops.at(index));
 
     // ========================================================================
-    const auto scope = get_transactor();
+    const auto scope = query_.get_transactor();
 
     tx_links purged{};
     return set_pool_purged(purged, links, true) && set_pool_repooled(purged,
@@ -150,15 +150,15 @@ bool CLASS::set_pool_unvalidated(size_t& out,
 
     tx_links spenders{};
     std::unordered_set<tx_link::integer> unique{};
-    for (const auto fk: to_transactions(link))
+    for (const auto fk: query_.to_transactions(link))
     {
         const tx_link tx{ fk };
-        const auto outputs = to_outputs(tx).size();
+        const auto outputs = query_.to_outputs(tx).size();
         for (uint32_t index{}; index < outputs; ++index)
         {
-            for (const auto& in: to_spenders(tx, index))
+            for (const auto& in: query_.to_spenders(tx, index))
             {
-                const auto spender = to_input_tx(in);
+                const auto spender = query_.to_input_tx(in);
                 if (!store_.pool.first(spender).is_terminal() &&
                     unique.insert(spender.value).second)
                     spenders.push_back(spender.value);
@@ -169,7 +169,7 @@ bool CLASS::set_pool_unvalidated(size_t& out,
     out = spenders.size();
 
     // ========================================================================
-    const auto scope = get_transactor();
+    const auto scope = query_.get_transactor();
 
     tx_links purged{};
     return set_pool_purged(purged, spenders, true) && set_pool_repooled(purged,
@@ -177,7 +177,7 @@ bool CLASS::set_pool_unvalidated(size_t& out,
         {
             if (unique.contains(spender.value))
                 stored.height = unvalidated_height;
-        }) && store_.set_pool_top(to_parent(link));
+        }) && store_.set_pool_top(query_.to_parent(link));
     // ========================================================================
 }
 
@@ -190,7 +190,7 @@ bool CLASS::set_pool_context(size_t& out, const context& ctx) NOEXCEPT
         return true;
 
     // ========================================================================
-    const auto scope = get_transactor();
+    const auto scope = query_.get_transactor();
 
     pool_guards guards{};
     algorithm::columns_t columns{};

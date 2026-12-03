@@ -66,9 +66,107 @@ namespace database {
 
 TEMPLATE
 CLASS::query(Store& store) NOEXCEPT
-  : cold_reads_(system::sign_cast<ptrdiff_t>(store.cold_reads())),
-    store_(store)
+  : store_(store),
+    pool(store, *this)
 {
+}
+
+// pool
+// ----------------------------------------------------------------------------
+
+TEMPLATE
+bool CLASS::is_pooled(const tx_link& link) const NOEXCEPT
+{
+    return pool.is_pooled(link);
+}
+
+TEMPLATE
+bool CLASS::get_pooled_time(uint32_t& out, const tx_link& link) const NOEXCEPT
+{
+    return pool.get_pooled_time(out, link);
+}
+
+TEMPLATE
+bool CLASS::get_pooled_totals(pool_totals& out, const tx_link& link) const NOEXCEPT
+{
+    return pool.get_pooled_totals(out, link);
+}
+
+TEMPLATE
+code CLASS::get_pooled(pooled_tx& out, const tx_link& link,
+    const context& ctx) const NOEXCEPT
+{
+    return pool.get_pooled(out, link, ctx);
+}
+
+TEMPLATE
+tx_state CLASS::get_tx_state(const tx_link& link) const NOEXCEPT
+{
+    return pool.get_tx_state(link);
+}
+
+TEMPLATE
+bool CLASS::is_confirmable_tx(const tx_link& link) const NOEXCEPT
+{
+    return pool.is_confirmable_tx(link);
+}
+
+TEMPLATE
+bool CLASS::is_confirmable_spent(const output_link& link) const NOEXCEPT
+{
+    return pool.is_confirmable_spent(link);
+}
+
+TEMPLATE
+ins_link CLASS::find_confirmable_spender(const point& prevout) const NOEXCEPT
+{
+    return pool.find_confirmable_spender(prevout);
+}
+
+TEMPLATE
+tx_links CLASS::to_confirmable_parents(const tx_link& link) const NOEXCEPT
+{
+    return pool.to_confirmable_parents(link);
+}
+
+TEMPLATE
+tx_links CLASS::to_confirmable_children(const tx_link& link) const NOEXCEPT
+{
+    return pool.to_confirmable_children(link);
+}
+
+TEMPLATE
+tx_links CLASS::to_confirmable_ancestors(const tx_link& link) const NOEXCEPT
+{
+    return pool.to_confirmable_ancestors(link);
+}
+
+TEMPLATE
+tx_links CLASS::to_confirmable_descendants(const tx_link& link) const NOEXCEPT
+{
+    return pool.to_confirmable_descendants(link);
+}
+
+TEMPLATE
+bool CLASS::get_ancestor_totals(fee_totals& out,
+    const tx_link& link) const NOEXCEPT
+{
+    return pool.get_ancestor_totals(out, link);
+}
+
+TEMPLATE
+bool CLASS::get_descendant_totals(fee_totals& out,
+    const tx_link& link) const NOEXCEPT
+{
+    return pool.get_descendant_totals(out, link);
+}
+
+TEMPLATE
+code CLASS::get_compact_links(tx_links& out,
+    const std::vector<short_id>& short_ids,
+    const system::siphash_key& key) const NOEXCEPT
+{
+    return pool.get_compact_links(out, short_ids, key);
 }
 
 TEMPLATE

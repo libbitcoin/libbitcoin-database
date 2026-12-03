@@ -25,6 +25,51 @@ namespace libbitcoin {
 namespace database {
 
 TEMPLATE
+CLASS::tx_pool(Store& store, const query<Store>& query) NOEXCEPT
+  : store_(store), query_(query)
+{
+}
+
+TEMPLATE
+bool CLASS::enabled() const NOEXCEPT
+{
+    return store_.pool.enabled();
+}
+
+// Candidates verified against pool following iterator disposal.
+TEMPLATE
+tx_link CLASS::to_witness_tx(const hash_digest& key) const NOEXCEPT
+{
+    std::vector<table::pool::link> candidates{};
+    for (auto it = store_.wtxid.it({ key }); it; ++it)
+        candidates.push_back(*it);
+
+    for (const auto& fk: candidates)
+    {
+        const tx_link link{ store_.pool.get_key(fk) };
+        if (store_.pool.first(link) == fk && get_pooled_wtxid(fk) == key)
+            return link;
+    }
+
+    return {};
+}
+
+TEMPLATE
+bool CLASS::get_pooled_wtxid(hash_digest& out,
+    const tx_link& link) const NOEXCEPT
+{
+    if (!store_.pool.enabled())
+        return false;
+
+    const auto fk = store_.pool.first(link);
+    if (fk.is_terminal())
+        return false;
+
+    out = get_pooled_wtxid(fk);
+    return true;
+}
+
+TEMPLATE
 bool CLASS::is_pooled(const tx_link& link) const NOEXCEPT
 {
     return store_.pool.enabled() && !store_.pool.first(link).is_terminal();
@@ -40,7 +85,7 @@ TEMPLATE
 tx_state CLASS::get_tx_state(const tx_link& link) const NOEXCEPT
 {
     using algorithm = system::pool::algorithm;
-    if (is_confirmed_tx(link))
+    if (query_.is_confirmed_tx(link))
         return tx_state::confirmed;
 
     // A row is committed before it is indexed.
@@ -99,7 +144,7 @@ code CLASS::get_pooled(pooled_tx& out, const tx_link& link,
         !store_.pool.medians.get(fk, median))
         return error::integrity;
 
-    if (!is_sufficient(ctx, { flags.value, height.value, median.value }))
+    if (!query_.is_sufficient(ctx, { flags.value, height.value, median.value }))
         return error::unvalidated;
 
     table::pool_edge edge{};
