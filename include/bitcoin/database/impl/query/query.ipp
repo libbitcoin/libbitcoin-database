@@ -66,8 +66,7 @@ namespace database {
 
 TEMPLATE
 CLASS::query(Store& store) NOEXCEPT
-  : cold_reads_(system::sign_cast<ptrdiff_t>(store.cold_reads())),
-    store_(store),
+  : store_(store),
     pool(store, *this)
 {
 }

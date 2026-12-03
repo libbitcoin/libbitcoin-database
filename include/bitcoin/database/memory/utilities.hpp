@@ -20,7 +20,6 @@
 #define LIBBITCOIN_DATABASE_MEMORY_UTILITIES_HPP
 
 #include <filesystem>
-#include <span>
 #include <bitcoin/database/define.hpp>
 
 namespace libbitcoin {
@@ -72,15 +71,6 @@ BCD_API size_t system_pressure() NOEXCEPT;
 /// Bytes held by system memory compression (pressure precursor), zero if failed
 /// or platform provides no source.
 BCD_API uint64_t system_compressed() NOEXCEPT;
-
-/// True if first and last pages of region are in working set,
-/// or platform provides no source.
-BCD_API bool resident(const system::data_slab& region) NOEXCEPT;
-
-/// Read regions into memory as one request (advisory),
-/// no effect if platform provides no source.
-BCD_API void prefetch(
-    const std::span<const system::data_slab>& regions) NOEXCEPT;
 
 /// Number of cores, no less than one.
 BCD_API size_t cores() NOEXCEPT;
