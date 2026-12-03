@@ -39,4 +39,21 @@ BC_AUTO_TEST_CASE(memory_utilities__physical_memory__always__not_less_than_syste
     BC_REQUIRE_GE(physical_memory(), system_memory());
 }
 
+BC_AUTO_TEST_CASE(memory_utilities__process_processor__always__not_negative)
+{
+    BC_REQUIRE_GE(process_processor(), 0.0);
+}
+
+#if defined(HAVE_WINDOWS) || defined(HAVE_LINUX) || defined(HAVE_APPLE)
+BC_AUTO_TEST_CASE(memory_utilities__process_virtual__always__nonzero)
+{
+    BC_REQUIRE(is_nonzero(process_virtual()));
+}
+
+BC_AUTO_TEST_CASE(memory_utilities__process_handles__always__nonzero)
+{
+    BC_REQUIRE(is_nonzero(process_handles()));
+}
+#endif
+
 BC_AUTO_TEST_SUITE_END()

@@ -24,15 +24,18 @@
     #include <winioctl.h>
 #else
     #include <sys/mman.h>
+    #include <sys/resource.h>
     #include <unistd.h>
 #endif
 #if defined(HAVE_APPLE)
+    #include <libproc.h>
     #include <mach/mach.h>
     #include <sys/sysctl.h>
 #endif
 #if defined(HAVE_FREEBSD)
     #include <sys/types.h>
     #include <sys/sysctl.h>
+    #include <sys/user.h>
 #endif
 #if defined(HAVE_LINUX)
     #include <algorithm>
@@ -102,6 +105,50 @@ uint64_t process_resident() NOEXCEPT
     return is_zero(::GetProcessMemoryInfo(::GetCurrentProcess(), &counters,
         sizeof(counters))) ? zero :
         possible_wide_cast<uint64_t>(counters.WorkingSetSize);
+}
+
+uint64_t process_virtual() NOEXCEPT
+{
+    // Private commit, as working set excludes paged out memory.
+    PROCESS_MEMORY_COUNTERS_EX counters{};
+    counters.cb = sizeof(counters);
+    return is_zero(::GetProcessMemoryInfo(::GetCurrentProcess(),
+        pointer_cast<PROCESS_MEMORY_COUNTERS>(&counters), sizeof(counters))) ?
+        zero : counters.PrivateUsage;
+}
+
+// File times are in hundreds of nanoseconds.
+static uint64_t to_ticks(const FILETIME& time) NOEXCEPT
+{
+    return shift_left<uint64_t>(time.dwHighDateTime, 32u) | time.dwLowDateTime;
+}
+
+double process_processor() NOEXCEPT
+{
+    FILETIME created{};
+    FILETIME exited{};
+    FILETIME kernel{};
+    FILETIME user{};
+    if (is_zero(::GetProcessTimes(::GetCurrentProcess(), &created, &exited,
+        &kernel, &user)))
+        return {};
+
+    constexpr auto ticks = 10'000'000.0;
+    return to_floating(ceilinged_add(to_ticks(kernel), to_ticks(user))) /
+        ticks;
+}
+
+size_t process_handles() NOEXCEPT
+{
+    DWORD count{};
+    return is_zero(::GetProcessHandleCount(::GetCurrentProcess(), &count)) ?
+        zero : count;
+}
+
+uint64_t process_handle_limit() NOEXCEPT
+{
+    // No fixed per process handle limit.
+    return zero;
 }
 
 size_t system_pressure() NOEXCEPT
@@ -310,13 +357,104 @@ uint64_t process_resident() NOEXCEPT
         const auto fields = std::fscanf(file, "%*u %" SCNu64, &pages);
         std::fclose(file);
 
-        if (fields == 1)
+        if (is_one(fields))
             return ceilinged_multiply<uint64_t>(pages, page_size());
     }
 #endif
 
     // Failed or no platform source.
     return zero;
+}
+
+uint64_t process_virtual() NOEXCEPT
+{
+#if defined(HAVE_APPLE)
+    mach_task_basic_info_data_t information{};
+    mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+    if (::task_info(mach_task_self(), MACH_TASK_BASIC_INFO,
+        pointer_cast<integer_t>(&information), &count) == KERN_SUCCESS)
+    {
+        return information.virtual_size;
+    }
+#elif defined(HAVE_FREEBSD)
+    struct kinfo_proc information{};
+    auto length = sizeof(information);
+    std::array<int, 4> mib{ CTL_KERN, KERN_PROC, KERN_PROC_PID, ::getpid() };
+    if (is_zero(::sysctl(mib.data(), mib.size(), &information, &length,
+        nullptr, 0)))
+        return information.ki_size;
+#elif defined(HAVE_LINUX)
+    // Process memory in pages: total program size, then resident set size.
+    if (const auto file = std::fopen("/proc/self/statm", "r"))
+    {
+        uint64_t pages{};
+        const auto fields = std::fscanf(file, "%" SCNu64, &pages);
+        std::fclose(file);
+
+        if (is_one(fields))
+            return ceilinged_multiply<uint64_t>(pages, page_size());
+    }
+#endif
+
+    // Failed or no platform source.
+    return zero;
+}
+
+static double to_seconds(const ::timeval& time) NOEXCEPT
+{
+    return to_floating(time.tv_sec) + to_floating(time.tv_usec) / 1'000'000.0;
+}
+
+double process_processor() NOEXCEPT
+{
+    struct ::rusage usage{};
+    if (!is_zero(::getrusage(RUSAGE_SELF, &usage)))
+        return {};
+
+    return to_seconds(usage.ru_utime) + to_seconds(usage.ru_stime);
+}
+
+size_t process_handles() NOEXCEPT
+{
+#if defined(HAVE_APPLE)
+    const auto pid = ::getpid();
+    const auto bytes = ::proc_pidinfo(pid, PROC_PIDLISTFDS, 0, nullptr, 0);
+    if (is_negative(bytes) || is_zero(bytes))
+        return zero;
+
+    BC_PUSH_WARNING(NO_THROW_IN_NOEXCEPT)
+    std::vector<proc_fdinfo> handles(to_unsigned(bytes) / sizeof(proc_fdinfo));
+    BC_POP_WARNING()
+
+    const auto size = possible_narrow_and_sign_cast<int>(handles.size() *
+        sizeof(proc_fdinfo));
+    const auto used = ::proc_pidinfo(pid, PROC_PIDLISTFDS, 0, handles.data(),
+        size);
+    return is_negative(used) ? zero : to_unsigned(used) / sizeof(proc_fdinfo);
+#elif defined(HAVE_LINUX)
+    // The iteration itself holds one descriptor, which is counted.
+    std::error_code ec{};
+    size_t count{};
+    std::filesystem::directory_iterator it{ "/proc/self/fd", ec };
+    for (; !ec && it != std::filesystem::directory_iterator{};
+        it.increment(ec))
+        ++count;
+
+    return ec ? zero : count;
+#else
+    // No platform source.
+    return zero;
+#endif
+}
+
+uint64_t process_handle_limit() NOEXCEPT
+{
+    struct ::rlimit limit{};
+    if (!is_zero(::getrlimit(RLIMIT_NOFILE, &limit)) ||
+        limit.rlim_cur == RLIM_INFINITY)
+        return zero;
+
+    return limit.rlim_cur;
 }
 
 size_t system_pressure() NOEXCEPT

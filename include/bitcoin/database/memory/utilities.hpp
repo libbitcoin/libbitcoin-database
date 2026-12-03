@@ -49,6 +49,22 @@ BCD_API uint64_t system_available() NOEXCEPT;
 /// zero if failed or platform provides no source.
 BCD_API uint64_t process_resident() NOEXCEPT;
 
+/// Bytes of virtual memory of process,
+/// zero if failed or platform provides no source.
+BCD_API uint64_t process_virtual() NOEXCEPT;
+
+/// Seconds of processor time of process (user and system),
+/// zero if failed or platform provides no source.
+BCD_API double process_processor() NOEXCEPT;
+
+/// Number of open handles (file descriptors) of process,
+/// zero if failed or platform provides no source.
+BCD_API size_t process_handles() NOEXCEPT;
+
+/// Limit of open handles (file descriptors) of process,
+/// zero if failed, unlimited or platform provides no source.
+BCD_API uint64_t process_handle_limit() NOEXCEPT;
+
 /// System memory pressure level (1 normal, 2 warning, 4 critical), zero if
 /// failed or platform provides no source.
 BCD_API size_t system_pressure() NOEXCEPT;
