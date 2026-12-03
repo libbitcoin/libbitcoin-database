@@ -1299,42 +1299,12 @@ protected:
     /// Block write batching (all rows preallocated, all accessors held).
     /// -----------------------------------------------------------------------
 
-    /// Per-table accessors, each holds a shared lock on its storage remap.
-    struct accessors
-    {
-        memory input;
-        memory output;
-        memory ins;
-        memory outs;
-        memory tx;
-    };
-
-    /// Per-tx allocated table links (bases advanced by block writer).
-    struct allocation
-    {
-        tx_link tx_fk;
-        input_link in_fk;
-        output_link out_fk;
-        ins_link ins_fk;
-        outs_link outs_fk;
-    };
-
     code set_code(std::vector<point>& twins, const accessors& ptrs,
-        const allocation& fks,const transaction_view& tx, bool bypass,
+        const allocation& fks, const transaction_view& tx, bool bypass,
         bool prune) NOEXCEPT;
 
     /// Wire reading (all accessors held across txs read).
     /// -----------------------------------------------------------------------
-
-    /// Per-table accessors, each holds a shared lock on its storage remap.
-    struct wire_accessors
-    {
-        memory tx;
-        memory ins;
-        memory puts;
-        memory input;
-        memory output;
-    };
 
     wire_accessors get_wire_accessors() const NOEXCEPT;
     bool get_wire_input(bytewriter& sink, const memory& ins,

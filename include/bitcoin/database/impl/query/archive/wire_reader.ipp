@@ -150,7 +150,7 @@ bool CLASS::get_wire_tx(bytewriter& sink, const tx_link& link,
 
 // protected
 TEMPLATE
-CLASS::wire_accessors CLASS::get_wire_accessors() const NOEXCEPT
+wire_accessors CLASS::get_wire_accessors() const NOEXCEPT
 {
     return
     {
