@@ -130,9 +130,9 @@ CLASS::store(const settings& config) NOEXCEPT
     wtxid_head_(head(config.path / schema::dir::heads, schema::indexes::wtxid), head_settings(config.wtxid), random),
     wtxid_body_(body(config.path, schema::indexes::wtxid), body_settings(config, config.wtxid), sequential, staged),
     rig_head_(head(config.path / schema::dir::heads, schema::caches::rig), head_settings(config.rig), sequential),
-    rig_body_(body(config.path, schema::caches::rig), body_settings(config, config.rig), sequential, !staged),
+    rig_body_(body(config.path, schema::caches::rig), body_settings(config, config.rig), sequential, !staged, shared),
     worker_head_(head(config.path / schema::dir::heads, schema::caches::worker), head_settings(config.worker), sequential),
-    worker_body_(body(config.path, schema::caches::worker), body_settings(config, config.worker), sequential, !staged),
+    worker_body_(body(config.path, schema::caches::worker), body_settings(config, config.worker), sequential, !staged, shared),
     share_head_(head(config.path / schema::dir::heads, schema::caches::share), head_settings(config.share), sequential),
     share_body_(body(config.path, schema::caches::share), body_settings(config, config.share), sequential, staged),
 

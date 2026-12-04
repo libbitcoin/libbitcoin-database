@@ -379,7 +379,7 @@ protected:
     Storage<one> wtxid_head_;
     Storage<one> wtxid_body_;
 
-    // record nomaps (rig and worker bodies rewritten in place)
+    // record nomaps (rig and worker bodies map shared, rewritten in place)
     Storage<one> rig_head_;
     Storage<one> rig_body_;
     Storage<one> worker_head_;
