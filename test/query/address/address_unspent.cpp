@@ -152,6 +152,87 @@ BC_AUTO_TEST_CASE(query_address__get_unspent__confirmable__unspent_only)
     BC_REQUIRE_EQUAL(out.front().out.point().hash(), child.hash(false));
 }
 
+BC_AUTO_TEST_CASE(query_address__get_unspent__pending_confirmable__filtered_to_unspent)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = test::to_pay(test::genesis_coinbase(), 2u);
+    const auto child = test::to_pay(parent.hash(false), 1u);
+    BC_REQUIRE(test::archive_pool(query, parent));
+    BC_REQUIRE(test::archive_pool(query, child));
+
+    unspent_outputs out{};
+    pending_outputs pending{};
+    pool_states states{};
+    const std::atomic_bool cancel{};
+    BC_REQUIRE(!query.get_unspent(cancel, out, pending, test::pay_address(), max_size_t, true));
+    BC_REQUIRE_EQUAL(out.size(), 2u);
+    BC_REQUIRE_EQUAL(pending.size(), 2u);
+    BC_REQUIRE(!query.pool.get_pool_states(states, pending_output::to_txs(pending)));
+    BC_REQUIRE(unspent_output::filter_sort_and_dedup(out, pending, states));
+    BC_REQUIRE_EQUAL(out.size(), 1u);
+    BC_REQUIRE_EQUAL(out.front().out.point().hash(), child.hash(false));
+    BC_REQUIRE_EQUAL(out.front().position, unspent_output::unconfirmed_position);
+}
+
+BC_AUTO_TEST_CASE(query_address__get_unspent__pending_confirmed_spent_by_confirmable__filtered_to_empty)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = test::to_pay(test::genesis_coinbase(), 2u);
+    const auto child = test::to_pay(parent.hash(false), 1u);
+    BC_REQUIRE(test::archive_pool(query, parent));
+    BC_REQUIRE(test::archive_pool(query, child));
+
+    unspent_outputs out{};
+    pending_outputs pending{};
+    pool_states states{};
+    const std::atomic_bool cancel{};
+    BC_REQUIRE(!query.get_unspent(cancel, out, pending, test::genesis_address0, max_size_t, true));
+    BC_REQUIRE_EQUAL(out.size(), 1u);
+    BC_REQUIRE_EQUAL(pending.size(), 1u);
+    BC_REQUIRE_EQUAL(pending.front().tx, tx_link::terminal);
+    BC_REQUIRE_EQUAL(pending.front().spenders, tx_links{ query.to_tx(parent.hash(false)).value });
+    BC_REQUIRE(!query.pool.get_pool_states(states, pending_output::to_txs(pending)));
+    BC_REQUIRE(unspent_output::filter_sort_and_dedup(out, pending, states));
+    BC_REQUIRE(out.empty());
+}
+
+BC_AUTO_TEST_CASE(query_address__get_unspent__pending_no_states__unconfirmed_dropped)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = test::to_pay(test::genesis_coinbase(), 2u);
+    const auto child = test::to_pay(parent.hash(false), 1u);
+    BC_REQUIRE(test::archive_pool(query, parent));
+    BC_REQUIRE(test::archive_pool(query, child));
+
+    unspent_outputs out{};
+    pending_outputs pending{};
+    const std::atomic_bool cancel{};
+    BC_REQUIRE(!query.get_unspent(cancel, out, pending, test::pay_address(), max_size_t, true));
+    BC_REQUIRE(unspent_output::filter_sort_and_dedup(out, pending, {}));
+    BC_REQUIRE(out.empty());
+}
+
 BC_AUTO_TEST_CASE(query_address__get_unspent__unknown_spender__unspent)
 {
     settings settings{ test::database_settings() };

@@ -825,6 +825,34 @@ BC_AUTO_TEST_CASE(query_batch_silent__get_silent_matches__short_cut_from_floor__
     BC_REQUIRE_EQUAL(std::get<1>(out.front()), tx.hash(false));
 }
 
+BC_AUTO_TEST_CASE(query_batch_silent__get_silent_matches__pending_confirmable__filtered_to_same)
+{
+    database::settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto tx = test::to_spend(test::genesis_coinbase(), 2u);
+    BC_REQUIRE(test::archive_pool(query, tx));
+    BC_REQUIRE(query.set_silent(query.to_tx(tx.hash(false)), simple_send()));
+
+    silent_matches out{};
+    tx_links unconfirmed{};
+    pool_states states{};
+    const stopper cancel{};
+    BC_REQUIRE(query.get_silent_matches(out, unconfirmed, cancel, get_keys(), 0, 1, 0, 0, false));
+    BC_REQUIRE_EQUAL(unconfirmed, tx_links{ query.to_tx(tx.hash(false)).value });
+    BC_REQUIRE(!query.pool.get_pool_states(states, unconfirmed));
+    BC_REQUIRE(query.filter_silent_matches(out, unconfirmed, states));
+    BC_REQUIRE_EQUAL(out.size(), 1u);
+    BC_REQUIRE_EQUAL(std::get<1>(out.front()), tx.hash(false));
+    BC_REQUIRE(query.filter_silent_matches(out, unconfirmed, {}));
+    BC_REQUIRE(out.empty());
+}
+
 BC_AUTO_TEST_CASE(query_batch_silent__get_silent_matches__unknown__excluded)
 {
     database::settings settings{ test::database_settings() };

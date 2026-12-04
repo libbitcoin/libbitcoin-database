@@ -93,5 +93,24 @@ void unspent_output::filter_sort_and_dedup(std::vector<unspent_output>& out) NOE
     out.erase(std::unique(out.begin(), out.end()), out.end());
 }
 
+bool unspent_output::filter_sort_and_dedup(std::vector<unspent_output>& out,
+    const pending_outputs& pending, const pool_states& states) NOEXCEPT
+{
+    for (const auto& output: pending)
+    {
+        if (output.index >= out.size())
+            return false;
+
+        if (!output.retained(states))
+            out.at(output.index) = unspent_output
+            {
+                .position = unconfirmed_position
+            };
+    }
+
+    filter_sort_and_dedup(out);
+    return true;
+}
+
 } // namespace database
 } // namespace libbitcoin

@@ -826,6 +826,16 @@ public:
         const system::scan::batch::receiver& keys, size_t first,
         size_t last, size_t start, size_t stop, bool time) NOEXCEPT;
 
+    /// Unsorted, matches not confirmed out with txs in order, pending pool.
+    bool get_silent_matches(silent_matches& out, tx_links& unconfirmed,
+        const stopper& cancel, const system::scan::batch::receiver& keys,
+        size_t first, size_t last, size_t start, size_t stop,
+        bool time) NOEXCEPT;
+
+    /// Pending matches filtered by pool state of their txs, and sorted.
+    static bool filter_silent_matches(silent_matches& out,
+        const tx_links& unconfirmed, const pool_states& states) NOEXCEPT;
+
     /// Scan fk from which a scan covers all blocks at or above start
     /// (height, or mtp if time).
     size_t get_silent_floor(size_t start, bool time) const NOEXCEPT;
@@ -990,6 +1000,21 @@ public:
         bool turbo=false) const NOEXCEPT;
     code get_address_outpoints(const stopper& cancel, outpoints& out,
         const hash_digest& key, size_t limit, bool turbo=false) const NOEXCEPT;
+
+    /// Unsorted, outputs of tx or with spender not confirmed out as pending.
+    code get_unconfirmed_unspent_outpoints(const stopper& cancel,
+        outpoints& out, pending_outputs& pending, const hash_digest& key,
+        size_t limit, bool turbo=false) const NOEXCEPT;
+    code get_address_outpoints(const stopper& cancel, outpoints& out,
+        pending_outputs& pending, const hash_digest& key, size_t limit,
+        bool turbo=false) const NOEXCEPT;
+    code get_unspent(const stopper& cancel, unspent_outputs& out,
+        pending_outputs& pending, const hash_digest& key, size_t limit,
+        bool turbo=false) const NOEXCEPT;
+
+    /// Pending outpoints filtered by pool state, sorted and deduped.
+    static bool filter_outpoints(outpoints& out,
+        const pending_outputs& pending, const pool_states& states) NOEXCEPT;
 
     /// Electrum queries (histories, deduped, electrum sort).
     code get_unconfirmed_history(const stopper& cancel, histories& out,
@@ -1341,6 +1366,10 @@ protected:
     history get_tx_pooled_history(history&& pending,
         const tx_link& link) const NOEXCEPT;
     pool_states get_sync_states(const tx_links& links) const NOEXCEPT;
+    unspent_output get_tx_pending_unspent(tx_link& tx,
+        const output_link& link) const NOEXCEPT;
+    bool get_unconfirmed_spenders(tx_links& out,
+        const output_link& link) const NOEXCEPT;
     code get_address_txs(const stopper& cancel, tx_links& out,
         const hash_digest& key, size_t limit, bool turbo) const NOEXCEPT;
     bool push_confirmed_touch(touches& out, const tx_link& link, size_t start,
@@ -1366,6 +1395,12 @@ private:
         bool filter=true) NOEXCEPT;
     static void get_unconfirmed_txs(tx_links& out, const histories& pending,
         const tx_links& txs) NOEXCEPT;
+    template <typename Element, typename Functor>
+    static code parallel_pending_transform(const stopper& cancel, bool turbo,
+        std::vector<Element>& out, pending_outputs& pending,
+        const output_links& links, Functor&& functor) NOEXCEPT;
+    static void filter_sort_and_dedup(outpoints& out) NOEXCEPT;
+    static void sort_silent_matches(silent_matches& out) NOEXCEPT;
     template <typename Functor>
     static code parallel_unspent_transform(const stopper& cancel, bool turbo,
         unspent_outputs& out, const output_links& outs, Functor&& functor) NOEXCEPT;

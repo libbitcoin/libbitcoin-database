@@ -36,24 +36,47 @@ code CLASS::get_unconfirmed_unspent_outpoints(const stopper& cancel,
     outpoints& out, const hash_digest& key, size_t limit,
     bool turbo) const NOEXCEPT
 {
+    pending_outputs pending{};
+    if (const auto ec = get_unconfirmed_unspent_outpoints(cancel, out, pending,
+        key, limit, turbo))
+        return ec;
+
+    return filter_outpoints(out, pending,
+        get_sync_states(pending_output::to_txs(pending))) ? error::success :
+        error::integrity;
+}
+
+TEMPLATE
+code CLASS::get_unconfirmed_unspent_outpoints(const stopper& cancel,
+    outpoints& out, pending_outputs& pending, const hash_digest& key,
+    size_t limit, bool turbo) const NOEXCEPT
+{
     out.clear();
+    pending.clear();
     outs_link cursor{};
     output_links links{};
     if (const code ec = to_address_outputs(cancel, cursor, links, key, limit))
         return ec;
 
-    return parallel_outpoint_transform(cancel, turbo, out, links,
+    using item = std::pair<outpoint, pending_output>;
+    return parallel_pending_transform(cancel, turbo, out, pending, links,
         [this](const output_link& link, auto& cancel, auto& fail) NOEXCEPT
         {
-            if (cancel || fail || !pool.is_confirmable_tx(to_output_tx(link)) ||
-                is_spent(link))
-                return outpoint{};
+            if (cancel || fail)
+                return item{};
 
-            const auto point = get_outpoint(link);
-            if (!point.point().is_valid())
+            item out{};
+            const auto tx = this->to_output_tx(link);
+            if (tx.is_terminal() || this->is_confirmed_tx(tx) ||
+                !this->get_unconfirmed_spenders(out.second.spenders, link))
+                return item{};
+
+            out.first = this->get_outpoint(link);
+            if (!out.first.point().is_valid())
                 fail = true;
 
-            return point;
+            out.second.tx = tx.value;
+            return out;
         });
 }
 
@@ -128,29 +151,66 @@ TEMPLATE
 code CLASS::get_address_outpoints(const stopper& cancel, outpoints& out,
     const hash_digest& key, size_t limit, bool turbo) const NOEXCEPT
 {
+    pending_outputs pending{};
+    if (const auto ec = get_address_outpoints(cancel, out, pending, key, limit,
+        turbo))
+        return ec;
+
+    return filter_outpoints(out, pending,
+        get_sync_states(pending_output::to_txs(pending))) ? error::success :
+        error::integrity;
+}
+
+TEMPLATE
+code CLASS::get_address_outpoints(const stopper& cancel, outpoints& out,
+    pending_outputs& pending, const hash_digest& key, size_t limit,
+    bool turbo) const NOEXCEPT
+{
     out.clear();
+    pending.clear();
     outs_link cursor{};
     output_links links{};
     if (const code ec = to_address_outputs(cancel, cursor, links, key, limit))
         return ec;
 
-    return parallel_outpoint_transform(cancel, turbo, out, links,
+    using item = std::pair<outpoint, pending_output>;
+    return parallel_pending_transform(cancel, turbo, out, pending, links,
         [this](const output_link& link, auto& cancel, auto& fail) NOEXCEPT
         {
             if (cancel || fail)
-                return outpoint{};
+                return item{};
 
-            const auto state = pool.get_tx_state(to_output_tx(link));
-            if (state != tx_state::confirmed &&
-                state != tx_state::confirmable)
-                return outpoint{};
+            const auto tx = this->to_output_tx(link);
+            if (tx.is_terminal())
+                return item{};
 
-            const auto point = get_outpoint(link);
-            if (!point.point().is_valid())
+            item out{ this->get_outpoint(link), {} };
+            if (!out.first.point().is_valid())
                 fail = true;
 
-            return point;
+            if (!this->is_confirmed_tx(tx))
+                out.second.tx = tx.value;
+
+            return out;
         });
+}
+
+// static
+TEMPLATE
+bool CLASS::filter_outpoints(outpoints& out, const pending_outputs& pending,
+    const pool_states& states) NOEXCEPT
+{
+    for (const auto& output: pending)
+    {
+        if (output.index >= out.size())
+            return false;
+
+        if (!output.retained(states))
+            out.at(output.index) = {};
+    }
+
+    filter_sort_and_dedup(out);
+    return true;
 }
 
 // utilities
@@ -180,6 +240,14 @@ code CLASS::parallel_outpoint_transform(const stopper& cancel, bool turbo,
     if (cancel)
         return error::query_canceled;
 
+    filter_sort_and_dedup(out);
+    return error::success;
+}
+
+// private/static
+TEMPLATE
+void CLASS::filter_sort_and_dedup(outpoints& out) NOEXCEPT
+{
     // Remove default/null points.
     out.erase(std::remove_if(out.begin(), out.end(),
         [](const auto& outpoint) NOEXCEPT
@@ -190,6 +258,45 @@ code CLASS::parallel_outpoint_transform(const stopper& cancel, bool turbo,
     // Sort (arbitrary - by index and then binary hash) and remove duplicates.
     std::sort(out.begin(), out.end());
     out.erase(std::unique(out.begin(), out.end()), out.end());
+}
+
+// private/static
+TEMPLATE
+template <typename Element, typename Functor>
+code CLASS::parallel_pending_transform(const stopper& cancel, bool turbo,
+    std::vector<Element>& out, pending_outputs& pending,
+    const output_links& links, Functor&& functor) NOEXCEPT
+{
+    const auto policy = poolstl::execution::par_if(turbo, parallel_floor);
+    stopper fail{};
+
+    out.clear();
+    pending.clear();
+    std::vector<std::pair<Element, pending_output>> items(links.size());
+    std::transform(policy, links.cbegin(), links.cend(), items.begin(),
+        [&functor, &cancel, &fail](const auto& link) NOEXCEPT
+        {
+            return functor(link, cancel, fail);
+        });
+
+    if (fail)
+        return error::integrity;
+
+    if (cancel)
+        return error::query_canceled;
+
+    out.reserve(items.size());
+    for (auto& [element, output]: items)
+    {
+        if (output.tx != tx_link::terminal || !output.spenders.empty())
+        {
+            output.index = out.size();
+            pending.push_back(std::move(output));
+        }
+
+        out.push_back(std::move(element));
+    }
+
     return error::success;
 }
 

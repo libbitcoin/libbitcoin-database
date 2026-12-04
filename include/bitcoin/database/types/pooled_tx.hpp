@@ -93,6 +93,48 @@ struct pool_state
 using pool_states = std::unordered_map<table::transaction::link::integer,
     pool_state>;
 
+/// Position of an output in a result, with its tx (terminal if confirmed) and
+/// its spenders that are not confirmed.
+struct pending_output
+{
+    /// Txs and spenders of the outputs.
+    static inline tx_links to_txs(
+        const std::vector<pending_output>& outputs) NOEXCEPT
+    {
+        tx_links out{};
+        for (const auto& output: outputs)
+        {
+            if (output.tx != table::transaction::link::terminal)
+                out.push_back(output.tx);
+
+            out.insert(out.end(), output.spenders.cbegin(),
+                output.spenders.cend());
+        }
+
+        return out;
+    }
+
+    /// Tx is confirmed or confirmable, and no spender is confirmable.
+    inline bool retained(const pool_states& states) const NOEXCEPT
+    {
+        const auto confirmable = [&](auto link) NOEXCEPT
+        {
+            const auto pooled = states.find(link);
+            return pooled != states.cend() &&
+                pooled->second.state == tx_state::confirmable;
+        };
+
+        return (tx == table::transaction::link::terminal || confirmable(tx)) &&
+            std::none_of(spenders.cbegin(), spenders.cend(), confirmable);
+    }
+
+    size_t index{};
+    table::transaction::link::integer tx{ table::transaction::link::terminal };
+    tx_links spenders{};
+};
+
+using pending_outputs = std::vector<pending_output>;
+
 /// Confirmable tx, with row totals, height, time, relatives and their totals.
 struct pool_entry
 {
