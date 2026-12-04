@@ -126,6 +126,15 @@ const CLASS::table_map CLASS::tables
     { table_t::pool_index_head, "pool_index_head" },
     { table_t::spends_index_table, "spends_index_table" },
     { table_t::spends_index_head, "spends_index_head" },
+    { table_t::rig_table, "rig_table" },
+    { table_t::rig_head, "rig_head" },
+    { table_t::rig_body, "rig_body" },
+    { table_t::worker_table, "worker_table" },
+    { table_t::worker_head, "worker_head" },
+    { table_t::worker_body, "worker_body" },
+    { table_t::share_table, "share_table" },
+    { table_t::share_head, "share_head" },
+    { table_t::share_body, "share_body" },
 
     // Optionals.
     { table_t::filter_bk_table, "filter_bk_table" },

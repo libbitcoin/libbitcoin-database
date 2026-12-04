@@ -123,6 +123,12 @@ code CLASS::open_load(const event_handler& handler) NOEXCEPT
     open(ec, spends_body_, table_t::spends_body);
     open(ec, wtxid_head_, table_t::wtxid_head);
     open(ec, wtxid_body_, table_t::wtxid_body);
+    open(ec, rig_head_, table_t::rig_head);
+    open(ec, rig_body_, table_t::rig_body);
+    open(ec, worker_head_, table_t::worker_head);
+    open(ec, worker_body_, table_t::worker_body);
+    open(ec, share_head_, table_t::share_head);
+    open(ec, share_body_, table_t::share_body);
 
     open(ec, filter_bk_head_, table_t::filter_bk_head);
     open(ec, filter_bk_body_, table_t::filter_bk_body);
@@ -189,6 +195,12 @@ code CLASS::open_load(const event_handler& handler) NOEXCEPT
     load(ec, spends_body_, table_t::spends_body);
     load(ec, wtxid_head_, table_t::wtxid_head);
     load(ec, wtxid_body_, table_t::wtxid_body);
+    load(ec, rig_head_, table_t::rig_head);
+    load(ec, rig_body_, table_t::rig_body);
+    load(ec, worker_head_, table_t::worker_head);
+    load(ec, worker_body_, table_t::worker_body);
+    load(ec, share_head_, table_t::share_head);
+    load(ec, share_body_, table_t::share_body);
 
     load(ec, filter_bk_head_, table_t::filter_bk_head);
     load(ec, filter_bk_body_, table_t::filter_bk_body);

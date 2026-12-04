@@ -67,7 +67,8 @@ namespace database {
 TEMPLATE
 CLASS::query(Store& store) NOEXCEPT
   : store_(store),
-    pool(store, *this)
+    pool(store, *this),
+    rig(store, *this)
 {
 }
 

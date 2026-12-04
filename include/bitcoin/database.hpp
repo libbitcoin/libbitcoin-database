@@ -60,6 +60,7 @@
 #include <bitcoin/database/primitives/nomap.hpp>
 #include <bitcoin/database/primitives/nomaps.hpp>
 #include <bitcoin/database/primitives/primitives.hpp>
+#include <bitcoin/database/query/rig_pool.hpp>
 #include <bitcoin/database/query/tx_pool.hpp>
 #include <bitcoin/database/tables/context.hpp>
 #include <bitcoin/database/tables/envelope.hpp>
@@ -80,6 +81,7 @@
 #include <bitcoin/database/tables/caches/pool.hpp>
 #include <bitcoin/database/tables/caches/prevalid.hpp>
 #include <bitcoin/database/tables/caches/prevout.hpp>
+#include <bitcoin/database/tables/caches/rig.hpp>
 #include <bitcoin/database/tables/caches/schnorr.hpp>
 #include <bitcoin/database/tables/caches/silent.hpp>
 #include <bitcoin/database/tables/caches/spends.hpp>

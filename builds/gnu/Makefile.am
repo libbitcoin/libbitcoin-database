@@ -215,6 +215,13 @@ include_bitcoin_database_impl_query_navigate_HEADERS = \
     ${srcdir}/../../include/bitcoin/database/impl/query/navigate/navigate_natural.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/query/navigate/navigate_reverse.ipp
 
+include_bitcoin_database_impl_query_rig_pooldir = \
+    ${includedir}/bitcoin/database/impl/query/rig_pool
+
+include_bitcoin_database_impl_query_rig_pool_HEADERS = \
+    ${srcdir}/../../include/bitcoin/database/impl/query/rig_pool/rig_pool_reader.ipp \
+    ${srcdir}/../../include/bitcoin/database/impl/query/rig_pool/rig_pool_writer.ipp
+
 include_bitcoin_database_impl_query_tx_pooldir = \
     ${includedir}/bitcoin/database/impl/query/tx_pool
 
@@ -322,6 +329,7 @@ include_bitcoin_database_querydir = \
     ${includedir}/bitcoin/database/query
 
 include_bitcoin_database_query_HEADERS = \
+    ${srcdir}/../../include/bitcoin/database/query/rig_pool.hpp \
     ${srcdir}/../../include/bitcoin/database/query/tx_pool.hpp
 
 include_bitcoin_database_tablesdir = \
@@ -357,6 +365,7 @@ include_bitcoin_database_tables_caches_HEADERS = \
     ${srcdir}/../../include/bitcoin/database/tables/caches/pool.hpp \
     ${srcdir}/../../include/bitcoin/database/tables/caches/prevalid.hpp \
     ${srcdir}/../../include/bitcoin/database/tables/caches/prevout.hpp \
+    ${srcdir}/../../include/bitcoin/database/tables/caches/rig.hpp \
     ${srcdir}/../../include/bitcoin/database/tables/caches/schnorr.hpp \
     ${srcdir}/../../include/bitcoin/database/tables/caches/silent.hpp \
     ${srcdir}/../../include/bitcoin/database/tables/caches/spends.hpp
@@ -511,6 +520,7 @@ test_libbitcoin_database_test_SOURCES = \
     ${srcdir}/../../test/query/navigate/navigate_hashmap.cpp \
     ${srcdir}/../../test/query/navigate/navigate_natural.cpp \
     ${srcdir}/../../test/query/navigate/navigate_reverse.cpp \
+    ${srcdir}/../../test/query/rig_pool/rig_pool.cpp \
     ${srcdir}/../../test/query/tx_pool/tx_pool_confirmable.cpp \
     ${srcdir}/../../test/query/tx_pool/tx_pool_coverage.cpp \
     ${srcdir}/../../test/query/tx_pool/tx_pool_estimate.cpp \
@@ -547,6 +557,7 @@ test_libbitcoin_database_test_SOURCES = \
     ${srcdir}/../../test/tables/caches/pool.cpp \
     ${srcdir}/../../test/tables/caches/prevalid.cpp \
     ${srcdir}/../../test/tables/caches/prevout.cpp \
+    ${srcdir}/../../test/tables/caches/rig.cpp \
     ${srcdir}/../../test/tables/caches/schnorr.cpp \
     ${srcdir}/../../test/tables/caches/spends.cpp \
     ${srcdir}/../../test/tables/indexes/duplicate.cpp \

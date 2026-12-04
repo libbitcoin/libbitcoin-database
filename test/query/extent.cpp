@@ -61,6 +61,9 @@ BC_AUTO_TEST_CASE(query_extent__body_sizes__genesis__expected)
     BC_REQUIRE_EQUAL(query.pool_body_size(), zero);
     BC_REQUIRE_EQUAL(query.spends_body_size(), zero);
     BC_REQUIRE_EQUAL(query.wtxid_body_size(), zero);
+    BC_REQUIRE_EQUAL(query.rig_body_size(), zero);
+    BC_REQUIRE_EQUAL(query.worker_body_size(), zero);
+    BC_REQUIRE_EQUAL(query.share_body_size(), zero);
     BC_REQUIRE_EQUAL(query.filter_bk_body_size(), schema::filter_bk::minrow);
     BC_REQUIRE_EQUAL(query.filter_tx_body_size(), 5u);
 }
@@ -131,6 +134,9 @@ BC_AUTO_TEST_CASE(query_extent__records__genesis__expected)
     BC_REQUIRE_EQUAL(query.pool_records(), zero);
     BC_REQUIRE_EQUAL(query.spends_records(), zero);
     BC_REQUIRE_EQUAL(query.wtxid_records(), zero);
+    BC_REQUIRE_EQUAL(query.rig_records(), zero);
+    BC_REQUIRE_EQUAL(query.worker_records(), zero);
+    BC_REQUIRE_EQUAL(query.share_records(), zero);
     BC_REQUIRE_EQUAL(query.filter_bk_records(), one);
 }
 
@@ -273,6 +279,9 @@ BC_AUTO_TEST_CASE(query_extent__store_head_size__genesis__archive_plus_indexes)
         + query.pool_head_size()
         + query.spends_head_size()
         + query.wtxid_head_size()
+        + query.rig_head_size()
+        + query.worker_head_size()
+        + query.share_head_size()
         + query.filter_bk_head_size()
         + query.filter_tx_head_size();
     BC_REQUIRE_EQUAL(query.store_head_size(), query.archive_head_size() + indexes);
@@ -309,6 +318,9 @@ BC_AUTO_TEST_CASE(query_extent__store_body_size__genesis__archive_plus_indexes)
         + query.pool_body_size()
         + query.spends_body_size()
         + query.wtxid_body_size()
+        + query.rig_body_size()
+        + query.worker_body_size()
+        + query.share_body_size()
         + query.filter_bk_body_size()
         + query.filter_tx_body_size();
     BC_REQUIRE_EQUAL(query.store_body_size(), query.archive_body_size() + indexes);

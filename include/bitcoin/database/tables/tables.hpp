@@ -36,6 +36,7 @@
 #include <bitcoin/database/tables/caches/silent.hpp>
 #include <bitcoin/database/tables/caches/spends.hpp>
 #include <bitcoin/database/tables/caches/pool.hpp>
+#include <bitcoin/database/tables/caches/rig.hpp>
 
 #include <bitcoin/database/tables/indexes/duplicate.hpp>
 #include <bitcoin/database/tables/indexes/height.hpp>

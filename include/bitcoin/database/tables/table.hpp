@@ -125,6 +125,15 @@ enum class table_t
     pool_index_head,
     spends_index_table,
     spends_index_head,
+    rig_table,
+    rig_head,
+    rig_body,
+    worker_table,
+    worker_head,
+    worker_body,
+    share_table,
+    share_head,
+    share_body,
 
     /// Optionals.
     filter_bk_table,

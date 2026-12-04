@@ -324,6 +324,36 @@ public:
         return spends_body_.file();
     }
 
+    inline const path& rig_head_file() const NOEXCEPT
+    {
+        return rig_head_.file();
+    }
+
+    inline const path& rig_body_file() const NOEXCEPT
+    {
+        return rig_body_.file();
+    }
+
+    inline const path& worker_head_file() const NOEXCEPT
+    {
+        return worker_head_.file();
+    }
+
+    inline const path& worker_body_file() const NOEXCEPT
+    {
+        return worker_body_.file();
+    }
+
+    inline const path& share_head_file() const NOEXCEPT
+    {
+        return share_head_.file();
+    }
+
+    inline const path& share_body_file() const NOEXCEPT
+    {
+        return share_body_.file();
+    }
+
     // Optionals.
 
     inline const path& filter_bk_head_file() const NOEXCEPT

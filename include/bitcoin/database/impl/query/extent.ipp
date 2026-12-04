@@ -117,6 +117,9 @@ size_t CLASS::store_body_size() const NOEXCEPT
         + pool_body_size()
         + spends_body_size()
         + wtxid_body_size()
+        + rig_body_size()
+        + worker_body_size()
+        + share_body_size()
         + filter_bk_body_size()
         + filter_tx_body_size();
 }
@@ -160,6 +163,9 @@ size_t CLASS::store_head_size() const NOEXCEPT
         + pool_head_size()
         + spends_head_size()
         + wtxid_head_size()
+        + rig_head_size()
+        + worker_head_size()
+        + share_head_size()
         + filter_bk_head_size()
         + filter_tx_head_size();
 }
@@ -198,6 +204,9 @@ DEFINE_SIZES(state)
 DEFINE_SIZES(pool)
 DEFINE_SIZES(spends)
 DEFINE_SIZES(wtxid)
+DEFINE_SIZES(rig)
+DEFINE_SIZES(worker)
+DEFINE_SIZES(share)
 DEFINE_SIZES(filter_bk)
 DEFINE_SIZES(filter_tx)
 
@@ -248,6 +257,9 @@ DEFINE_RECORDS(presilent1)
 DEFINE_RECORDS(pool)
 DEFINE_RECORDS(spends)
 DEFINE_RECORDS(wtxid)
+DEFINE_RECORDS(rig)
+DEFINE_RECORDS(worker)
+DEFINE_RECORDS(share)
 DEFINE_RECORDS(filter_bk)
 
 // Counters (archive slabs).

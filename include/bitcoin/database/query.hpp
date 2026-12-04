@@ -22,6 +22,7 @@
 #include <mutex>
 #include <span>
 #include <bitcoin/database/define.hpp>
+#include <bitcoin/database/query/rig_pool.hpp>
 #include <bitcoin/database/query/tx_pool.hpp>
 #include <bitcoin/database/settings.hpp>
 #include <bitcoin/database/types/types.hpp>
@@ -187,6 +188,9 @@ public:
     size_t pool_head_size() const NOEXCEPT;
     size_t spends_head_size() const NOEXCEPT;
     size_t wtxid_head_size() const NOEXCEPT;
+    size_t rig_head_size() const NOEXCEPT;
+    size_t worker_head_size() const NOEXCEPT;
+    size_t share_head_size() const NOEXCEPT;
     size_t filter_bk_head_size() const NOEXCEPT;
     size_t filter_tx_head_size() const NOEXCEPT;
 
@@ -222,6 +226,9 @@ public:
     size_t pool_body_size() const NOEXCEPT;
     size_t spends_body_size() const NOEXCEPT;
     size_t wtxid_body_size() const NOEXCEPT;
+    size_t rig_body_size() const NOEXCEPT;
+    size_t worker_body_size() const NOEXCEPT;
+    size_t share_body_size() const NOEXCEPT;
     size_t filter_bk_body_size() const NOEXCEPT;
     size_t filter_tx_body_size() const NOEXCEPT;
 
@@ -257,6 +264,9 @@ public:
     size_t pool_size() const NOEXCEPT;
     size_t spends_size() const NOEXCEPT;
     size_t wtxid_size() const NOEXCEPT;
+    size_t rig_size() const NOEXCEPT;
+    size_t worker_size() const NOEXCEPT;
+    size_t share_size() const NOEXCEPT;
     size_t filter_bk_size() const NOEXCEPT;
     size_t filter_tx_size() const NOEXCEPT;
 
@@ -303,6 +313,9 @@ public:
     size_t pool_records() const NOEXCEPT;
     size_t spends_records() const NOEXCEPT;
     size_t wtxid_records() const NOEXCEPT;
+    size_t rig_records() const NOEXCEPT;
+    size_t worker_records() const NOEXCEPT;
+    size_t share_records() const NOEXCEPT;
     size_t filter_bk_records() const NOEXCEPT;
 
     /// Counters (archive slabs - txs/puts/filter_tx can be derived).
@@ -1422,6 +1435,9 @@ private:
 public:
     /// Queries of pool tables.
     tx_pool<Store> pool;
+
+    /// Queries of rig tables.
+    rig_pool<Store> rig;
 };
 
 } // namespace database

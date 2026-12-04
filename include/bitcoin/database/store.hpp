@@ -199,6 +199,7 @@ protected:
     code migrate_4_0_34_to_4_0_35(database::envelope& stored,
         const database::envelope& configured,
         const event_handler& handler) NOEXCEPT;
+    code migrate_4_0_36_to_4_0_37(const event_handler& handler) NOEXCEPT;
     code recreate_pool(database::envelope& stored,
         const database::envelope& configured,
         const event_handler& handler) NOEXCEPT;
@@ -378,6 +379,14 @@ protected:
     Storage<one> wtxid_head_;
     Storage<one> wtxid_body_;
 
+    // record nomaps (rig and worker bodies rewritten in place)
+    Storage<one> rig_head_;
+    Storage<one> rig_body_;
+    Storage<one> worker_head_;
+    Storage<one> worker_body_;
+    Storage<one> share_head_;
+    Storage<one> share_body_;
+
     /// Optionals.
     /// -----------------------------------------------------------------------
 
@@ -523,6 +532,9 @@ public:
     table::pool_index pool_index;
     table::spends_index spends_index;
     table::wtxid wtxid;
+    table::rig rig;
+    table::worker worker;
+    table::share share;
 
     /// Optionals.
     table::filter_bk filter_bk;

@@ -139,6 +139,9 @@ struct BCD_API settings
     bucket_table state{};
     hash_table pool{};
     simple_table spends{};
+    simple_table rig{};
+    simple_table worker{};
+    simple_table share{};
 
     /// Optionals.
     /// -----------------------------------------------------------------------

@@ -117,6 +117,9 @@ namespace caches
     constexpr auto spends_rows = "rows"_t;
     constexpr auto spends_siblings = "siblings"_t;
     constexpr auto spends_rivals = "rivals"_t;
+    constexpr auto rig = "cache_rig";
+    constexpr auto worker = "cache_worker";
+    constexpr auto share = "cache_share";
 }
 
 namespace optionals
