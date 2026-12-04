@@ -209,6 +209,70 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_txs__insufficient_context__excl
     BC_REQUIRE_EQUAL(out.front(), query.to_tx(other.hash(false)).value);
 }
 
+// get_confirmable_times
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_times__disabled__empty)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    settings.pool.buckets = 0;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    pool_times out(1);
+    BC_REQUIRE_EQUAL(query.pool.get_confirmable_times(out), error::success);
+    BC_REQUIRE(out.empty());
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_times__parent_and_child__pool_order)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = to_spend(genesis_coinbase(), 2u);
+    const auto child = to_spend(parent.hash(false), 1u);
+    BC_REQUIRE(query.set(parent));
+    BC_REQUIRE(query.set(child));
+    BC_REQUIRE(query.pool.set_pooled(query.to_tx(parent.hash(false)), parent, context{ bip113, 8, 9 }, 3));
+    BC_REQUIRE(query.pool.set_pooled(query.to_tx(child.hash(false)), child, context{ bip113, 8, 9 }, 5));
+
+    pool_times out{};
+    BC_REQUIRE_EQUAL(query.pool.get_confirmable_times(out), error::success);
+    BC_REQUIRE_EQUAL(out.size(), 2u);
+    BC_REQUIRE_EQUAL(out.front().tx, query.to_tx(parent.hash(false)).value);
+    BC_REQUIRE_EQUAL(out.front().time, 3u);
+    BC_REQUIRE_EQUAL(out.back().tx, query.to_tx(child.hash(false)).value);
+    BC_REQUIRE_EQUAL(out.back().time, 5u);
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_times__conflicted_and_child__empty)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto conflicted = to_spend(genesis_coinbase(), 2u);
+    const auto child = to_spend(conflicted.hash(false), 1u);
+    BC_REQUIRE(archive_pool(query, conflicted));
+    BC_REQUIRE(archive_pool(query, child));
+    BC_REQUIRE(!archive_confirm(query, to_spend(genesis_coinbase(), 3u)).is_terminal());
+
+    pool_times out(1);
+    BC_REQUIRE_EQUAL(query.pool.get_confirmable_times(out), error::success);
+    BC_REQUIRE(out.empty());
+}
+
 // get_confirmable_fees
 
 BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_fees__empty__empty)

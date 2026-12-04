@@ -105,6 +105,9 @@ public:
     /// Confirmable tx links, in pool order (requires pool).
     code get_confirmable_txs(tx_links& out) const NOEXCEPT;
 
+    /// Confirmable tx links with times, in pool order (requires pool).
+    code get_confirmable_times(pool_times& out) const NOEXCEPT;
+
     /// Confirmable fee rate tuples, in pool order (requires pool).
     code get_confirmable_fees(fee_rates& out) const NOEXCEPT;
 

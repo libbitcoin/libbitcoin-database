@@ -92,6 +92,39 @@ code CLASS::get_confirmable_txs(tx_links& out) const NOEXCEPT
 }
 
 TEMPLATE
+code CLASS::get_confirmable_times(pool_times& out) const NOEXCEPT
+{
+    using namespace system;
+    using algorithm = system::pool::algorithm;
+    using link_t = algorithm::link_t;
+    out.clear();
+    if (!store_.pool.enabled())
+        return error::success;
+
+    pool_guards guards{};
+    algorithm::columns_t columns{};
+    if (!get_pool_columns(columns, guards))
+        return error::integrity;
+
+    const auto rows = possible_narrow_cast<link_t>(columns.cells.size());
+    for (link_t row{}; row < rows; ++row)
+    {
+        const auto cell = algorithm::from_column(columns.cells[row]);
+        if (!algorithm::is_present(cell))
+            continue;
+
+        table::pool::record pooled{};
+        if (!store_.pool.get(guards.pool, pool_link{ row }, pooled))
+            return error::integrity;
+
+        const tx_link tx{ store_.pool.get_key(guards.pool, pool_link{ row }) };
+        out.push_back({ tx.value, pooled.time });
+    }
+
+    return error::success;
+}
+
+TEMPLATE
 code CLASS::get_pooled_ancestry(pooled_rows& out,
     const tx_links& links) const NOEXCEPT
 {
