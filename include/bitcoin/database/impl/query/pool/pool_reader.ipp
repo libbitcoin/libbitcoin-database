@@ -90,14 +90,33 @@ pool_link CLASS::to_pool_row(const tx_link& link) const NOEXCEPT
 TEMPLATE
 tx_state CLASS::get_tx_state(const tx_link& link) const NOEXCEPT
 {
-    using algorithm = system::pool::algorithm;
+    std::shared_lock lock{ compact_mutex_ };
+    return get_tx_state_(link);
+}
+
+TEMPLATE
+bool CLASS::is_confirmable_tx(const tx_link& link) const NOEXCEPT
+{
+    std::shared_lock lock{ compact_mutex_ };
+    return is_confirmable_tx_(link);
+}
+
+// protected
+TEMPLATE
+tx_state CLASS::get_tx_state_(const tx_link& link) const NOEXCEPT
+{
     if (query_.is_confirmed_tx(link))
         return tx_state::confirmed;
 
-    std::shared_lock lock{ compact_mutex_ };
+    return get_row_state(to_pool_row(link));
+}
 
-    // A row is committed before it is indexed.
-    const auto row = to_pool_row(link);
+// protected
+// A row is committed before it is indexed.
+TEMPLATE
+tx_state CLASS::get_row_state(const pool_link& row) const NOEXCEPT
+{
+    using algorithm = system::pool::algorithm;
     const auto& index = store_.pool_index;
     if (row.is_terminal() || row.value >= index.count().value)
         return tx_state::unknown;
@@ -110,10 +129,76 @@ tx_state CLASS::get_tx_state(const tx_link& link) const NOEXCEPT
         tx_state::unknown;
 }
 
+// protected
 TEMPLATE
-bool CLASS::is_confirmable_tx(const tx_link& link) const NOEXCEPT
+bool CLASS::is_confirmable_tx_(const tx_link& link) const NOEXCEPT
 {
-    return get_tx_state(link) == tx_state::confirmable;
+    return get_tx_state_(link) == tx_state::confirmable;
+}
+
+TEMPLATE
+code CLASS::get_pool_states(pool_states& out,
+    const tx_links& links) const NOEXCEPT
+{
+    out.clear();
+    if (!store_.pool.enabled())
+        return error::success;
+
+    out.reserve(links.size());
+    for (const tx_link link: links)
+    {
+        const auto row = store_.pool.first(link);
+        if (row.is_terminal())
+            continue;
+
+        table::pool_total total{};
+        if (!store_.pool.totals.get(row, total))
+            return error::integrity;
+
+        out.insert_or_assign(link.value, pool_state
+        {
+            get_row_state(row), total.fee
+        });
+    }
+
+    return error::success;
+}
+
+TEMPLATE
+code CLASS::get_pool_entries(pool_entries& out,
+    const tx_links& links) const NOEXCEPT
+{
+    out.clear();
+    if (!store_.pool.enabled())
+        return error::success;
+
+    out.reserve(links.size());
+    for (const tx_link link: links)
+    {
+        const auto row = store_.pool.first(link);
+        if (get_row_state(row) != tx_state::confirmable)
+            continue;
+
+        table::pool_total total{};
+        table::pool_scalar height{};
+        table::pool::record pooled{};
+        pool_entry entry{ link.value, get_pooled_wtxid(row) };
+        if (!store_.pool.totals.get(row, total) ||
+            !store_.pool.heights.get(row, height) ||
+            !store_.pool.get(row, pooled) ||
+            !get_confirmable_totals(entry.ancestors, link, true) ||
+            !get_confirmable_totals(entry.descendants, link, false))
+            return error::integrity;
+
+        entry.totals = { total.fee, total.weight, total.sigops };
+        entry.height = height.value;
+        entry.time = pooled.time;
+        entry.parents = to_confirmable_parents(link);
+        entry.children = to_confirmable_children(link);
+        out.push_back(std::move(entry));
+    }
+
+    return error::success;
 }
 
 TEMPLATE

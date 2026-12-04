@@ -28,7 +28,7 @@ TEMPLATE
 bool CLASS::is_confirmable_spent(const output_link& link) const NOEXCEPT
 {
     for (const auto& in: query_.to_spenders(link))
-        if (is_confirmable_tx(query_.to_input_tx(in)))
+        if (is_confirmable_tx_(query_.to_input_tx(in)))
             return true;
 
     return false;
@@ -38,7 +38,7 @@ TEMPLATE
 ins_link CLASS::find_confirmable_spender(const point& prevout) const NOEXCEPT
 {
     for (const auto& in: query_.to_spenders(prevout))
-        if (is_confirmable_tx(query_.to_input_tx(in)))
+        if (is_confirmable_tx_(query_.to_input_tx(in)))
             return in;
 
     return {};
@@ -52,7 +52,7 @@ tx_links CLASS::to_confirmable_parents(const tx_link& link) const NOEXCEPT
     for (const auto& point: query_.to_points(link))
     {
         const auto parent = query_.to_tx(query_.get_point_key(point).hash());
-        if (!parent.is_terminal() && is_confirmable_tx(parent) &&
+        if (!parent.is_terminal() && is_confirmable_tx_(parent) &&
             !system::contains(out, parent.value))
             out.push_back(parent.value);
     }
@@ -69,7 +69,7 @@ tx_links CLASS::to_confirmable_children(const tx_link& link) const NOEXCEPT
         for (const auto& in: query_.to_spenders(output))
         {
             const auto child = query_.to_input_tx(in);
-            if (!child.is_terminal() && is_confirmable_tx(child) &&
+            if (!child.is_terminal() && is_confirmable_tx_(child) &&
                 !system::contains(out, child.value))
                 out.push_back(child.value);
         }
@@ -262,6 +262,11 @@ code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
         return algorithm::is_present(label);
     };
 
+    const auto to_row = [&](tx_link::integer tx) NOEXCEPT
+    {
+        return store_.pool.first(guards.pool, tx_link{ tx }).value;
+    };
+
     const auto fund = [](address_totals& totals, uint64_t value) NOEXCEPT
     {
         ++totals.funded_count;
@@ -280,15 +285,16 @@ code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
     {
         link_t label{};
         bool labeled{};
-        const auto pooled = receipt.row != pool_link::terminal;
-        if (pooled && !present(label, labeled, receipt.row))
+        const auto pooled = receipt.tx != tx_link::terminal;
+        const auto row = pooled ? to_row(receipt.tx) : pool_link::terminal;
+        if (pooled && !present(label, labeled, row))
             continue;
 
         auto spent = false;
         auto component = labeled ? label : none;
         item next
         {
-            labeled ? possible_narrow_cast<link_t>(receipt.row) : none,
+            labeled ? possible_narrow_cast<link_t>(row) : none,
             pooled,
             receipt.value,
             {}
@@ -296,7 +302,8 @@ code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
 
         for (const auto spender: receipt.spenders)
         {
-            if (!present(label, labeled, spender))
+            const auto from = to_row(spender);
+            if (!present(label, labeled, from))
                 continue;
 
             spent = true;
@@ -304,7 +311,7 @@ code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
                 continue;
 
             component = label;
-            next.spenders.push_back(possible_narrow_cast<link_t>(spender));
+            next.spenders.push_back(possible_narrow_cast<link_t>(from));
         }
 
         if (component != none)
@@ -406,17 +413,23 @@ bool CLASS::get_confirmable_totals(fee_totals& out, const tx_link& link,
     out = {};
     for (const auto fk: links)
     {
-        fee_rate rate{};
-        if (!query_.get_tx_fees(rate, fk))
-            return false;
-
         // A confirmed relative is not pooled (and has no sigops total).
+        const tx_link tx{ fk };
+        fee_rate rate{};
         table::pool_total total{};
+        const auto row = store_.pool.first(tx);
+        if (row.is_terminal())
         {
-            std::shared_lock lock{ compact_mutex_ };
-            const auto row = store_.pool.first(tx_link{ fk });
-            if (!row.is_terminal() && !store_.pool.totals.get(row, total))
+            if (!query_.get_prevout_fees(rate, tx))
                 return false;
+        }
+        else
+        {
+            if (!store_.pool.totals.get(row, total) ||
+                !query_.get_tx_virtual_size(rate.bytes, tx))
+                return false;
+
+            rate.fee = total.fee;
         }
 
         ++out.count;

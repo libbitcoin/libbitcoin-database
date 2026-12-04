@@ -19,8 +19,11 @@
 #ifndef LIBBITCOIN_DATABASE_TYPES_POOLED_TX_HPP
 #define LIBBITCOIN_DATABASE_TYPES_POOLED_TX_HPP
 
+#include <unordered_map>
 #include <bitcoin/database/define.hpp>
 #include <bitcoin/database/tables/tables.hpp>
+#include <bitcoin/database/types/fee_rate.hpp>
+#include <bitcoin/database/types/type.hpp>
 
 namespace libbitcoin {
 namespace database {
@@ -69,16 +72,42 @@ struct pooled_row
 
 using pooled_rows = std::vector<pooled_row>;
 
-/// Value of an output, with pool rows of its tx (terminal if confirmed) and
-/// of its confirmable spenders.
+/// Value of an output, with its tx (terminal if confirmed) and its spenders
+/// that are not confirmed.
 struct pool_receipt
 {
-    table::pool::link::integer row{};
+    table::transaction::link::integer tx{};
     uint64_t value{};
-    std::vector<table::pool::link::integer> spenders{};
+    tx_links spenders{};
 };
 
 using pool_receipts = std::vector<pool_receipt>;
+
+/// State of a pooled tx, with its fee.
+struct pool_state
+{
+    tx_state state{};
+    uint64_t fee{};
+};
+
+using pool_states = std::unordered_map<table::transaction::link::integer,
+    pool_state>;
+
+/// Confirmable tx, with row totals, height, time, relatives and their totals.
+struct pool_entry
+{
+    table::transaction::link::integer tx{};
+    system::hash_digest wtxid{};
+    system::pool::algorithm::totals_t totals{};
+    size_t height{};
+    uint32_t time{};
+    tx_links parents{};
+    tx_links children{};
+    fee_totals ancestors{};
+    fee_totals descendants{};
+};
+
+using pool_entries = std::vector<pool_entry>;
 
 /// Accessors held across spans over pool columns and index heads.
 struct pool_guards

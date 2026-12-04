@@ -82,6 +82,19 @@ public:
 
     /// Pooled, not confirmed, and able to confirm.
     bool is_confirmable_tx(const tx_link& link) const NOEXCEPT;
+
+    /// Async (pool strand).
+    /// -----------------------------------------------------------------------
+
+    /// State and fee of each pooled tx of links, by link.
+    code get_pool_states(pool_states& out,
+        const tx_links& links) const NOEXCEPT;
+
+    /// Entry of each confirmable tx of links, in order.
+    code get_pool_entries(pool_entries& out,
+        const tx_links& links) const NOEXCEPT;
+
+    /// An output or point has a confirmable spender.
     bool is_confirmable_spent(const output_link& link) const NOEXCEPT;
     ins_link find_confirmable_spender(const point& prevout) const NOEXCEPT;
 
@@ -96,9 +109,6 @@ public:
         const tx_link& link) const NOEXCEPT;
     bool get_descendant_totals(fee_totals& out,
         const tx_link& link) const NOEXCEPT;
-
-    /// Async (pool strand).
-    /// -----------------------------------------------------------------------
 
     /// Confirmable tx links, in pool order (requires pool).
     code get_confirmable_txs(tx_links& out) const NOEXCEPT;
@@ -209,6 +219,13 @@ public:
         const typename Store::event_handler& handler) NOEXCEPT;
 
 protected:
+    /// Public readers of same name, without compact lock.
+    tx_state get_tx_state_(const tx_link& link) const NOEXCEPT;
+    bool is_confirmable_tx_(const tx_link& link) const NOEXCEPT;
+
+    /// Confirmable or unconfirmable by index cell of row, else unknown.
+    tx_state get_row_state(const pool_link& row) const NOEXCEPT;
+
     tx_link to_pool_tx(const memory& pool,
         const pool_link& link) const NOEXCEPT;
     tx_link to_pool_tx(const pool_link& link) const NOEXCEPT;
