@@ -16,8 +16,8 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-#ifndef LIBBITCOIN_DATABASE_TX_POOL_HPP
-#define LIBBITCOIN_DATABASE_TX_POOL_HPP
+#ifndef LIBBITCOIN_DATABASE_QUERY_TX_POOL_HPP
+#define LIBBITCOIN_DATABASE_QUERY_TX_POOL_HPP
 
 #include <shared_mutex>
 #include <bitcoin/database/define.hpp>
@@ -326,15 +326,15 @@ private:
 
 BC_PUSH_WARNING(NO_THROW_IN_NOEXCEPT)
 
-#include <bitcoin/database/impl/query/pool/pool_compact.ipp>
-#include <bitcoin/database/impl/query/pool/pool_confirmable.ipp>
-#include <bitcoin/database/impl/query/pool/pool_coverage.ipp>
-#include <bitcoin/database/impl/query/pool/pool_estimate.ipp>
-#include <bitcoin/database/impl/query/pool/pool_index.ipp>
-#include <bitcoin/database/impl/query/pool/pool_reader.ipp>
-#include <bitcoin/database/impl/query/pool/pool_suffice.ipp>
-#include <bitcoin/database/impl/query/pool/pool_template.ipp>
-#include <bitcoin/database/impl/query/pool/pool_writer.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_compact.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_confirmable.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_coverage.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_estimate.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_index.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_reader.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_suffice.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_template.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_writer.ipp>
 
 BC_POP_WARNING()
 

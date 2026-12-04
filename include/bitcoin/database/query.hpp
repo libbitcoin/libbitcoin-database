@@ -22,7 +22,7 @@
 #include <mutex>
 #include <span>
 #include <bitcoin/database/define.hpp>
-#include <bitcoin/database/tx_pool.hpp>
+#include <bitcoin/database/query/tx_pool.hpp>
 #include <bitcoin/database/settings.hpp>
 #include <bitcoin/database/types/types.hpp>
 #include <bitcoin/database/unspent/unspent.hpp>
