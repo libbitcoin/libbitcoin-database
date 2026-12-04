@@ -826,7 +826,7 @@ public:
         const system::scan::batch::receiver& keys, size_t first,
         size_t last, size_t start, size_t stop, bool time) NOEXCEPT;
 
-    /// Unsorted, matches not confirmed out with txs in order, pending pool.
+    /// Unsorted, matches not confirmed out last with txs, pending pool state.
     bool get_silent_matches(silent_matches& out, tx_links& unconfirmed,
         const stopper& cancel, const system::scan::batch::receiver& keys,
         size_t first, size_t last, size_t start, size_t stop,
@@ -903,10 +903,6 @@ public:
     bool is_confirmed_output(const output_link& link) const NOEXCEPT;
     bool is_confirmed_all_prevouts(const tx_link& link) const NOEXCEPT;
     bool is_confirmed_spent(const output_link& link) const NOEXCEPT;
-
-    /// Spent by a confirmed or confirmable tx.
-    bool is_spent(const output_link& link) const NOEXCEPT;
-    bool is_spent(const point& prevout) const NOEXCEPT;
 
     /// Height index not used by these.
     bool is_strong_tx(const tx_link& link) const NOEXCEPT;
@@ -1009,6 +1005,9 @@ public:
         pending_outputs& pending, const hash_digest& key, size_t limit,
         bool turbo=false) const NOEXCEPT;
     code get_unspent(const stopper& cancel, unspent_outputs& out,
+        pending_outputs& pending, const hash_digest& key, size_t limit,
+        bool turbo=false) const NOEXCEPT;
+    code get_unconfirmed_unspent(const stopper& cancel, unspent_outputs& out,
         pending_outputs& pending, const hash_digest& key, size_t limit,
         bool turbo=false) const NOEXCEPT;
 

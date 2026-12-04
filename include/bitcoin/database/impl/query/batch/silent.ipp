@@ -236,28 +236,27 @@ TEMPLATE
 bool CLASS::filter_silent_matches(silent_matches& out,
     const tx_links& unconfirmed, const pool_states& states) NOEXCEPT
 {
-    silent_matches kept{};
-    kept.reserve(out.size());
-    auto link = unconfirmed.cbegin();
-    for (auto& match: out)
+    if (unconfirmed.size() > out.size())
+        return false;
+
+    const auto confirmed = out.size() - unconfirmed.size();
+    auto next = confirmed;
+    for (auto index = confirmed; index < out.size(); ++index)
     {
-        if (is_zero(std::get<0>(match)))
-        {
-            if (link == unconfirmed.cend())
-                return false;
+        const auto pooled = states.find(unconfirmed.at(index - confirmed));
+        if (pooled == states.cend() ||
+            pooled->second.state != tx_state::confirmable)
+            continue;
 
-            const auto pooled = states.find(*link++);
-            if (pooled == states.cend() ||
-                pooled->second.state != tx_state::confirmable)
-                continue;
-        }
+        if (next != index)
+            out.at(next) = std::move(out.at(index));
 
-        kept.push_back(std::move(match));
+        ++next;
     }
 
-    out = std::move(kept);
+    out.resize(next);
     sort_silent_matches(out);
-    return link == unconfirmed.cend();
+    return true;
 }
 
 TEMPLATE
@@ -291,6 +290,7 @@ bool CLASS::get_silent_matches(silent_matches& out, tx_links& unconfirmed,
     out.clear();
     unconfirmed.clear();
     out.reserve(found.size());
+    silent_matches pending{};
     for (const auto& [link, tweak]: found)
     {
         size_t height{};
@@ -302,11 +302,12 @@ bool CLASS::get_silent_matches(silent_matches& out, tx_links& unconfirmed,
         }
         else
         {
-            out.emplace_back(zero, get_tx_key(tx), tweak);
+            pending.emplace_back(zero, get_tx_key(tx), tweak);
             unconfirmed.push_back(tx.value);
         }
     }
 
+    out.insert(out.end(), pending.cbegin(), pending.cend());
     return true;
 }
 

@@ -36,21 +36,40 @@ TEMPLATE
 code CLASS::get_unconfirmed_unspent(const stopper& cancel, unspent_outputs& out,
     const hash_digest& key, size_t limit, bool turbo) const NOEXCEPT
 {
+    pending_outputs pending{};
+    if (const auto ec = get_unconfirmed_unspent(cancel, out, pending, key,
+        limit, turbo))
+        return ec;
+
+    return unspent_output::filter_sort_and_dedup(out, pending,
+        get_sync_states(pending_output::to_txs(pending))) ? error::success :
+        error::integrity;
+}
+
+TEMPLATE
+code CLASS::get_unconfirmed_unspent(const stopper& cancel, unspent_outputs& out,
+    pending_outputs& pending, const hash_digest& key, size_t limit,
+    bool turbo) const NOEXCEPT
+{
     outs_link cursor{};
     output_links outs{};
     if (const auto ec = to_address_outputs(cancel, cursor, outs, key, limit))
         return ec;
 
-    out.clear();
-    out.resize(outs.size());
-    return parallel_unspent_transform(cancel, turbo, out, outs,
+    using item = std::pair<unspent_output, pending_output>;
+    return parallel_pending_transform(cancel, turbo, out, pending, outs,
         [this](const output_link& link, auto& cancel, auto& fail) NOEXCEPT
         {
-            if (cancel || fail || is_spent(link))
-                return unspent_output{};
+            item out{};
+            if (cancel || fail ||
+                !this->get_unconfirmed_spenders(out.second.spenders, link))
+                return item{};
 
-            const auto out = get_tx_unconfirmed_unspent(link);
-            if (out.fault()) fail = true;
+            tx_link tx{};
+            out.first = this->get_tx_pending_unspent(tx, link);
+            if (out.first.fault()) fail = true;
+            if (!out.first.valid() || out.first.confirmed()) return item{};
+            out.second.tx = tx.value;
             return out;
         });
 }
