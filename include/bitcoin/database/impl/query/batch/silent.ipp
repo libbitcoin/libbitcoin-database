@@ -208,11 +208,50 @@ bool CLASS::scan_silent(const stopper& cancel,
     return !cancel;
 }
 
+// private/static
+TEMPLATE
+void CLASS::sort_silent_matches(silent_matches& out) NOEXCEPT
+{
+    std::sort(out.begin(), out.end(),
+        [](const silent_match& left, const silent_match& right) NOEXCEPT
+        {
+            return sub1(std::get<0>(left)) < sub1(std::get<0>(right));
+        });
+}
+
+// static
+TEMPLATE
+bool CLASS::filter_silent_matches(silent_matches& out,
+    const tx_links& unconfirmed, const pool_states& states) NOEXCEPT
+{
+    if (unconfirmed.size() > out.size())
+        return false;
+
+    const auto confirmed = out.size() - unconfirmed.size();
+    auto next = confirmed;
+    for (auto index = confirmed; index < out.size(); ++index)
+    {
+        const auto pooled = states.find(unconfirmed.at(index - confirmed));
+        if (pooled == states.cend() ||
+            pooled->second.state != tx_state::confirmable)
+            continue;
+
+        if (next != index)
+            out.at(next) = std::move(out.at(index));
+
+        ++next;
+    }
+
+    out.resize(next);
+    sort_silent_matches(out);
+    return true;
+}
+
 // Confirmation is strong association, otherwise confirmable at height zero.
 TEMPLATE
-bool CLASS::get_silent_matches(silent_matches& out, const stopper& cancel,
-    const system::scan::batch::receiver& keys, size_t first, size_t last,
-    size_t start, size_t stop, bool time) NOEXCEPT
+bool CLASS::get_silent_matches(silent_matches& out, tx_links& unconfirmed,
+    const stopper& cancel, const system::scan::batch::receiver& keys,
+    size_t first, size_t last, size_t start, size_t stop, bool time) NOEXCEPT
 {
     using namespace system;
     using link_t = scan::batch::tx_link_t;
@@ -238,27 +277,26 @@ bool CLASS::get_silent_matches(silent_matches& out, const stopper& cancel,
         return false;
 
     out.clear();
+    unconfirmed.clear();
     out.reserve(found.size());
+    silent_matches pending{};
     for (const auto& [link, tweak]: found)
     {
         size_t height{};
-        if (get_tx_height(height, link))
+        const tx_link tx = link;
+        if (get_tx_height(height, tx))
         {
-            if (!is_silent_cut(link, height, start, stop, time))
-                out.emplace_back(height, get_tx_key(link), tweak);
+            if (!is_silent_cut(tx, height, start, stop, time))
+                out.emplace_back(height, get_tx_key(tx), tweak);
         }
-        else if (pool.is_confirmable_tx(link))
+        else
         {
-            out.emplace_back(zero, get_tx_key(link), tweak);
+            pending.emplace_back(zero, get_tx_key(tx), tweak);
+            unconfirmed.push_back(tx.value);
         }
     }
 
-    std::sort(out.begin(), out.end(),
-        [](const silent_match& left, const silent_match& right) NOEXCEPT
-        {
-            return sub1(std::get<0>(left)) < sub1(std::get<0>(right));
-        });
-
+    out.insert(out.end(), pending.cbegin(), pending.cend());
     return true;
 }
 

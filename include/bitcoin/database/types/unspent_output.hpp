@@ -20,6 +20,7 @@
 #define LIBBITCOIN_DATABASE_TYPES_UNSPENT_OUTPUT_HPP
 
 #include <bitcoin/database/define.hpp>
+#include <bitcoin/database/types/pooled_tx.hpp>
 #include <bitcoin/database/types/type.hpp>
 
 namespace libbitcoin {
@@ -34,6 +35,11 @@ struct BCD_API unspent_output
     /// Filter out invalid unspent output elements and sort.
     static void filter_sort_and_dedup(
         std::vector<unspent_output>& unspent_output) NOEXCEPT;
+
+    /// As above, pending elements first filtered by pool state.
+    static bool filter_sort_and_dedup(
+        std::vector<unspent_output>& unspent_output,
+        const pending_outputs& pending, const pool_states& states) NOEXCEPT;
 
     /// The unspent output is valid.
     bool valid() const NOEXCEPT;

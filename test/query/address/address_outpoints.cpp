@@ -36,7 +36,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_unspent_outpoints__turbo_genesi
 
     outpoints out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE(!query.get_unconfirmed_unspent_outpoints(cancel, out, test::genesis_address0, max_size_t, true));
+    BC_REQUIRE(!test::get_unconfirmed_unspent_outpoints(query, cancel, out, test::genesis_address0, max_size_t, true));
     BC_REQUIRE(out.empty());
 }
 
@@ -51,7 +51,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_unspent_outpoints__unknown__emp
 
     outpoints out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE(!query.get_unconfirmed_unspent_outpoints(cancel, out, test::block1a_address0, max_size_t, true));
+    BC_REQUIRE(!test::get_unconfirmed_unspent_outpoints(query, cancel, out, test::block1a_address0, max_size_t, true));
     BC_REQUIRE(out.empty());
 }
 
@@ -72,7 +72,35 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_unspent_outpoints__confirmable_
 
     outpoints out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE(!query.get_unconfirmed_unspent_outpoints(cancel, out, test::pay_address(), max_size_t, true));
+    BC_REQUIRE(!test::get_unconfirmed_unspent_outpoints(query, cancel, out, test::pay_address(), max_size_t, true));
+    BC_REQUIRE_EQUAL(out.size(), 1u);
+    BC_REQUIRE_EQUAL(out.front().value(), 1u);
+    BC_REQUIRE_EQUAL(out.front().point().hash(), child.hash(false));
+}
+
+BC_AUTO_TEST_CASE(query_address__get_unconfirmed_unspent_outpoints__pending_confirmable__filtered_to_unspent)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = test::to_pay(test::genesis_coinbase(), 2u);
+    const auto child = test::to_pay(parent.hash(false), 1u);
+    BC_REQUIRE(test::archive_pool(query, parent));
+    BC_REQUIRE(test::archive_pool(query, child));
+
+    outpoints out{};
+    pending_outputs pending{};
+    pool_states states{};
+    const std::atomic_bool cancel{};
+    BC_REQUIRE(!query.get_unconfirmed_unspent_outpoints(cancel, out, pending, test::pay_address(), max_size_t, true));
+    BC_REQUIRE_EQUAL(pending.size(), 2u);
+    BC_REQUIRE(!query.pool.get_pool_states(states, pending_output::to_txs(pending)));
+    BC_REQUIRE(query.filter_outpoints(out, pending, states));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.front().value(), 1u);
     BC_REQUIRE_EQUAL(out.front().point().hash(), child.hash(false));
@@ -96,7 +124,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_unspent_outpoints__unconfirmabl
 
     outpoints out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE(!query.get_unconfirmed_unspent_outpoints(cancel, out, test::pay_address(), max_size_t, true));
+    BC_REQUIRE(!test::get_unconfirmed_unspent_outpoints(query, cancel, out, test::pay_address(), max_size_t, true));
     BC_REQUIRE(out.empty());
 }
 
@@ -111,8 +139,57 @@ BC_AUTO_TEST_CASE(query_address__get_address_outpoints__unknown__excluded)
 
     outpoints out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE(!query.get_address_outpoints(cancel, out, test::block1a_address0, max_size_t, true));
+    BC_REQUIRE(!test::get_address_outpoints(query, cancel, out, test::block1a_address0, max_size_t, true));
     BC_REQUIRE_EQUAL(out.size(), 4u);
+}
+
+BC_AUTO_TEST_CASE(query_address__get_address_outpoints__pending_confirmable__filtered_to_same)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = test::to_pay(test::genesis_coinbase(), 2u);
+    const auto child = test::to_pay(parent.hash(false), 1u);
+    BC_REQUIRE(test::archive_pool(query, parent));
+    BC_REQUIRE(test::archive_pool(query, child));
+
+    outpoints out{};
+    pending_outputs pending{};
+    pool_states states{};
+    const std::atomic_bool cancel{};
+    BC_REQUIRE(!query.get_address_outpoints(cancel, out, pending, test::pay_address(), max_size_t, true));
+    BC_REQUIRE_EQUAL(pending.size(), 2u);
+    BC_REQUIRE(!query.pool.get_pool_states(states, pending_output::to_txs(pending)));
+    BC_REQUIRE(query.filter_outpoints(out, pending, states));
+    BC_REQUIRE_EQUAL(out.size(), 2u);
+}
+
+BC_AUTO_TEST_CASE(query_address__get_address_outpoints__pending_no_states__filtered_to_empty)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = test::to_pay(test::genesis_coinbase(), 2u);
+    const auto child = test::to_pay(parent.hash(false), 1u);
+    BC_REQUIRE(test::archive_pool(query, parent));
+    BC_REQUIRE(test::archive_pool(query, child));
+
+    outpoints out{};
+    pending_outputs pending{};
+    const std::atomic_bool cancel{};
+    BC_REQUIRE(!query.get_address_outpoints(cancel, out, pending, test::pay_address(), max_size_t, true));
+    BC_REQUIRE(query.filter_outpoints(out, pending, {}));
+    BC_REQUIRE(out.empty());
 }
 
 BC_AUTO_TEST_CASE(query_address__get_address_outpoints__confirmable__included)
@@ -132,7 +209,7 @@ BC_AUTO_TEST_CASE(query_address__get_address_outpoints__confirmable__included)
 
     outpoints out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE(!query.get_address_outpoints(cancel, out, test::pay_address(), max_size_t, true));
+    BC_REQUIRE(!test::get_address_outpoints(query, cancel, out, test::pay_address(), max_size_t, true));
     BC_REQUIRE_EQUAL(out.size(), 2u);
 }
 
@@ -249,7 +326,7 @@ BC_AUTO_TEST_CASE(query_address__get_address_outpoints1__turbo_genesis__expected
 
     outpoints out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE(!query.get_address_outpoints(cancel, out, test::genesis_address0, max_size_t, true));
+    BC_REQUIRE(!test::get_address_outpoints(query, cancel, out, test::genesis_address0, max_size_t, true));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE(*out.cbegin() == query.get_outpoint(query.to_output(0, 0)));
 }
@@ -265,7 +342,7 @@ BC_AUTO_TEST_CASE(query_address__get_address_outpoints1__genesis__expected)
 
     outpoints out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE(!query.get_address_outpoints(cancel, out, test::genesis_address0, max_size_t));
+    BC_REQUIRE(!test::get_address_outpoints(query, cancel, out, test::genesis_address0, max_size_t));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE(*out.cbegin() == query.get_outpoint(query.to_output(0, 0)));
 }
@@ -281,7 +358,7 @@ BC_AUTO_TEST_CASE(query_address__get_address_outpoints1__cancel__query_canceled_
 
     outpoints out{};
     std::atomic_bool cancel{ true };
-    BC_REQUIRE_EQUAL(query.get_address_outpoints(cancel, out, test::genesis_address0, max_size_t), error::query_canceled);
+    BC_REQUIRE_EQUAL(test::get_address_outpoints(query, cancel, out, test::genesis_address0, max_size_t), error::query_canceled);
     BC_REQUIRE(out.empty());
 }
 
@@ -296,7 +373,7 @@ BC_AUTO_TEST_CASE(query_address__get_address_outpoints1__zero_limit__depth_limit
 
     outpoints out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE_EQUAL(query.get_address_outpoints(cancel, out, test::genesis_address0, 0), error::depth_limited);
+    BC_REQUIRE_EQUAL(test::get_address_outpoints(query, cancel, out, test::genesis_address0, 0), error::depth_limited);
     BC_REQUIRE(out.empty());
 }
 

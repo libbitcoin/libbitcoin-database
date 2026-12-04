@@ -67,7 +67,8 @@ namespace database {
 TEMPLATE
 CLASS::query(Store& store) NOEXCEPT
   : store_(store),
-    pool(store, *this)
+    pool(store, *this),
+    rig(store, *this)
 {
 }
 
@@ -109,56 +110,6 @@ TEMPLATE
 bool CLASS::is_confirmable_tx(const tx_link& link) const NOEXCEPT
 {
     return pool.is_confirmable_tx(link);
-}
-
-TEMPLATE
-bool CLASS::is_confirmable_spent(const output_link& link) const NOEXCEPT
-{
-    return pool.is_confirmable_spent(link);
-}
-
-TEMPLATE
-ins_link CLASS::find_confirmable_spender(const point& prevout) const NOEXCEPT
-{
-    return pool.find_confirmable_spender(prevout);
-}
-
-TEMPLATE
-tx_links CLASS::to_confirmable_parents(const tx_link& link) const NOEXCEPT
-{
-    return pool.to_confirmable_parents(link);
-}
-
-TEMPLATE
-tx_links CLASS::to_confirmable_children(const tx_link& link) const NOEXCEPT
-{
-    return pool.to_confirmable_children(link);
-}
-
-TEMPLATE
-tx_links CLASS::to_confirmable_ancestors(const tx_link& link) const NOEXCEPT
-{
-    return pool.to_confirmable_ancestors(link);
-}
-
-TEMPLATE
-tx_links CLASS::to_confirmable_descendants(const tx_link& link) const NOEXCEPT
-{
-    return pool.to_confirmable_descendants(link);
-}
-
-TEMPLATE
-bool CLASS::get_ancestor_totals(fee_totals& out,
-    const tx_link& link) const NOEXCEPT
-{
-    return pool.get_ancestor_totals(out, link);
-}
-
-TEMPLATE
-bool CLASS::get_descendant_totals(fee_totals& out,
-    const tx_link& link) const NOEXCEPT
-{
-    return pool.get_descendant_totals(out, link);
 }
 
 TEMPLATE

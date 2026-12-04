@@ -79,6 +79,14 @@ settings::settings() NOEXCEPT
     spends.size = 0;
     spends.rate = 1;
 
+    // rig, worker and share
+    rig.size = 0;
+    rig.rate = 1;
+    worker.size = 0;
+    worker.rate = 1;
+    share.size = 0;
+    share.rate = 1;
+
     // optional
 
     filter_bk.buckets = 0;

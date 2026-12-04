@@ -298,6 +298,13 @@ bool envelope::migrate_4_0_35_to_4_0_36(data_chunk& data,
     return true;
 }
 
+// The envelope layout is unchanged.
+bool envelope::migrate_4_0_36_to_4_0_37(data_chunk& data) NOEXCEPT
+{
+    set_schema(data, { 4, 0, 37, 0 });
+    return true;
+}
+
 bool envelope::migrate_step(data_chunk& data,
     const envelope& configured) NOEXCEPT
 {
@@ -322,6 +329,9 @@ bool envelope::migrate_step(data_chunk& data,
 
     if (schema == config::version{ 4, 0, 35, 0 })
         return migrate_4_0_35_to_4_0_36(data, configured);
+
+    if (schema == config::version{ 4, 0, 36, 0 })
+        return migrate_4_0_36_to_4_0_37(data);
 
     return false;
 }

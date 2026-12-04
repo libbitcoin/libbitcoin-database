@@ -16,9 +16,10 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-#ifndef LIBBITCOIN_DATABASE_TX_POOL_HPP
-#define LIBBITCOIN_DATABASE_TX_POOL_HPP
+#ifndef LIBBITCOIN_DATABASE_QUERY_TX_POOL_HPP
+#define LIBBITCOIN_DATABASE_QUERY_TX_POOL_HPP
 
+#include <shared_mutex>
 #include <bitcoin/database/define.hpp>
 #include <bitcoin/database/types/types.hpp>
 
@@ -71,9 +72,6 @@ public:
     /// Witness hash of tx, false if not pooled.
     bool get_pooled_wtxid(hash_digest& out, const tx_link& link) const NOEXCEPT;
 
-    /// Witness hash of the pooled tx of the pool link.
-    hash_digest get_pooled_wtxid(const table::pool::link& link) const NOEXCEPT;
-
     /// Pooled tx links by short id, terminal if not pooled or ambiguous.
     code get_compact_links(tx_links& out,
         const std::vector<short_id>& short_ids,
@@ -84,8 +82,17 @@ public:
 
     /// Pooled, not confirmed, and able to confirm.
     bool is_confirmable_tx(const tx_link& link) const NOEXCEPT;
-    bool is_confirmable_spent(const output_link& link) const NOEXCEPT;
-    ins_link find_confirmable_spender(const point& prevout) const NOEXCEPT;
+
+    /// Async (pool strand).
+    /// -----------------------------------------------------------------------
+
+    /// State, fee and time of each pooled tx of links, by link.
+    code get_pool_states(pool_states& out,
+        const tx_links& links) const NOEXCEPT;
+
+    /// Entry of each confirmable tx of links, in order.
+    code get_pool_entries(pool_entries& out,
+        const tx_links& links) const NOEXCEPT;
 
     /// Confirmable relatives of tx (excluding tx).
     tx_links to_confirmable_parents(const tx_link& link) const NOEXCEPT;
@@ -98,9 +105,6 @@ public:
         const tx_link& link) const NOEXCEPT;
     bool get_descendant_totals(fee_totals& out,
         const tx_link& link) const NOEXCEPT;
-
-    /// Async (pool strand).
-    /// -----------------------------------------------------------------------
 
     /// Confirmable tx links, in pool order (requires pool).
     code get_confirmable_txs(tx_links& out) const NOEXCEPT;
@@ -139,6 +143,9 @@ public:
     /// -----------------------------------------------------------------------
 
     pool_link to_pool_row(const tx_link& link) const NOEXCEPT;
+
+    /// Witness hash of the pooled tx of the pool link.
+    hash_digest get_pooled_wtxid(const table::pool::link& link) const NOEXCEPT;
 
     /// Rows of pooled txs and of their unconfirmed pooled ancestors, by row.
     code get_pooled_ancestry(pooled_rows& out,
@@ -203,7 +210,34 @@ public:
     /// Rebuild pool index heads from pool (after compaction).
     bool set_pool_index() NOEXCEPT;
 
+    /// Compact pool tables, deferred if a pool table read is underway.
+    code compact(bool& deferred,
+        const typename Store::event_handler& handler) NOEXCEPT;
+
 protected:
+    /// Row of the input.
+    static system::pool::algorithm::link_t to_input_row(
+        const system::pool::algorithm::columns_t& columns,
+        system::pool::algorithm::link_t input) NOEXCEPT;
+
+    /// Rows of confirmable parents or children of row, or all of either line.
+    static void get_related_rows(pool_links& out,
+        const system::pool::algorithm::columns_t& columns,
+        system::pool::algorithm::link_t row, bool ancestors,
+        bool all) NOEXCEPT;
+
+    /// Totals of row with rows.
+    static fee_totals get_row_totals(
+        const system::pool::algorithm::columns_t& columns,
+        system::pool::algorithm::link_t row, const pool_links& rows) NOEXCEPT;
+
+    /// Public readers of same name, without compact lock.
+    tx_state get_tx_state_(const tx_link& link) const NOEXCEPT;
+    bool is_confirmable_tx_(const tx_link& link) const NOEXCEPT;
+
+    /// Confirmable or unconfirmable by index cell of row, else unknown.
+    tx_state get_row_state(const pool_link& row) const NOEXCEPT;
+
     tx_link to_pool_tx(const memory& pool,
         const pool_link& link) const NOEXCEPT;
     tx_link to_pool_tx(const pool_link& link) const NOEXCEPT;
@@ -262,14 +296,19 @@ protected:
     /// A point of tx is spent by a confirmed tx other than itself.
     bool is_pool_conflicted(bool& out, const tx_link& link) const NOEXCEPT;
 
-    tx_links to_confirmable_relatives(const tx_link& link,
-        bool ancestors) const NOEXCEPT;
+    tx_links to_pool_txs(const memory& pool,
+        const pool_links& rows) const NOEXCEPT;
+    tx_links to_confirmable_relatives(const tx_link& link, bool ancestors,
+        bool all) const NOEXCEPT;
     bool get_confirmable_totals(fee_totals& out, const tx_link& link,
         bool ancestors) const NOEXCEPT;
 
 private:
     // Fewest pool records hashed by one task of compact short id scan.
     static constexpr size_t short_id_minimum_records = system::power2(10u);
+
+    // Shared by pool table reads off the pool strand, exclusive to compact.
+    mutable std::shared_mutex compact_mutex_{};
 
     Store& store_;
     const query<Store>& query_;
@@ -283,15 +322,15 @@ private:
 
 BC_PUSH_WARNING(NO_THROW_IN_NOEXCEPT)
 
-#include <bitcoin/database/impl/query/pool/pool_compact.ipp>
-#include <bitcoin/database/impl/query/pool/pool_confirmable.ipp>
-#include <bitcoin/database/impl/query/pool/pool_coverage.ipp>
-#include <bitcoin/database/impl/query/pool/pool_estimate.ipp>
-#include <bitcoin/database/impl/query/pool/pool_index.ipp>
-#include <bitcoin/database/impl/query/pool/pool_reader.ipp>
-#include <bitcoin/database/impl/query/pool/pool_suffice.ipp>
-#include <bitcoin/database/impl/query/pool/pool_template.ipp>
-#include <bitcoin/database/impl/query/pool/pool_writer.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_compact.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_confirmable.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_coverage.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_estimate.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_index.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_reader.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_suffice.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_template.ipp>
+#include <bitcoin/database/impl/query/tx_pool/tx_pool_writer.ipp>
 
 BC_POP_WARNING()
 

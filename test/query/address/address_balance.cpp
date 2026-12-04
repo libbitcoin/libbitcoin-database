@@ -123,12 +123,16 @@ BC_AUTO_TEST_CASE(query_address__get_address_totals__confirmed_blocks__expected)
     address_totals confirmed{};
     pool_receipts receipts{};
     const std::atomic_bool cancel{};
+    address_totals worst{};
+    address_totals best{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::block1a_address0, max_size_t));
+    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, receipts, 8u));
     BC_REQUIRE_EQUAL(confirmed.funded_count, 4u);
     BC_REQUIRE_EQUAL(confirmed.funded_value, 0x18u + 0x81u + 0x81u + 0x83u);
     BC_REQUIRE_EQUAL(confirmed.spent_count, 1u);
     BC_REQUIRE_EQUAL(confirmed.spent_value, 0x18u);
-    BC_REQUIRE(receipts.empty());
+    BC_REQUIRE_EQUAL(best.funded_count, 0u);
+    BC_REQUIRE_EQUAL(best.spent_count, 0u);
 }
 
 BC_AUTO_TEST_CASE(query_address__get_address_totals__unconfirmed_blocks__expected)
@@ -143,10 +147,14 @@ BC_AUTO_TEST_CASE(query_address__get_address_totals__unconfirmed_blocks__expecte
     address_totals confirmed{};
     pool_receipts receipts{};
     const std::atomic_bool cancel{};
+    address_totals worst{};
+    address_totals best{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::block1a_address0, max_size_t));
+    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, receipts, 8u));
     BC_REQUIRE_EQUAL(confirmed.funded_count, 0u);
     BC_REQUIRE_EQUAL(confirmed.spent_count, 0u);
-    BC_REQUIRE(receipts.empty());
+    BC_REQUIRE_EQUAL(best.funded_count, 0u);
+    BC_REQUIRE_EQUAL(best.spent_count, 0u);
 }
 
 BC_AUTO_TEST_CASE(query_address__get_address_totals__confirmable__unconfirmed)
@@ -227,11 +235,15 @@ BC_AUTO_TEST_CASE(query_address__get_address_totals__unconfirmable__confirmed_on
     address_totals confirmed{};
     pool_receipts receipts{};
     const std::atomic_bool cancel{};
+    address_totals worst{};
+    address_totals best{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
+    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, receipts, 8u));
     BC_REQUIRE_EQUAL(confirmed.funded_count, 1u);
     BC_REQUIRE_EQUAL(confirmed.funded_value, 3u);
     BC_REQUIRE_EQUAL(confirmed.spent_count, 0u);
-    BC_REQUIRE(receipts.empty());
+    BC_REQUIRE_EQUAL(best.funded_count, 0u);
+    BC_REQUIRE_EQUAL(best.spent_count, 0u);
 }
 
 BC_AUTO_TEST_CASE(query_address__get_address_totals__duplicate_instances__counted_once)

@@ -48,6 +48,9 @@ using silent_link = table::silent_correlate::link;
 using prefix_link = table::scan_prefix::link;
 using silent_prefix = table::scan_prefix::integral;
 using pool_link = table::pool::link;
+using rig_link = table::rig::link;
+using worker_link = table::worker::link;
+using share_link = table::share::link;
 
 /// Multiples.
 using header_links = std::vector<header_link::integer>;
@@ -55,6 +58,9 @@ using tx_links = std::vector<tx_link::integer>;
 using input_links = std::vector<input_link::integer>;
 using output_links = std::vector<output_link::integer>;
 using ins_links = std::vector<ins_link::integer>;
+using rig_links = std::vector<rig_link::integer>;
+using worker_links = std::vector<worker_link::integer>;
+using share_links = std::vector<share_link::integer>;
 using ins_key = table::ins::key;
 
 /// Point index (uint32_t).

@@ -22,7 +22,8 @@
 #include <mutex>
 #include <span>
 #include <bitcoin/database/define.hpp>
-#include <bitcoin/database/tx_pool.hpp>
+#include <bitcoin/database/query/rig_pool.hpp>
+#include <bitcoin/database/query/tx_pool.hpp>
 #include <bitcoin/database/settings.hpp>
 #include <bitcoin/database/types/types.hpp>
 #include <bitcoin/database/unspent/unspent.hpp>
@@ -187,6 +188,9 @@ public:
     size_t pool_head_size() const NOEXCEPT;
     size_t spends_head_size() const NOEXCEPT;
     size_t wtxid_head_size() const NOEXCEPT;
+    size_t rig_head_size() const NOEXCEPT;
+    size_t worker_head_size() const NOEXCEPT;
+    size_t share_head_size() const NOEXCEPT;
     size_t filter_bk_head_size() const NOEXCEPT;
     size_t filter_tx_head_size() const NOEXCEPT;
 
@@ -222,6 +226,9 @@ public:
     size_t pool_body_size() const NOEXCEPT;
     size_t spends_body_size() const NOEXCEPT;
     size_t wtxid_body_size() const NOEXCEPT;
+    size_t rig_body_size() const NOEXCEPT;
+    size_t worker_body_size() const NOEXCEPT;
+    size_t share_body_size() const NOEXCEPT;
     size_t filter_bk_body_size() const NOEXCEPT;
     size_t filter_tx_body_size() const NOEXCEPT;
 
@@ -257,6 +264,9 @@ public:
     size_t pool_size() const NOEXCEPT;
     size_t spends_size() const NOEXCEPT;
     size_t wtxid_size() const NOEXCEPT;
+    size_t rig_size() const NOEXCEPT;
+    size_t worker_size() const NOEXCEPT;
+    size_t share_size() const NOEXCEPT;
     size_t filter_bk_size() const NOEXCEPT;
     size_t filter_tx_size() const NOEXCEPT;
 
@@ -303,6 +313,9 @@ public:
     size_t pool_records() const NOEXCEPT;
     size_t spends_records() const NOEXCEPT;
     size_t wtxid_records() const NOEXCEPT;
+    size_t rig_records() const NOEXCEPT;
+    size_t worker_records() const NOEXCEPT;
+    size_t share_records() const NOEXCEPT;
     size_t filter_bk_records() const NOEXCEPT;
 
     /// Counters (archive slabs - txs/puts/filter_tx can be derived).
@@ -752,16 +765,6 @@ public:
         const context& ctx) const NOEXCEPT;
     tx_state get_tx_state(const tx_link& link) const NOEXCEPT;
     bool is_confirmable_tx(const tx_link& link) const NOEXCEPT;
-    bool is_confirmable_spent(const output_link& link) const NOEXCEPT;
-    ins_link find_confirmable_spender(const point& prevout) const NOEXCEPT;
-    tx_links to_confirmable_parents(const tx_link& link) const NOEXCEPT;
-    tx_links to_confirmable_children(const tx_link& link) const NOEXCEPT;
-    tx_links to_confirmable_ancestors(const tx_link& link) const NOEXCEPT;
-    tx_links to_confirmable_descendants(const tx_link& link) const NOEXCEPT;
-    bool get_ancestor_totals(fee_totals& out,
-        const tx_link& link) const NOEXCEPT;
-    bool get_descendant_totals(fee_totals& out,
-        const tx_link& link) const NOEXCEPT;
 
     /// Batching.
     /// -----------------------------------------------------------------------
@@ -822,9 +825,15 @@ public:
     /// heights (or mtps if time) [start, stop], ordered by height, then
     /// confirmable (zero height), false implies cancel. Short height cut
     /// scanned from its floor scans only rows of its confirmed blocks.
-    bool get_silent_matches(silent_matches& out, const stopper& cancel,
-        const system::scan::batch::receiver& keys, size_t first,
-        size_t last, size_t start, size_t stop, bool time) NOEXCEPT;
+    /// Unsorted, matches not confirmed out last with txs, pending pool state.
+    bool get_silent_matches(silent_matches& out, tx_links& unconfirmed,
+        const stopper& cancel, const system::scan::batch::receiver& keys,
+        size_t first, size_t last, size_t start, size_t stop,
+        bool time) NOEXCEPT;
+
+    /// Pending matches filtered by pool state of their txs, and sorted.
+    static bool filter_silent_matches(silent_matches& out,
+        const tx_links& unconfirmed, const pool_states& states) NOEXCEPT;
 
     /// Scan fk from which a scan covers all blocks at or above start
     /// (height, or mtp if time).
@@ -893,10 +902,6 @@ public:
     bool is_confirmed_output(const output_link& link) const NOEXCEPT;
     bool is_confirmed_all_prevouts(const tx_link& link) const NOEXCEPT;
     bool is_confirmed_spent(const output_link& link) const NOEXCEPT;
-
-    /// Spent by a confirmed or confirmable tx.
-    bool is_spent(const output_link& link) const NOEXCEPT;
-    bool is_spent(const point& prevout) const NOEXCEPT;
 
     /// Height index not used by these.
     bool is_strong_tx(const tx_link& link) const NOEXCEPT;
@@ -980,34 +985,49 @@ public:
     /// -----------------------------------------------------------------------
 
     /// Native queries (outpoints, deduped, arbitrary sort).
-    code get_unconfirmed_unspent_outpoints(const stopper& cancel,
-        outpoints& out, const hash_digest& key, size_t limit,
-        bool turbo=false) const NOEXCEPT;
     code get_confirmed_unspent_outpoints(const stopper& cancel, outpoints& out,
         const hash_digest& key, size_t limit, bool turbo=false) const NOEXCEPT;
     code get_minimum_unspent_outpoints(const stopper& cancel, outpoints& out,
         const hash_digest& key, uint64_t value, size_t limit,
         bool turbo=false) const NOEXCEPT;
+
+    /// Unsorted, outputs of tx or with spender not confirmed out as pending.
+    code get_unconfirmed_unspent_outpoints(const stopper& cancel,
+        outpoints& out, pending_outputs& pending, const hash_digest& key,
+        size_t limit, bool turbo=false) const NOEXCEPT;
     code get_address_outpoints(const stopper& cancel, outpoints& out,
-        const hash_digest& key, size_t limit, bool turbo=false) const NOEXCEPT;
+        pending_outputs& pending, const hash_digest& key, size_t limit,
+        bool turbo=false) const NOEXCEPT;
+    code get_unspent(const stopper& cancel, unspent_outputs& out,
+        pending_outputs& pending, const hash_digest& key, size_t limit,
+        bool turbo=false) const NOEXCEPT;
+    code get_unconfirmed_unspent(const stopper& cancel, unspent_outputs& out,
+        pending_outputs& pending, const hash_digest& key, size_t limit,
+        bool turbo=false) const NOEXCEPT;
+
+    /// Pending outpoints filtered by pool state, sorted and deduped.
+    static bool filter_outpoints(outpoints& out,
+        const pending_outputs& pending, const pool_states& states) NOEXCEPT;
 
     /// Electrum queries (histories, deduped, electrum sort).
-    code get_unconfirmed_history(const stopper& cancel, histories& out,
-        const hash_digest& key, size_t limit=max_size_t,
-        bool turbo=false) const NOEXCEPT;
     code get_confirmed_history(const stopper& cancel, height_link& cursor,
         histories& out, const hash_digest& key, size_t limit=max_size_t,
         bool turbo=false) const NOEXCEPT;
+
+    /// Unsorted, txs not confirmed out in order, pending pool state of each.
+    code get_unconfirmed_history(const stopper& cancel, histories& out,
+        tx_links& unconfirmed, const hash_digest& key,
+        size_t limit=max_size_t, bool turbo=false) const NOEXCEPT;
     code get_history(const stopper& cancel, height_link& cursor,
-        histories& out, const hash_digest& key, size_t limit=max_size_t,
-        bool turbo=false) const NOEXCEPT;
+        histories& out, tx_links& unconfirmed, const hash_digest& key,
+        size_t limit=max_size_t, bool turbo=false) const NOEXCEPT;
+    histories get_spenders_history(tx_links& unconfirmed,
+        const point& prevout) const NOEXCEPT;
+    history get_tx_history(tx_links& unconfirmed,
+        const tx_link& link) const NOEXCEPT;
 
     /// Electrum queries (unspent_outputs, deduped, electrum sort).
-    code get_unconfirmed_unspent(const stopper& cancel, unspent_outputs& out,
-        const hash_digest& key, size_t limit, bool turbo=false) const NOEXCEPT;
     code get_confirmed_unspent(const stopper& cancel, unspent_outputs& out,
-        const hash_digest& key, size_t limit, bool turbo=false) const NOEXCEPT;
-    code get_unspent(const stopper& cancel, unspent_outputs& out,
         const hash_digest& key, size_t limit, bool turbo=false) const NOEXCEPT;
 
     /// Value of confirmed outputs not spent by a confirmed tx.
@@ -1025,10 +1045,6 @@ public:
     history get_tx_confirmed_history(const tx_link& link, size_t start=zero,
         size_t end=max_size_t) const NOEXCEPT;
     history get_tx_unconfirmed_history(const tx_link& link) const NOEXCEPT;
-
-    histories get_spenders_history(const point& prevout) const NOEXCEPT;
-    histories get_spenders_history(const hash_digest& key,
-        uint32_t index) const NOEXCEPT;
 
     /// Confirmed txs at heights [start, end] that fund or spend key's outputs.
     code get_confirmed_touches(const stopper& cancel, touches& out,
@@ -1324,6 +1340,16 @@ protected:
         size_t start, size_t end) const NOEXCEPT;
     history get_tx_unconfirmed_history(hash_digest&& key,
         const tx_link& link) const NOEXCEPT;
+    history get_tx_pending_history(hash_digest&& key, const tx_link& link,
+        size_t start, size_t end) const NOEXCEPT;
+    history get_tx_pending_history(hash_digest&& key,
+        const tx_link& link) const NOEXCEPT;
+    history get_tx_pooled_history(history&& pending,
+        const tx_link& link) const NOEXCEPT;
+    unspent_output get_tx_pending_unspent(tx_link& tx,
+        const output_link& link) const NOEXCEPT;
+    bool get_unconfirmed_spenders(tx_links& out,
+        const output_link& link) const NOEXCEPT;
     code get_address_txs(const stopper& cancel, tx_links& out,
         const hash_digest& key, size_t limit, bool turbo) const NOEXCEPT;
     bool push_confirmed_touch(touches& out, const tx_link& link, size_t start,
@@ -1345,7 +1371,16 @@ private:
         outpoints& out, const output_links& links, Functor&& functor) NOEXCEPT;
     template <typename Functor>
     static code parallel_history_transform(const stopper& cancel, bool turbo,
-        histories& out, const tx_links& links, Functor&& functor) NOEXCEPT;
+        histories& out, const tx_links& links, Functor&& functor,
+        bool filter=true) NOEXCEPT;
+    static void get_unconfirmed_txs(tx_links& out, const histories& pending,
+        const tx_links& txs) NOEXCEPT;
+    template <typename Element, typename Functor>
+    static code parallel_pending_transform(const stopper& cancel, bool turbo,
+        std::vector<Element>& out, pending_outputs& pending,
+        const output_links& links, Functor&& functor) NOEXCEPT;
+    static void filter_sort_and_dedup(outpoints& out) NOEXCEPT;
+    static void sort_silent_matches(silent_matches& out) NOEXCEPT;
     template <typename Functor>
     static code parallel_unspent_transform(const stopper& cancel, bool turbo,
         unspent_outputs& out, const output_links& outs, Functor&& functor) NOEXCEPT;
@@ -1366,6 +1401,9 @@ private:
 public:
     /// Queries of pool tables.
     tx_pool<Store> pool;
+
+    /// Queries of rig tables.
+    rig_pool<Store> rig;
 };
 
 } // namespace database

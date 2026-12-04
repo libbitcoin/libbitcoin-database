@@ -21,7 +21,7 @@
 #include "../../mocks/chunk_store.hpp"
 #include "../../mocks/pooling.hpp"
 
-BC_FIXTURE_TEST_SUITE(query_pool_tests, test::directory_setup_fixture)
+BC_FIXTURE_TEST_SUITE(query_tx_pool_tests, test::directory_setup_fixture)
 
 using namespace system::chain;
 using context = database::context;
@@ -38,7 +38,7 @@ using test::pool_candidate;
 // ----------------------------------------------------------------------------
 
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__no_conflict__rate_bound)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__no_conflict__rate_bound)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -66,7 +66,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__no_conflict__rate_bound)
     BC_REQUIRE(!above_rate);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__stored__not_counted)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__stored__not_counted)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -88,7 +88,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__stored__not_counted)
 }
 
 // Pooled fee of 1,000 covers both rivals, as chargeable size includes conflict.
-BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__lower_fee_conflict__covered_by_surplus)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__lower_fee_conflict__covered_by_surplus)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -118,7 +118,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__lower_fee_conflict__covered_by_
 }
 
 // The higher fee rival is the best outcome, which covers both rivals.
-BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__higher_fee_conflict__best_covers_both)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__higher_fee_conflict__best_covers_both)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -148,7 +148,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__higher_fee_conflict__best_cover
 }
 
 // A pooled parent's surplus covers a child of no fee (parent pays for child).
-BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__unpaid_child__covered_by_parent)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__unpaid_child__covered_by_parent)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -177,7 +177,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__unpaid_child__covered_by_parent
     BC_REQUIRE(!above_rate);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__conflicted_child__best_outcome_counted)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__conflicted_child__best_outcome_counted)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -211,7 +211,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__conflicted_child__best_outcome_
     BC_REQUIRE(!above_rate);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__confirmed_spender__not_covered)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__confirmed_spender__not_covered)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -235,7 +235,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__confirmed_spender__not_covered)
     BC_REQUIRE(!covered);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__outcomes_over_limit__covered)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__outcomes_over_limit__covered)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -258,7 +258,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__outcomes_over_limit__covered)
     BC_REQUIRE(covered);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__no_outcomes__pool_limit)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__no_outcomes__pool_limit)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -281,7 +281,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__no_outcomes__pool_limit)
     BC_REQUIRE(!covered);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__contested_over_limit__pool_limit)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__contested_over_limit__pool_limit)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -304,7 +304,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__contested_over_limit__pool_limi
     BC_REQUIRE(!covered);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_coverage__uncontested_child__not_limited)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__uncontested_child__not_limited)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;

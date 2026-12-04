@@ -140,6 +140,12 @@ code CLASS::create_load(const event_handler& handler) NOEXCEPT
     create(ec, spends_index_head_, table_t::spends_index_head);
     create(ec, wtxid_head_, table_t::wtxid_head);
     create(ec, wtxid_body_, table_t::wtxid_body);
+    create(ec, rig_head_, table_t::rig_head);
+    create(ec, rig_body_, table_t::rig_body);
+    create(ec, worker_head_, table_t::worker_head);
+    create(ec, worker_body_, table_t::worker_body);
+    create(ec, share_head_, table_t::share_head);
+    create(ec, share_body_, table_t::share_body);
 
     create(ec, filter_bk_head_, table_t::filter_bk_head);
     create(ec, filter_bk_body_, table_t::filter_bk_body);
@@ -195,6 +201,9 @@ code CLASS::create_load(const event_handler& handler) NOEXCEPT
     populate(ec, pool_index, table_t::pool_index_table);
     populate(ec, spends_index, table_t::spends_index_table);
     populate(ec, wtxid, table_t::wtxid_table);
+    populate(ec, rig, table_t::rig_table);
+    populate(ec, worker, table_t::worker_table);
+    populate(ec, share, table_t::share_table);
 
     populate(ec, filter_bk, table_t::filter_bk_table);
     populate(ec, filter_tx, table_t::filter_tx_table);

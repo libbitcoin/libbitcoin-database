@@ -99,6 +99,12 @@ void CLASS::report(const error_handler& handler) const NOEXCEPT
     report(spends_body_, table_t::spends_body);
     report(wtxid_head_, table_t::wtxid_head);
     report(wtxid_body_, table_t::wtxid_body);
+    report(rig_head_, table_t::rig_head);
+    report(rig_body_, table_t::rig_body);
+    report(worker_head_, table_t::worker_head);
+    report(worker_body_, table_t::worker_body);
+    report(share_head_, table_t::share_head);
+    report(share_body_, table_t::share_body);
     report(filter_bk_head_, table_t::filter_bk_head);
     report(filter_bk_body_, table_t::filter_bk_body);
     report(filter_tx_head_, table_t::filter_tx_head);
@@ -169,6 +175,12 @@ code CLASS::get_fault() const NOEXCEPT
     if ((ec = spends_body_.get_fault())) return ec;
     if ((ec = wtxid_head_.get_fault())) return ec;
     if ((ec = wtxid_body_.get_fault())) return ec;
+    if ((ec = rig_head_.get_fault())) return ec;
+    if ((ec = rig_body_.get_fault())) return ec;
+    if ((ec = worker_head_.get_fault())) return ec;
+    if ((ec = worker_body_.get_fault())) return ec;
+    if ((ec = share_head_.get_fault())) return ec;
+    if ((ec = share_body_.get_fault())) return ec;
     if ((ec = filter_bk_head_.get_fault())) return ec;
     if ((ec = filter_bk_body_.get_fault())) return ec;
     if ((ec = filter_tx_head_.get_fault())) return ec;
@@ -245,6 +257,12 @@ size_t CLASS::get_space() const NOEXCEPT
     space(spends_body_);
     space(wtxid_head_);
     space(wtxid_body_);
+    space(rig_head_);
+    space(rig_body_);
+    space(worker_head_);
+    space(worker_body_);
+    space(share_head_);
+    space(share_body_);
     space(filter_bk_head_);
     space(filter_bk_body_);
     space(filter_tx_head_);

@@ -101,6 +101,12 @@ code CLASS::unload_close(const event_handler& handler) NOEXCEPT
     unload(ec, spends_body_, table_t::spends_body);
     unload(ec, wtxid_head_, table_t::wtxid_head);
     unload(ec, wtxid_body_, table_t::wtxid_body);
+    unload(ec, rig_head_, table_t::rig_head);
+    unload(ec, rig_body_, table_t::rig_body);
+    unload(ec, worker_head_, table_t::worker_head);
+    unload(ec, worker_body_, table_t::worker_body);
+    unload(ec, share_head_, table_t::share_head);
+    unload(ec, share_body_, table_t::share_body);
 
     unload(ec, filter_bk_head_, table_t::filter_bk_head);
     unload(ec, filter_bk_body_, table_t::filter_bk_body);
@@ -177,6 +183,12 @@ code CLASS::unload_close(const event_handler& handler) NOEXCEPT
     close(ec, spends_body_, table_t::spends_body);
     close(ec, wtxid_head_, table_t::wtxid_head);
     close(ec, wtxid_body_, table_t::wtxid_body);
+    close(ec, rig_head_, table_t::rig_head);
+    close(ec, rig_body_, table_t::rig_body);
+    close(ec, worker_head_, table_t::worker_head);
+    close(ec, worker_body_, table_t::worker_body);
+    close(ec, share_head_, table_t::share_head);
+    close(ec, share_body_, table_t::share_body);
 
     close(ec, filter_bk_head_, table_t::filter_bk_head);
     close(ec, filter_bk_body_, table_t::filter_bk_body);

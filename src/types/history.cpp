@@ -119,5 +119,29 @@ void history::filter_sort_and_dedup(std::vector<history>& out) NOEXCEPT
     out.erase(std::unique(out.begin(), out.end()), out.end());
 }
 
+bool history::filter_sort_and_dedup(std::vector<history>& out,
+    const tx_links& unconfirmed, const pool_states& states) NOEXCEPT
+{
+    auto link = unconfirmed.cbegin();
+    for (auto& element: out)
+    {
+        if (!element.valid() || element.confirmed())
+            continue;
+
+        if (link == unconfirmed.cend())
+            return false;
+
+        const auto pooled = states.find(*link++);
+        if (pooled != states.cend() &&
+            pooled->second.state == tx_state::confirmable)
+            element.fee = pooled->second.fee;
+        else
+            element = history{ .position = unconfirmed_position };
+    }
+
+    filter_sort_and_dedup(out);
+    return link == unconfirmed.cend();
+}
+
 } // namespace database
 } // namespace libbitcoin

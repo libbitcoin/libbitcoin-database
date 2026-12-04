@@ -260,6 +260,36 @@ public:
         return spends_body_.buffer();
     }
 
+    system::data_chunk& rig_head() NOEXCEPT
+    {
+        return rig_head_.buffer();
+    }
+
+    system::data_chunk& rig_body() NOEXCEPT
+    {
+        return rig_body_.buffer();
+    }
+
+    system::data_chunk& worker_head() NOEXCEPT
+    {
+        return worker_head_.buffer();
+    }
+
+    system::data_chunk& worker_body() NOEXCEPT
+    {
+        return worker_body_.buffer();
+    }
+
+    system::data_chunk& share_head() NOEXCEPT
+    {
+        return share_head_.buffer();
+    }
+
+    system::data_chunk& share_body() NOEXCEPT
+    {
+        return share_body_.buffer();
+    }
+
     // Optionals.
 
     system::data_chunk& filter_bk_head() NOEXCEPT

@@ -106,6 +106,9 @@ code CLASS::open(const event_handler& handler) NOEXCEPT
     verify(ec, pool_index, table_t::pool_index_table);
     verify(ec, spends_index, table_t::spends_index_table);
     verify(ec, wtxid, table_t::wtxid_table);
+    verify(ec, rig, table_t::rig_table);
+    verify(ec, worker, table_t::worker_table);
+    verify(ec, share, table_t::share_table);
 
     verify(ec, filter_bk, table_t::filter_bk_table);
     verify(ec, filter_tx, table_t::filter_tx_table);
@@ -274,6 +277,11 @@ code CLASS::migrate(system::config::version& original,
             else if (schema == system::config::version{ 4, 0, 35, 0 })
             {
                 schema = { 4, 0, 36, 0 };
+            }
+            else if (schema == system::config::version{ 4, 0, 36, 0 })
+            {
+                ec = migrate_4_0_36_to_4_0_37(handler);
+                schema = { 4, 0, 37, 0 };
             }
             else
             {
@@ -495,6 +503,103 @@ code CLASS::recreate_pool(database::envelope& stored,
     stored.wtxid_k = possible_narrow_cast<uint8_t>(wtxid_k);
     stored.pool_top = schema::header::link::terminal;
     return error::success;
+}
+
+// The rig, worker and share tables are created empty.
+TEMPLATE
+code CLASS::migrate_4_0_36_to_4_0_37(const event_handler& handler) NOEXCEPT
+{
+    const auto create = [&handler](code& ec, const auto& file,
+        table_t table) NOEXCEPT
+    {
+        if (!ec)
+        {
+            handler(event_t::create_file, table);
+            ec = file.create();
+        }
+    };
+
+    const auto open = [&handler](code& ec, auto& file, table_t table) NOEXCEPT
+    {
+        if (!ec)
+        {
+            handler(event_t::open_file, table);
+            ec = file.open();
+        }
+    };
+
+    const auto load = [&handler](code& ec, auto& file, table_t table) NOEXCEPT
+    {
+        if (!ec)
+        {
+            handler(event_t::load_file, table);
+            ec = file.load();
+        }
+    };
+
+    const auto populate = [&handler](code& ec, auto& logical,
+        table_t table) NOEXCEPT
+    {
+        if (!ec)
+        {
+            handler(event_t::create_table, table);
+            if (!logical.create())
+                ec = error::create_table;
+        }
+    };
+
+    const auto unload = [&handler](code& ec, auto& file, table_t table) NOEXCEPT
+    {
+        handler(event_t::unload_file, table);
+        if (const auto unloaded = file.unload(); !ec) ec = unloaded;
+    };
+
+    const auto close = [&handler](code& ec, auto& file, table_t table) NOEXCEPT
+    {
+        handler(event_t::close_file, table);
+        if (const auto closed = file.close(); !ec) ec = closed;
+    };
+
+    code ec{};
+    create(ec, rig_head_, table_t::rig_head);
+    create(ec, rig_body_, table_t::rig_body);
+    create(ec, worker_head_, table_t::worker_head);
+    create(ec, worker_body_, table_t::worker_body);
+    create(ec, share_head_, table_t::share_head);
+    create(ec, share_body_, table_t::share_body);
+
+    open(ec, rig_head_, table_t::rig_head);
+    open(ec, rig_body_, table_t::rig_body);
+    open(ec, worker_head_, table_t::worker_head);
+    open(ec, worker_body_, table_t::worker_body);
+    open(ec, share_head_, table_t::share_head);
+    open(ec, share_body_, table_t::share_body);
+
+    load(ec, rig_head_, table_t::rig_head);
+    load(ec, rig_body_, table_t::rig_body);
+    load(ec, worker_head_, table_t::worker_head);
+    load(ec, worker_body_, table_t::worker_body);
+    load(ec, share_head_, table_t::share_head);
+    load(ec, share_body_, table_t::share_body);
+
+    populate(ec, rig, table_t::rig_table);
+    populate(ec, worker, table_t::worker_table);
+    populate(ec, share, table_t::share_table);
+
+    unload(ec, rig_head_, table_t::rig_head);
+    unload(ec, rig_body_, table_t::rig_body);
+    unload(ec, worker_head_, table_t::worker_head);
+    unload(ec, worker_body_, table_t::worker_body);
+    unload(ec, share_head_, table_t::share_head);
+    unload(ec, share_body_, table_t::share_body);
+
+    close(ec, rig_head_, table_t::rig_head);
+    close(ec, rig_body_, table_t::rig_body);
+    close(ec, worker_head_, table_t::worker_head);
+    close(ec, worker_body_, table_t::worker_body);
+    close(ec, share_head_, table_t::share_head);
+    close(ec, share_body_, table_t::share_body);
+    return ec;
 }
 
 TEMPLATE

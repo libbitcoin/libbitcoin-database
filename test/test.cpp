@@ -202,6 +202,9 @@ database::settings database_settings() NOEXCEPT
     bucket(out.state);
     hash(out.pool);
     simple(out.spends);
+    simple(out.rig);
+    simple(out.worker);
+    simple(out.share);
 
     bucket(out.filter_bk);
     bucket(out.filter_tx);

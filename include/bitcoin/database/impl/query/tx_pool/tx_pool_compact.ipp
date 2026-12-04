@@ -16,8 +16,8 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-#ifndef LIBBITCOIN_DATABASE_QUERY_POOL_COMPACT_IPP
-#define LIBBITCOIN_DATABASE_QUERY_POOL_COMPACT_IPP
+#ifndef LIBBITCOIN_DATABASE_QUERY_TX_POOL_COMPACT_IPP
+#define LIBBITCOIN_DATABASE_QUERY_TX_POOL_COMPACT_IPP
 
 #include <bitcoin/database/define.hpp>
 
@@ -48,6 +48,7 @@ code CLASS::get_compact_links(tx_links& out,
             ambiguous.at(index) = ambiguous.at(it->second) = true;
     }
 
+    std::shared_lock lock{ compact_mutex_ };
     compact_matches matches{};
     if (!get_compact_matches(matches, positions, key))
         return error::integrity;

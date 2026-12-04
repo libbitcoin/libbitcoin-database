@@ -19,8 +19,11 @@
 #ifndef LIBBITCOIN_DATABASE_TYPES_POOLED_TX_HPP
 #define LIBBITCOIN_DATABASE_TYPES_POOLED_TX_HPP
 
+#include <unordered_map>
 #include <bitcoin/database/define.hpp>
 #include <bitcoin/database/tables/tables.hpp>
+#include <bitcoin/database/types/fee_rate.hpp>
+#include <bitcoin/database/types/type.hpp>
 
 namespace libbitcoin {
 namespace database {
@@ -69,16 +72,85 @@ struct pooled_row
 
 using pooled_rows = std::vector<pooled_row>;
 
-/// Value of an output, with pool rows of its tx (terminal if confirmed) and
-/// of its confirmable spenders.
+/// Value of an output, with its tx (terminal if confirmed) and its spenders
+/// that are not confirmed.
 struct pool_receipt
 {
-    table::pool::link::integer row{};
+    table::transaction::link::integer tx{};
     uint64_t value{};
-    std::vector<table::pool::link::integer> spenders{};
+    tx_links spenders{};
 };
 
 using pool_receipts = std::vector<pool_receipt>;
+
+/// State of a pooled tx, with its fee and time.
+struct pool_state
+{
+    tx_state state{};
+    uint64_t fee{};
+    uint32_t time{};
+};
+
+using pool_states = std::unordered_map<table::transaction::link::integer,
+    pool_state>;
+
+/// Position of an output in a result, with its tx (terminal if confirmed) and
+/// its spenders that are not confirmed.
+struct pending_output
+{
+    /// Txs and spenders of the outputs.
+    static inline tx_links to_txs(
+        const std::vector<pending_output>& outputs) NOEXCEPT
+    {
+        tx_links out{};
+        for (const auto& output: outputs)
+        {
+            if (output.tx != table::transaction::link::terminal)
+                out.push_back(output.tx);
+
+            out.insert(out.end(), output.spenders.cbegin(),
+                output.spenders.cend());
+        }
+
+        return out;
+    }
+
+    /// Tx is confirmed or confirmable, and no spender is confirmable.
+    inline bool retained(const pool_states& states) const NOEXCEPT
+    {
+        const auto confirmable = [&](auto link) NOEXCEPT
+        {
+            const auto pooled = states.find(link);
+            return pooled != states.cend() &&
+                pooled->second.state == tx_state::confirmable;
+        };
+
+        return (tx == table::transaction::link::terminal || confirmable(tx)) &&
+            std::none_of(spenders.cbegin(), spenders.cend(), confirmable);
+    }
+
+    size_t index{};
+    table::transaction::link::integer tx{ table::transaction::link::terminal };
+    tx_links spenders{};
+};
+
+using pending_outputs = std::vector<pending_output>;
+
+/// Confirmable tx, with row totals, height, time, relatives and their totals.
+struct pool_entry
+{
+    table::transaction::link::integer tx{};
+    system::hash_digest wtxid{};
+    system::pool::algorithm::totals_t totals{};
+    size_t height{};
+    uint32_t time{};
+    tx_links parents{};
+    tx_links children{};
+    fee_totals ancestors{};
+    fee_totals descendants{};
+};
+
+using pool_entries = std::vector<pool_entry>;
 
 /// Accessors held across spans over pool columns and index heads.
 struct pool_guards

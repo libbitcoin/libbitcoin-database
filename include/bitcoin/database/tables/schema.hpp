@@ -80,7 +80,8 @@ namespace schema {
 /// 4.0.34.0 Pool top in the envelope.
 /// 4.0.35.0 Pool totals weight in place of virtual size.
 /// 4.0.36.0 Bip9 bit3 version and deployment, deployments without bit.
-constexpr std::array<uint32_t, 4> version{ 4, 0, 36, 0 };
+/// 4.0.37.0 Rig, worker and share tables.
+constexpr std::array<uint32_t, 4> version{ 4, 0, 37, 0 };
 
 /// The oldest store schema migrated to version.
 constexpr std::array<uint32_t, 4> migratable{ 4, 0, 30, 0 };
@@ -111,6 +112,9 @@ constexpr size_t txs_ = 5;      // ->txs slab.
 constexpr size_t tx = 4;        // ->tx record.
 constexpr size_t block = 3;     // ->header record.
 constexpr size_t pool_ = 4;     // ->pool record.
+constexpr size_t rig_ = 4;      // ->rig record.
+constexpr size_t worker_ = 4;   // ->worker record.
+constexpr size_t share_ = 4;    // ->share record.
 constexpr size_t filter_ = 5;   // ->filter record.
 constexpr size_t doubles_ = 4;  // doubles bucket (no actual keys).
 
@@ -579,6 +583,77 @@ struct spends_index
     bool operator==(const spends_index&) const NOEXCEPT = default;
 };
 static_assert(is_same_type<spends::link, pool::link>);
+
+// record nomap
+struct rig
+{
+    static constexpr size_t pk = schema::rig_;
+    using link = linkage<pk, to_bits(pk)>;
+    static constexpr size_t extranonce = 16;
+    static constexpr size_t client = 31;
+    static constexpr size_t address = 16;
+    static constexpr size_t minsize =
+        schema::worker_ +       // worker_fk (head)
+        sizeof(uint32_t) +      // rejected
+        sizeof(uint32_t) +      // connected
+        one +                   // active
+        one +                   // flags
+        one +                   // extranonce size
+        extranonce +
+        client +
+        address +
+        sizeof(uint16_t);       // port
+    static constexpr size_t minrow = minsize;
+    static constexpr size_t size = minsize;
+    static constexpr auto suffix = "rig"_t;
+    static_assert(minsize == 80u);
+    static_assert(minrow == 80u);
+    static_assert(link::size == 4u);
+    bool operator==(const rig&) const NOEXCEPT = default;
+};
+
+// record nomap
+struct worker
+{
+    static constexpr size_t pk = schema::worker_;
+    using link = linkage<pk, to_bits(pk)>;
+    static constexpr size_t name = 63;
+    static constexpr size_t minsize =
+        pk +                    // worker_fk (next)
+        schema::share_ +        // share_fk (head)
+        schema::rig_ +          // rig_fk
+        one +                   // address type
+        schema::hash +          // address hash
+        name;
+    static constexpr size_t minrow = minsize;
+    static constexpr size_t size = minsize;
+    static constexpr auto suffix = "worker"_t;
+    static_assert(minsize == 108u);
+    static_assert(minrow == 108u);
+    static_assert(link::size == 4u);
+    bool operator==(const worker&) const NOEXCEPT = default;
+};
+
+// record nomap
+struct share
+{
+    static constexpr size_t pk = schema::share_;
+    using link = linkage<pk, to_bits(pk)>;
+    static constexpr size_t minsize =
+        pk +                    // share_fk (next)
+        schema::worker_ +       // worker_fk
+        sizeof(uint32_t) +      // target
+        sizeof(uint32_t) +      // time
+        one +                   // outcome
+        schema::header::pk;     // header_fk
+    static constexpr size_t minrow = minsize;
+    static constexpr size_t size = minsize;
+    static constexpr auto suffix = "share"_t;
+    static_assert(minsize == 20u);
+    static_assert(minrow == 20u);
+    static_assert(link::size == 4u);
+    bool operator==(const share&) const NOEXCEPT = default;
+};
 
 /// Optional tables.
 /// ---------------------------------------------------------------------------

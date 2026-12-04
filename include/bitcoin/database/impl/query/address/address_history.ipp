@@ -37,8 +37,10 @@ namespace database {
 // server/electrum
 TEMPLATE
 code CLASS::get_unconfirmed_history(const stopper& cancel, histories& out,
-    const hash_digest& key, size_t limit, bool turbo) const NOEXCEPT
+    tx_links& unconfirmed, const hash_digest& key, size_t limit,
+    bool turbo) const NOEXCEPT
 {
+    unconfirmed.clear();
     tx_links txs{};
     if (const auto ec = get_address_txs(cancel, txs, key, limit, turbo))
         return ec;
@@ -46,14 +48,19 @@ code CLASS::get_unconfirmed_history(const stopper& cancel, histories& out,
     // There is no cursor for unconfirmed, since it's height-based.
     out.clear();
     out.resize(txs.size());
-    return parallel_history_transform(cancel, turbo, out, txs,
+    if (const auto ec = parallel_history_transform(cancel, turbo, out, txs,
         [this](const auto& link, auto& cancel, auto& fail) NOEXCEPT
         {
             if (cancel || fail) return history{};
-            const auto out = this->get_tx_unconfirmed_history(link);
+            const auto out = this->get_tx_pending_history(
+                this->get_tx_key(link), link);
             if (out.fault()) fail = true;
             return out;
-        });
+        }, false))
+        return ec;
+
+    get_unconfirmed_txs(unconfirmed, out, txs);
+    return error::success;
 }
 
 // ununsed
@@ -87,9 +94,10 @@ code CLASS::get_confirmed_history(const stopper& cancel, height_link& cursor,
 // server/electrum
 TEMPLATE
 code CLASS::get_history(const stopper& cancel, height_link& cursor,
-    histories& out, const hash_digest& key, size_t limit,
-    bool turbo) const NOEXCEPT
+    histories& out, tx_links& unconfirmed, const hash_digest& key,
+    size_t limit, bool turbo) const NOEXCEPT
 {
+    unconfirmed.clear();
     tx_links txs{};
     if (const auto ec = get_address_txs(cancel, txs, key, limit, turbo))
         return ec;
@@ -102,14 +110,19 @@ code CLASS::get_history(const stopper& cancel, height_link& cursor,
 
     out.clear();
     out.resize(txs.size());
-    return parallel_history_transform(cancel, turbo, out, txs,
+    if (const auto ec = parallel_history_transform(cancel, turbo, out, txs,
         [this, start, end](const auto& link, auto& cancel, auto& fail) NOEXCEPT
         {
             if (cancel || fail) return history{};
-            const auto out = this->get_tx_history(link, start, end);
+            const auto out = this->get_tx_pending_history(
+                this->get_tx_key(link), link, start, end);
             if (out.fault()) fail = true;
             return out;
-        });
+        }, false))
+        return ec;
+
+    get_unconfirmed_txs(unconfirmed, out, txs);
+    return error::success;
 }
 
 // get_tx_history
@@ -122,17 +135,57 @@ history CLASS::get_tx_history(const tx_link& link, size_t start,
     return get_tx_history(get_tx_key(link), link, start, end);
 }
 
+TEMPLATE
+history CLASS::get_tx_history(tx_links& unconfirmed,
+    const tx_link& link) const NOEXCEPT
+{
+    auto out = get_tx_pending_history(get_tx_key(link), link, zero,
+        max_size_t);
+
+    if (out.valid() && !out.confirmed())
+        unconfirmed.push_back(link.value);
+
+    return out;
+}
+
 // protected
 TEMPLATE
 history CLASS::get_tx_history(hash_digest&& key, const tx_link& link,
+    size_t start, size_t end) const NOEXCEPT
+{
+    return get_tx_pooled_history(get_tx_pending_history(std::move(key), link,
+        start, end), link);
+}
+
+// protected
+// Pending history of tx not confirmed, filtered by sync pool reads.
+TEMPLATE
+history CLASS::get_tx_pooled_history(history&& pending,
+    const tx_link& link) const NOEXCEPT
+{
+    if (!pending.valid() || pending.confirmed())
+        return std::move(pending);
+
+    // Invalid with unconfirmed_position signals no fault.
+    if (!pool.is_confirmable_tx(link))
+        return { .position = history::unconfirmed_position };
+
+    if (!get_tx_fee(pending.fee, link))
+        pending.fee = history::missing_prevout;
+
+    return std::move(pending);
+}
+
+// protected
+// Tx not confirmed is out with missing fee, pending its pool state.
+TEMPLATE
+history CLASS::get_tx_pending_history(hash_digest&& key, const tx_link& link,
     size_t start, size_t end) const NOEXCEPT
 {
     // history is invalid in default construction.
     if (link.is_terminal())
         return {};
 
-    // Electrum uses fees only on unconfirmed.
-    auto fee = history::missing_prevout;
     auto height = history::unrooted_height;
     auto position = history::unconfirmed_position;
 
@@ -141,13 +194,6 @@ history CLASS::get_tx_history(hash_digest&& key, const tx_link& link,
     const auto at = get_confirmed_height(block);
     if (at.is_terminal())
     {
-        // Invalid with unconfirmed_position signals no fault.
-        if (!pool.is_confirmable_tx(link))
-            return { .position = history::unconfirmed_position };
-
-        if (!get_tx_fee(fee, link))
-            fee = history::missing_prevout;
-
         if (is_confirmed_all_prevouts(link))
             height = history::rooted_height;
     }
@@ -163,7 +209,7 @@ history CLASS::get_tx_history(hash_digest&& key, const tx_link& link,
             return {};
     }
 
-    return { { std::move(key), height }, fee, position };
+    return { { std::move(key), height }, history::missing_prevout, position };
 }
 
 TEMPLATE
@@ -209,22 +255,28 @@ TEMPLATE
 history CLASS::get_tx_unconfirmed_history(hash_digest&& key,
     const tx_link& link) const NOEXCEPT
 {
+    return get_tx_pooled_history(get_tx_pending_history(std::move(key), link),
+        link);
+}
+
+// protected
+TEMPLATE
+history CLASS::get_tx_pending_history(hash_digest&& key,
+    const tx_link& link) const NOEXCEPT
+{
     // history is invalid in default construction with position.
     if (link.is_terminal())
         return {};
 
     // Invalid with unconfirmed_position signals no fault.
-    if (!pool.is_confirmable_tx(link))
+    if (is_confirmed_tx(link))
         return { .position = history::unconfirmed_position };
-
-    uint64_t fee{};
-    if (!get_tx_fee(fee, link))
-        fee = history::missing_prevout;
 
     const auto height = is_confirmed_all_prevouts(link) ?
         history::rooted_height : history::unrooted_height;
 
-    return { { std::move(key), height }, fee, history::unconfirmed_position };
+    return { { std::move(key), height }, history::missing_prevout,
+        history::unconfirmed_position };
 }
 
 // get_spenders_history
@@ -232,24 +284,24 @@ history CLASS::get_tx_unconfirmed_history(hash_digest&& key,
 
 // server/electrum
 TEMPLATE
-histories CLASS::get_spenders_history(
+histories CLASS::get_spenders_history(tx_links& unconfirmed,
     const system::chain::point& prevout) const NOEXCEPT
 {
+    unconfirmed.clear();
     const auto ins = to_spenders(prevout);
     histories out{};
     out.reserve(ins.size());
     for (const auto& in: std::views::reverse(ins))
-        out.push_back(get_tx_history(to_input_tx(in)));
+    {
+        const auto link = to_input_tx(in);
+        out.push_back(get_tx_pending_history(get_tx_key(link), link, zero,
+            max_size_t));
 
-    history::filter_sort_and_dedup(out);
+        if (out.back().valid() && !out.back().confirmed())
+            unconfirmed.push_back(link.value);
+    }
+
     return out;
-}
-
-TEMPLATE
-histories CLASS::get_spenders_history(const hash_digest& key,
-    uint32_t index) const NOEXCEPT
-{
-    return get_spenders_history({ key , index });
 }
 
 // get_confirmed_touches
@@ -390,9 +442,20 @@ code CLASS::get_address_txs(const stopper& cancel, tx_links& out,
 
 // private/static
 TEMPLATE
+void CLASS::get_unconfirmed_txs(tx_links& out, const histories& pending,
+    const tx_links& txs) NOEXCEPT
+{
+    for (size_t index{}; index < pending.size(); ++index)
+        if (pending.at(index).valid() && !pending.at(index).confirmed())
+            out.push_back(txs.at(index));
+}
+
+// private/static
+TEMPLATE
 template <typename Functor>
 code CLASS::parallel_history_transform(const stopper& cancel, bool turbo,
-    histories& out, const tx_links& txs, Functor&& functor) NOEXCEPT
+    histories& out, const tx_links& txs, Functor&& functor,
+    bool filter) NOEXCEPT
 {
     const auto policy = poolstl::execution::par_if(turbo, parallel_floor);
     stopper fail{};
@@ -411,7 +474,9 @@ code CLASS::parallel_history_transform(const stopper& cancel, bool turbo,
     if (cancel)
         return error::query_canceled;
 
-    history::filter_sort_and_dedup(out);
+    if (filter)
+        history::filter_sort_and_dedup(out);
+
     return error::success;
 }
 

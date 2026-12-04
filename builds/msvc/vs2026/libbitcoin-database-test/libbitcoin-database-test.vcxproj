@@ -169,18 +169,19 @@
     <ClCompile Include="..\..\..\..\test\query\navigate\navigate_hashmap.cpp" />
     <ClCompile Include="..\..\..\..\test\query\navigate\navigate_natural.cpp" />
     <ClCompile Include="..\..\..\..\test\query\navigate\navigate_reverse.cpp" />
-    <ClCompile Include="..\..\..\..\test\query\pool\pool_confirmable.cpp" />
-    <ClCompile Include="..\..\..\..\test\query\pool\pool_coverage.cpp" />
-    <ClCompile Include="..\..\..\..\test\query\pool\pool_estimate.cpp" />
-    <ClCompile Include="..\..\..\..\test\query\pool\pool_index.cpp" />
-    <ClCompile Include="..\..\..\..\test\query\pool\pool_reader.cpp" />
-    <ClCompile Include="..\..\..\..\test\query\pool\pool_suffice.cpp" />
-    <ClCompile Include="..\..\..\..\test\query\pool\pool_template.cpp" />
-    <ClCompile Include="..\..\..\..\test\query\pool\pool_writer.cpp" />
     <ClCompile Include="..\..\..\..\test\query\properties_block.cpp" />
     <ClCompile Include="..\..\..\..\test\query\properties_tx.cpp" />
+    <ClCompile Include="..\..\..\..\test\query\rig_pool\rig_pool.cpp" />
     <ClCompile Include="..\..\..\..\test\query\sequences.cpp" />
     <ClCompile Include="..\..\..\..\test\query\sizes.cpp" />
+    <ClCompile Include="..\..\..\..\test\query\tx_pool\tx_pool_confirmable.cpp" />
+    <ClCompile Include="..\..\..\..\test\query\tx_pool\tx_pool_coverage.cpp" />
+    <ClCompile Include="..\..\..\..\test\query\tx_pool\tx_pool_estimate.cpp" />
+    <ClCompile Include="..\..\..\..\test\query\tx_pool\tx_pool_index.cpp" />
+    <ClCompile Include="..\..\..\..\test\query\tx_pool\tx_pool_reader.cpp" />
+    <ClCompile Include="..\..\..\..\test\query\tx_pool\tx_pool_suffice.cpp" />
+    <ClCompile Include="..\..\..\..\test\query\tx_pool\tx_pool_template.cpp" />
+    <ClCompile Include="..\..\..\..\test\query\tx_pool\tx_pool_writer.cpp" />
     <ClCompile Include="..\..\..\..\test\query\unspent.cpp" />
     <ClCompile Include="..\..\..\..\test\settings.cpp" />
     <ClCompile Include="..\..\..\..\test\store\store.cpp" />
@@ -214,6 +215,7 @@
       <ObjectFileName>$(IntDir)test_tables_caches_prevalid.obj</ObjectFileName>
     </ClCompile>
     <ClCompile Include="..\..\..\..\test\tables\caches\prevout.cpp" />
+    <ClCompile Include="..\..\..\..\test\tables\caches\rig.cpp" />
     <ClCompile Include="..\..\..\..\test\tables\caches\schnorr.cpp">
       <ObjectFileName>$(IntDir)test_tables_caches_schnorr.obj</ObjectFileName>
     </ClCompile>

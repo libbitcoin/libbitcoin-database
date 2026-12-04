@@ -154,24 +154,6 @@ bool CLASS::is_confirmed_spent(const output_link& link) const NOEXCEPT
         });
 }
 
-TEMPLATE
-bool CLASS::is_spent(const output_link& link) const NOEXCEPT
-{
-    return is_spent(get_outpoint(link).point());
-}
-
-TEMPLATE
-bool CLASS::is_spent(const point& prevout) const NOEXCEPT
-{
-    const auto ins = to_spenders(prevout);
-    return std::any_of(ins.cbegin(), ins.cend(), [&](const auto& in) NOEXCEPT
-    {
-        const auto state = pool.get_tx_state(to_input_tx(in));
-        return state == tx_state::confirmed ||
-            state == tx_state::confirmable;
-    });
-}
-
 } // namespace database
 } // namespace libbitcoin
 

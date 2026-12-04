@@ -81,6 +81,9 @@ code CLASS::close(const event_handler& handler) NOEXCEPT
     close(ec, pool_index, table_t::pool_index_table);
     close(ec, spends_index, table_t::spends_index_table);
     close(ec, wtxid, table_t::wtxid_table);
+    close(ec, rig, table_t::rig_table);
+    close(ec, worker, table_t::worker_table);
+    close(ec, share, table_t::share_table);
 
     close(ec, filter_bk, table_t::filter_bk_table);
     close(ec, filter_tx, table_t::filter_tx_table);

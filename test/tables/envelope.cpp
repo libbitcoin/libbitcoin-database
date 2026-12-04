@@ -52,7 +52,7 @@ BC_AUTO_TEST_CASE(envelope__serialized_size__default__expected)
 BC_AUTO_TEST_CASE(envelope__to_data__default__expected_version)
 {
     const envelope instance{};
-    BC_REQUIRE_EQUAL(instance.schema, system::config::version(4, 0, 36, 0));
+    BC_REQUIRE_EQUAL(instance.schema, system::config::version(4, 0, 37, 0));
     BC_REQUIRE_EQUAL(to_chunk(instance).front(), schema::version.front());
 }
 
@@ -453,6 +453,11 @@ BC_AUTO_TEST_CASE(envelope__migrate_step__4_0_31__stepwise_expected)
     // 4.0.35 -> 4.0.36 (four 19 byte deployments and four bits removed, one version added)
     BC_REQUIRE(envelope::migrate_step(data, configured));
     BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 36, 0));
+    BC_REQUIRE_EQUAL(data.size(), test::envelope_4_0_31.size() + 4u - 4u * 19u - 4u * 4u + 4u);
+
+    // 4.0.36 -> 4.0.37
+    BC_REQUIRE(envelope::migrate_step(data, configured));
+    BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 37, 0));
     BC_REQUIRE_EQUAL(data.size(), test::envelope_4_0_31.size() + 4u - 4u * 19u - 4u * 4u + 4u);
 
     // compiled

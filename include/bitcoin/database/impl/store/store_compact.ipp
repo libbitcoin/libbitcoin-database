@@ -26,7 +26,6 @@
 namespace libbitcoin {
 namespace database {
 
-// protected
 // Each kept record moves down to row of its rank, as do its
 // spends, over dropped records. Staged body is not rewritable,
 // so pool and spends bodies are mapped shared for move. Requires

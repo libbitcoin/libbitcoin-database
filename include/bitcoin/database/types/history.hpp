@@ -20,6 +20,7 @@
 #define LIBBITCOIN_DATABASE_TYPES_HISTORY_HPP
 
 #include <bitcoin/database/define.hpp>
+#include <bitcoin/database/types/pooled_tx.hpp>
 #include <bitcoin/database/types/type.hpp>
 
 namespace libbitcoin {
@@ -35,6 +36,10 @@ struct BCD_API history
 
     /// Filter out invalid history elements (txs) and sort.
     static void filter_sort_and_dedup(std::vector<history>& history) NOEXCEPT;
+
+    /// As above, unconfirmed elements first filtered by pool state, in order.
+    static bool filter_sort_and_dedup(std::vector<history>& history,
+        const tx_links& unconfirmed, const pool_states& states) NOEXCEPT;
 
     /// The tx is valid.
     bool valid() const NOEXCEPT;

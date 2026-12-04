@@ -21,7 +21,7 @@
 #include "../../mocks/chunk_store.hpp"
 #include "../../mocks/pooling.hpp"
 
-BC_FIXTURE_TEST_SUITE(query_pool_tests, test::directory_setup_fixture)
+BC_FIXTURE_TEST_SUITE(query_tx_pool_tests, test::directory_setup_fixture)
 
 using namespace system::chain;
 using test::block_limit;
@@ -36,7 +36,7 @@ using test::pool_populated;
 // get_pool_projection
 // ----------------------------------------------------------------------------
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_projection__empty__exhausted)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_projection__empty__exhausted)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -54,7 +54,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_projection__empty__exhausted)
     BC_REQUIRE(projection.exhausted);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_projection__chain_over_budget__block_each)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_projection__chain_over_budget__block_each)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -83,7 +83,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_projection__chain_over_budget__block_each
     BC_REQUIRE(projection.exhausted);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_projection__one_block_of_two__not_exhausted)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_projection__one_block_of_two__not_exhausted)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -106,7 +106,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_projection__one_block_of_two__not_exhaust
     BC_REQUIRE(!projection.exhausted);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_projection__after_template__continued)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_projection__after_template__continued)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -134,7 +134,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_projection__after_template__continued)
     BC_REQUIRE(projection.exhausted);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_projection__marks_of_other_rows__restarted)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_projection__marks_of_other_rows__restarted)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -163,7 +163,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_projection__marks_of_other_rows__restarte
 // get_pool_continuation
 // ----------------------------------------------------------------------------
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_continuation__more_blocks__continued)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_continuation__more_blocks__continued)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -190,7 +190,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_continuation__more_blocks__continued)
     BC_REQUIRE(projection.exhausted);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_continuation__later_row__left_out)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_continuation__later_row__left_out)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -220,7 +220,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_continuation__later_row__left_out)
     BC_REQUIRE(projection.exhausted);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_continuation__marks_over_rows__integrity)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_continuation__marks_over_rows__integrity)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -238,7 +238,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_continuation__marks_over_rows__integrity)
 // get_pool_arrivals
 // ----------------------------------------------------------------------------
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_arrivals__empty__empty_heights)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_arrivals__empty__empty_heights)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -258,7 +258,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_arrivals__empty__empty_heights)
     BC_REQUIRE(out[2].empty());
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_arrivals__two_heights__top_first)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_arrivals__two_heights__top_first)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -287,7 +287,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_arrivals__two_heights__top_first)
     BC_REQUIRE(out[2].empty());
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_arrivals__top_height__excluded)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_arrivals__top_height__excluded)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -312,7 +312,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_arrivals__top_height__excluded)
     BC_REQUIRE(out[1].empty());
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_arrivals__below_count__excluded)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_arrivals__below_count__excluded)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -336,7 +336,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_arrivals__below_count__excluded)
     BC_REQUIRE_EQUAL(out[0][0].rate, 36'000'000u / weight);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_arrivals__confirmed_rival__confirmed_only)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_arrivals__confirmed_rival__confirmed_only)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -361,7 +361,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_arrivals__confirmed_rival__confirmed_only
     BC_REQUIRE_EQUAL(out[0][0].rate, 6'000'000u / weight);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_arrivals__zero_count__empty)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_arrivals__zero_count__empty)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;

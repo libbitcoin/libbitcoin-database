@@ -98,7 +98,6 @@ include_bitcoin_database_HEADERS = \
     ${srcdir}/../../include/bitcoin/database/query.hpp \
     ${srcdir}/../../include/bitcoin/database/settings.hpp \
     ${srcdir}/../../include/bitcoin/database/store.hpp \
-    ${srcdir}/../../include/bitcoin/database/tx_pool.hpp \
     include/bitcoin/database/version.hpp
 
 include_bitcoin_database_filedir = \
@@ -216,19 +215,26 @@ include_bitcoin_database_impl_query_navigate_HEADERS = \
     ${srcdir}/../../include/bitcoin/database/impl/query/navigate/navigate_natural.ipp \
     ${srcdir}/../../include/bitcoin/database/impl/query/navigate/navigate_reverse.ipp
 
-include_bitcoin_database_impl_query_pooldir = \
-    ${includedir}/bitcoin/database/impl/query/pool
+include_bitcoin_database_impl_query_rig_pooldir = \
+    ${includedir}/bitcoin/database/impl/query/rig_pool
 
-include_bitcoin_database_impl_query_pool_HEADERS = \
-    ${srcdir}/../../include/bitcoin/database/impl/query/pool/pool_compact.ipp \
-    ${srcdir}/../../include/bitcoin/database/impl/query/pool/pool_confirmable.ipp \
-    ${srcdir}/../../include/bitcoin/database/impl/query/pool/pool_coverage.ipp \
-    ${srcdir}/../../include/bitcoin/database/impl/query/pool/pool_estimate.ipp \
-    ${srcdir}/../../include/bitcoin/database/impl/query/pool/pool_index.ipp \
-    ${srcdir}/../../include/bitcoin/database/impl/query/pool/pool_reader.ipp \
-    ${srcdir}/../../include/bitcoin/database/impl/query/pool/pool_suffice.ipp \
-    ${srcdir}/../../include/bitcoin/database/impl/query/pool/pool_template.ipp \
-    ${srcdir}/../../include/bitcoin/database/impl/query/pool/pool_writer.ipp
+include_bitcoin_database_impl_query_rig_pool_HEADERS = \
+    ${srcdir}/../../include/bitcoin/database/impl/query/rig_pool/rig_pool_reader.ipp \
+    ${srcdir}/../../include/bitcoin/database/impl/query/rig_pool/rig_pool_writer.ipp
+
+include_bitcoin_database_impl_query_tx_pooldir = \
+    ${includedir}/bitcoin/database/impl/query/tx_pool
+
+include_bitcoin_database_impl_query_tx_pool_HEADERS = \
+    ${srcdir}/../../include/bitcoin/database/impl/query/tx_pool/tx_pool_compact.ipp \
+    ${srcdir}/../../include/bitcoin/database/impl/query/tx_pool/tx_pool_confirmable.ipp \
+    ${srcdir}/../../include/bitcoin/database/impl/query/tx_pool/tx_pool_coverage.ipp \
+    ${srcdir}/../../include/bitcoin/database/impl/query/tx_pool/tx_pool_estimate.ipp \
+    ${srcdir}/../../include/bitcoin/database/impl/query/tx_pool/tx_pool_index.ipp \
+    ${srcdir}/../../include/bitcoin/database/impl/query/tx_pool/tx_pool_reader.ipp \
+    ${srcdir}/../../include/bitcoin/database/impl/query/tx_pool/tx_pool_suffice.ipp \
+    ${srcdir}/../../include/bitcoin/database/impl/query/tx_pool/tx_pool_template.ipp \
+    ${srcdir}/../../include/bitcoin/database/impl/query/tx_pool/tx_pool_writer.ipp
 
 include_bitcoin_database_impl_storedir = \
     ${includedir}/bitcoin/database/impl/store
@@ -319,6 +325,13 @@ include_bitcoin_database_primitives_HEADERS = \
     ${srcdir}/../../include/bitcoin/database/primitives/nomaps.hpp \
     ${srcdir}/../../include/bitcoin/database/primitives/primitives.hpp
 
+include_bitcoin_database_querydir = \
+    ${includedir}/bitcoin/database/query
+
+include_bitcoin_database_query_HEADERS = \
+    ${srcdir}/../../include/bitcoin/database/query/rig_pool.hpp \
+    ${srcdir}/../../include/bitcoin/database/query/tx_pool.hpp
+
 include_bitcoin_database_tablesdir = \
     ${includedir}/bitcoin/database/tables
 
@@ -352,6 +365,7 @@ include_bitcoin_database_tables_caches_HEADERS = \
     ${srcdir}/../../include/bitcoin/database/tables/caches/pool.hpp \
     ${srcdir}/../../include/bitcoin/database/tables/caches/prevalid.hpp \
     ${srcdir}/../../include/bitcoin/database/tables/caches/prevout.hpp \
+    ${srcdir}/../../include/bitcoin/database/tables/caches/rig.hpp \
     ${srcdir}/../../include/bitcoin/database/tables/caches/schnorr.hpp \
     ${srcdir}/../../include/bitcoin/database/tables/caches/silent.hpp \
     ${srcdir}/../../include/bitcoin/database/tables/caches/spends.hpp
@@ -506,14 +520,15 @@ test_libbitcoin_database_test_SOURCES = \
     ${srcdir}/../../test/query/navigate/navigate_hashmap.cpp \
     ${srcdir}/../../test/query/navigate/navigate_natural.cpp \
     ${srcdir}/../../test/query/navigate/navigate_reverse.cpp \
-    ${srcdir}/../../test/query/pool/pool_confirmable.cpp \
-    ${srcdir}/../../test/query/pool/pool_coverage.cpp \
-    ${srcdir}/../../test/query/pool/pool_estimate.cpp \
-    ${srcdir}/../../test/query/pool/pool_index.cpp \
-    ${srcdir}/../../test/query/pool/pool_reader.cpp \
-    ${srcdir}/../../test/query/pool/pool_suffice.cpp \
-    ${srcdir}/../../test/query/pool/pool_template.cpp \
-    ${srcdir}/../../test/query/pool/pool_writer.cpp \
+    ${srcdir}/../../test/query/rig_pool/rig_pool.cpp \
+    ${srcdir}/../../test/query/tx_pool/tx_pool_confirmable.cpp \
+    ${srcdir}/../../test/query/tx_pool/tx_pool_coverage.cpp \
+    ${srcdir}/../../test/query/tx_pool/tx_pool_estimate.cpp \
+    ${srcdir}/../../test/query/tx_pool/tx_pool_index.cpp \
+    ${srcdir}/../../test/query/tx_pool/tx_pool_reader.cpp \
+    ${srcdir}/../../test/query/tx_pool/tx_pool_suffice.cpp \
+    ${srcdir}/../../test/query/tx_pool/tx_pool_template.cpp \
+    ${srcdir}/../../test/query/tx_pool/tx_pool_writer.cpp \
     ${srcdir}/../../test/store/store.cpp \
     ${srcdir}/../../test/store/store_backup.cpp \
     ${srcdir}/../../test/store/store_close.cpp \
@@ -542,6 +557,7 @@ test_libbitcoin_database_test_SOURCES = \
     ${srcdir}/../../test/tables/caches/pool.cpp \
     ${srcdir}/../../test/tables/caches/prevalid.cpp \
     ${srcdir}/../../test/tables/caches/prevout.cpp \
+    ${srcdir}/../../test/tables/caches/rig.cpp \
     ${srcdir}/../../test/tables/caches/schnorr.cpp \
     ${srcdir}/../../test/tables/caches/spends.cpp \
     ${srcdir}/../../test/tables/indexes/duplicate.cpp \

@@ -109,6 +109,12 @@ BC_AUTO_TEST_CASE(settings__construct__default__expected)
     BC_REQUIRE_EQUAL(configuration.pool.rate, 1u);
     BC_REQUIRE_EQUAL(configuration.spends.size, 0u);
     BC_REQUIRE_EQUAL(configuration.spends.rate, 1u);
+    BC_REQUIRE_EQUAL(configuration.rig.size, 0u);
+    BC_REQUIRE_EQUAL(configuration.rig.rate, 1u);
+    BC_REQUIRE_EQUAL(configuration.worker.size, 0u);
+    BC_REQUIRE_EQUAL(configuration.worker.rate, 1u);
+    BC_REQUIRE_EQUAL(configuration.share.size, 0u);
+    BC_REQUIRE_EQUAL(configuration.share.rate, 1u);
 
     // Optionals.
     BC_REQUIRE_EQUAL(configuration.filter_bk.buckets, 0u);

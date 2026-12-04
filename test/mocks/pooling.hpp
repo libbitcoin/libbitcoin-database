@@ -69,6 +69,35 @@ uint32_t pool_cell(query_t& query, store_t& store,
 bool pool_candidate(system::chain::transaction_cptrs& out, query_t& query,
     const system::chain::transaction& tx) NOEXCEPT;
 
+/// Query of same name gathered, filtered by pool states of its pending txs.
+database::code get_history(query_t& query, const stopper& cancel,
+    database::height_link& cursor, database::histories& out,
+    const system::hash_digest& key, size_t limit=max_size_t,
+    bool turbo=false) NOEXCEPT;
+database::code get_unconfirmed_history(query_t& query,
+    const stopper& cancel, database::histories& out,
+    const system::hash_digest& key, size_t limit=max_size_t,
+    bool turbo=false) NOEXCEPT;
+database::histories get_spenders_history(query_t& query,
+    const system::chain::point& prevout) NOEXCEPT;
+database::histories get_spenders_history(query_t& query,
+    const system::hash_digest& key, uint32_t index) NOEXCEPT;
+database::code get_unspent(query_t& query, const stopper& cancel,
+    database::unspent_outputs& out, const system::hash_digest& key,
+    size_t limit, bool turbo=false) NOEXCEPT;
+database::code get_unconfirmed_unspent(query_t& query,
+    const stopper& cancel, database::unspent_outputs& out,
+    const system::hash_digest& key, size_t limit, bool turbo=false) NOEXCEPT;
+database::code get_address_outpoints(query_t& query,
+    const stopper& cancel, database::outpoints& out,
+    const system::hash_digest& key, size_t limit, bool turbo=false) NOEXCEPT;
+database::code get_unconfirmed_unspent_outpoints(query_t& query,
+    const stopper& cancel, database::outpoints& out,
+    const system::hash_digest& key, size_t limit, bool turbo=false) NOEXCEPT;
+bool get_silent_matches(query_t& query, database::silent_matches& out,
+    const stopper& cancel, const system::scan::batch::receiver& keys,
+    size_t first, size_t last, size_t start, size_t stop, bool time) NOEXCEPT;
+
 } // namespace test
 
 #endif

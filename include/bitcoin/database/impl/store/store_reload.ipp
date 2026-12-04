@@ -114,6 +114,12 @@ code CLASS::reload(const event_handler& handler) NOEXCEPT
     reload(ec, spends_body_, table_t::spends_body);
     reload(ec, wtxid_head_, table_t::wtxid_head);
     reload(ec, wtxid_body_, table_t::wtxid_body);
+    reload(ec, rig_head_, table_t::rig_head);
+    reload(ec, rig_body_, table_t::rig_body);
+    reload(ec, worker_head_, table_t::worker_head);
+    reload(ec, worker_body_, table_t::worker_body);
+    reload(ec, share_head_, table_t::share_head);
+    reload(ec, share_body_, table_t::share_body);
 
     reload(ec, filter_bk_head_, table_t::filter_bk_head);
     reload(ec, filter_bk_body_, table_t::filter_bk_body);

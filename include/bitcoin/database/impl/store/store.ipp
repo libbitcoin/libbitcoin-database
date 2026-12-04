@@ -129,6 +129,12 @@ CLASS::store(const settings& config) NOEXCEPT
     spends_index_head_(head(config.path / schema::dir::heads, schema::caches::spends), head_settings(config.spends, one, advice::sequential), sequential, !staged, shared),
     wtxid_head_(head(config.path / schema::dir::heads, schema::indexes::wtxid), head_settings(config.wtxid), random),
     wtxid_body_(body(config.path, schema::indexes::wtxid), body_settings(config, config.wtxid), sequential, staged),
+    rig_head_(head(config.path / schema::dir::heads, schema::caches::rig), head_settings(config.rig), sequential),
+    rig_body_(body(config.path, schema::caches::rig), body_settings(config, config.rig), sequential, !staged, shared),
+    worker_head_(head(config.path / schema::dir::heads, schema::caches::worker), head_settings(config.worker), sequential),
+    worker_body_(body(config.path, schema::caches::worker), body_settings(config, config.worker), sequential, !staged, shared),
+    share_head_(head(config.path / schema::dir::heads, schema::caches::share), head_settings(config.share), sequential),
+    share_body_(body(config.path, schema::caches::share), body_settings(config, config.share), sequential, staged),
 
     // Optionals.
     // ------------------------------------------------------------------------
@@ -184,6 +190,9 @@ CLASS::store(const settings& config) NOEXCEPT
     pool_index(pool_index_head_),
     spends_index(spends_index_head_),
     wtxid(wtxid_head_, wtxid_body_, config.wtxid.buckets, config.wtxid.expected_()),
+    rig(rig_head_, rig_body_),
+    worker(worker_head_, worker_body_),
+    share(share_head_, share_body_),
 
     filter_bk(filter_bk_head_, filter_bk_body_, config.filter_bk.buckets),
     filter_tx(filter_tx_head_, filter_tx_body_, config.filter_tx.buckets)
@@ -471,6 +480,12 @@ void CLASS::set_current(bool current) NOEXCEPT
     spends_index_head_.current(current);
     wtxid_head_.current(current);
     wtxid_body_.current(current);
+    rig_head_.current(current);
+    rig_body_.current(current);
+    worker_head_.current(current);
+    worker_body_.current(current);
+    share_head_.current(current);
+    share_body_.current(current);
     filter_bk_head_.current(current);
     filter_bk_body_.current(current);
     filter_tx_head_.current(current);

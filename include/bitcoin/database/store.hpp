@@ -79,6 +79,9 @@ public:
     /// Trim cache tables (from loaded, leaves loaded).
     code trim(const event_handler& handler) NOEXCEPT;
 
+    /// Compact pool tables (from loaded, leaves loaded).
+    code compact(const event_handler& handler) NOEXCEPT;
+
     /// Snapshot the set of tables (from loaded, leaves loaded).
     code snapshot(const event_handler& handler, bool trim=false) NOEXCEPT;
 
@@ -196,6 +199,7 @@ protected:
     code migrate_4_0_34_to_4_0_35(database::envelope& stored,
         const database::envelope& configured,
         const event_handler& handler) NOEXCEPT;
+    code migrate_4_0_36_to_4_0_37(const event_handler& handler) NOEXCEPT;
     code recreate_pool(database::envelope& stored,
         const database::envelope& configured,
         const event_handler& handler) NOEXCEPT;
@@ -241,8 +245,7 @@ protected:
 
     using retentions = std::vector<retention>;
 
-    /// Retain the pool records of txs that can yet confirm (open helpers).
-    code compact(const event_handler& handler) NOEXCEPT;
+    /// Retain the pool records of txs that can yet confirm (compact helpers).
     bool retain_pool(retentions& out) NOEXCEPT;
     bool retain_cells(retentions& out) NOEXCEPT;
     bool is_retained(bool& out, const tx_link& link,
@@ -375,6 +378,14 @@ protected:
     table::spends_index_storage<Storage> spends_index_head_;
     Storage<one> wtxid_head_;
     Storage<one> wtxid_body_;
+
+    // record nomaps (rig and worker bodies map shared, rewritten in place)
+    Storage<one> rig_head_;
+    Storage<one> rig_body_;
+    Storage<one> worker_head_;
+    Storage<one> worker_body_;
+    Storage<one> share_head_;
+    Storage<one> share_body_;
 
     /// Optionals.
     /// -----------------------------------------------------------------------
@@ -521,6 +532,9 @@ public:
     table::pool_index pool_index;
     table::spends_index spends_index;
     table::wtxid wtxid;
+    table::rig rig;
+    table::worker worker;
+    table::share share;
 
     /// Optionals.
     table::filter_bk filter_bk;

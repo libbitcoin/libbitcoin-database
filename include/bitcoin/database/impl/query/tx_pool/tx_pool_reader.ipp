@@ -16,8 +16,8 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-#ifndef LIBBITCOIN_DATABASE_QUERY_POOL_READER_IPP
-#define LIBBITCOIN_DATABASE_QUERY_POOL_READER_IPP
+#ifndef LIBBITCOIN_DATABASE_QUERY_TX_POOL_READER_IPP
+#define LIBBITCOIN_DATABASE_QUERY_TX_POOL_READER_IPP
 
 #include <bitcoin/database/define.hpp>
 
@@ -40,6 +40,7 @@ bool CLASS::enabled() const NOEXCEPT
 TEMPLATE
 tx_link CLASS::to_witness_tx(const hash_digest& key) const NOEXCEPT
 {
+    std::shared_lock lock{ compact_mutex_ };
     std::vector<table::pool::link> candidates{};
     for (auto it = store_.wtxid.it({ key }); it; ++it)
         candidates.push_back(*it);
@@ -61,6 +62,7 @@ bool CLASS::get_pooled_wtxid(hash_digest& out,
     if (!store_.pool.enabled())
         return false;
 
+    std::shared_lock lock{ compact_mutex_ };
     const auto fk = store_.pool.first(link);
     if (fk.is_terminal())
         return false;
@@ -72,7 +74,11 @@ bool CLASS::get_pooled_wtxid(hash_digest& out,
 TEMPLATE
 bool CLASS::is_pooled(const tx_link& link) const NOEXCEPT
 {
-    return store_.pool.enabled() && !store_.pool.first(link).is_terminal();
+    if (!store_.pool.enabled())
+        return false;
+
+    std::shared_lock lock{ compact_mutex_ };
+    return !store_.pool.first(link).is_terminal();
 }
 
 TEMPLATE
@@ -84,12 +90,33 @@ pool_link CLASS::to_pool_row(const tx_link& link) const NOEXCEPT
 TEMPLATE
 tx_state CLASS::get_tx_state(const tx_link& link) const NOEXCEPT
 {
-    using algorithm = system::pool::algorithm;
+    std::shared_lock lock{ compact_mutex_ };
+    return get_tx_state_(link);
+}
+
+TEMPLATE
+bool CLASS::is_confirmable_tx(const tx_link& link) const NOEXCEPT
+{
+    std::shared_lock lock{ compact_mutex_ };
+    return is_confirmable_tx_(link);
+}
+
+// protected
+TEMPLATE
+tx_state CLASS::get_tx_state_(const tx_link& link) const NOEXCEPT
+{
     if (query_.is_confirmed_tx(link))
         return tx_state::confirmed;
 
-    // A row is committed before it is indexed.
-    const auto row = to_pool_row(link);
+    return get_row_state(to_pool_row(link));
+}
+
+// protected
+// A row is committed before it is indexed.
+TEMPLATE
+tx_state CLASS::get_row_state(const pool_link& row) const NOEXCEPT
+{
+    using algorithm = system::pool::algorithm;
     const auto& index = store_.pool_index;
     if (row.is_terminal() || row.value >= index.count().value)
         return tx_state::unknown;
@@ -102,10 +129,101 @@ tx_state CLASS::get_tx_state(const tx_link& link) const NOEXCEPT
         tx_state::unknown;
 }
 
+// protected
 TEMPLATE
-bool CLASS::is_confirmable_tx(const tx_link& link) const NOEXCEPT
+bool CLASS::is_confirmable_tx_(const tx_link& link) const NOEXCEPT
 {
-    return get_tx_state(link) == tx_state::confirmable;
+    return get_tx_state_(link) == tx_state::confirmable;
+}
+
+TEMPLATE
+code CLASS::get_pool_states(pool_states& out,
+    const tx_links& links) const NOEXCEPT
+{
+    out.clear();
+    if (!store_.pool.enabled())
+        return error::success;
+
+    out.reserve(links.size());
+    for (const tx_link link: links)
+    {
+        const auto row = store_.pool.first(link);
+        if (row.is_terminal())
+            continue;
+
+        table::pool_total total{};
+        table::pool::record pooled{};
+        if (!store_.pool.totals.get(row, total) ||
+            !store_.pool.get(row, pooled))
+            return error::integrity;
+
+        out.insert_or_assign(link.value, pool_state
+        {
+            get_row_state(row), total.fee, pooled.time
+        });
+    }
+
+    return error::success;
+}
+
+TEMPLATE
+code CLASS::get_pool_entries(pool_entries& out,
+    const tx_links& links) const NOEXCEPT
+{
+    using namespace system;
+    using algorithm = system::pool::algorithm;
+    using link_t = algorithm::link_t;
+    out.clear();
+    if (!store_.pool.enabled())
+        return error::success;
+
+    pool_links rows{};
+    pool_entries entries{};
+    for (const tx_link link: links)
+    {
+        const auto row = store_.pool.first(link);
+        if (row.is_terminal())
+            continue;
+
+        rows.push_back(possible_narrow_cast<link_t>(row.value));
+        entries.push_back({ link.value, get_pooled_wtxid(row) });
+    }
+
+    pool_guards guards{};
+    algorithm::columns_t columns{};
+    if (!get_pool_columns(columns, guards))
+        return error::integrity;
+
+    pool_links relatives{};
+    out.reserve(rows.size());
+    for (size_t index{}; index < rows.size(); ++index)
+    {
+        const auto row = rows.at(index);
+        if (row >= columns.cells.size() ||
+            !algorithm::is_present(algorithm::from_column(columns.cells[row])))
+            continue;
+
+        table::pool::record pooled{};
+        if (!store_.pool.get(guards.pool, pool_link{ row }, pooled))
+            return error::integrity;
+
+        auto& entry = entries.at(index);
+        entry.totals = algorithm::from_column(columns.totals[row]);
+        entry.height = algorithm::from_column(columns.heights[row]);
+        entry.time = pooled.time;
+
+        get_related_rows(relatives, columns, row, true, false);
+        entry.parents = to_pool_txs(guards.pool, relatives);
+        get_related_rows(relatives, columns, row, false, false);
+        entry.children = to_pool_txs(guards.pool, relatives);
+        get_related_rows(relatives, columns, row, true, true);
+        entry.ancestors = get_row_totals(columns, row, relatives);
+        get_related_rows(relatives, columns, row, false, true);
+        entry.descendants = get_row_totals(columns, row, relatives);
+        out.push_back(std::move(entry));
+    }
+
+    return error::success;
 }
 
 TEMPLATE
@@ -114,6 +232,7 @@ bool CLASS::get_pooled_time(uint32_t& out, const tx_link& link) const NOEXCEPT
     if (!store_.pool.enabled())
         return false;
 
+    std::shared_lock lock{ compact_mutex_ };
     const auto fk = store_.pool.first(link);
     if (fk.is_terminal())
         return false;
@@ -134,6 +253,7 @@ code CLASS::get_pooled(pooled_tx& out, const tx_link& link,
     if (!store_.pool.enabled())
         return error::unvalidated;
 
+    std::shared_lock lock{ compact_mutex_ };
     const auto fk = store_.pool.first(link);
     if (fk.is_terminal())
         return error::unvalidated;
@@ -194,6 +314,7 @@ bool CLASS::get_pooled_totals(pool_totals& out,
     if (!store_.pool.enabled())
         return false;
 
+    std::shared_lock lock{ compact_mutex_ };
     const auto fk = store_.pool.first(link);
     if (fk.is_terminal())
         return false;
@@ -228,6 +349,7 @@ bool CLASS::get_pooled_fee(uint64_t& fee, size_t& weight, size_t& height,
     if (!store_.pool.enabled())
         return false;
 
+    std::shared_lock lock{ compact_mutex_ };
     const auto fk = store_.pool.first(link);
     if (fk.is_terminal())
         return false;

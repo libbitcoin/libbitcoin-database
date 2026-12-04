@@ -16,13 +16,26 @@
  * You should have received a copy of the GNU Affero General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-#ifndef LIBBITCOIN_DATABASE_QUERY_POOL_INDEX_IPP
-#define LIBBITCOIN_DATABASE_QUERY_POOL_INDEX_IPP
+#ifndef LIBBITCOIN_DATABASE_QUERY_TX_POOL_INDEX_IPP
+#define LIBBITCOIN_DATABASE_QUERY_TX_POOL_INDEX_IPP
 
 #include <bitcoin/database/define.hpp>
 
 namespace libbitcoin {
 namespace database {
+
+TEMPLATE
+code CLASS::compact(bool& deferred,
+    const typename Store::event_handler& handler) NOEXCEPT
+{
+    std::unique_lock lock{ compact_mutex_, std::try_to_lock };
+    deferred = !lock.owns_lock();
+    if (deferred)
+        return error::success;
+
+    const auto scope = store_.get_transactor();
+    return store_.compact(handler);
+}
 
 // Pool index rebuilt from compacted pool. Retained rows are confirmable, so
 // none has a stored cause of absence. Inputs follow row order, so row joins

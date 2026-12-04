@@ -77,6 +77,9 @@ code CLASS::dump(const path& folder,
     dump(ec, pool_index_head_, schema::caches::pool, table_t::pool_index_head);
     dump(ec, spends_index_head_, schema::caches::spends, table_t::spends_index_head);
     dump(ec, wtxid_head_, schema::indexes::wtxid, table_t::wtxid_head);
+    dump(ec, rig_head_, schema::caches::rig, table_t::rig_head);
+    dump(ec, worker_head_, schema::caches::worker, table_t::worker_head);
+    dump(ec, share_head_, schema::caches::share, table_t::share_head);
 
     dump(ec, filter_bk_head_, schema::optionals::filter_bk, table_t::filter_bk_head);
     dump(ec, filter_tx_head_, schema::optionals::filter_tx, table_t::filter_tx_head);

@@ -193,6 +193,9 @@ code CLASS::restore(const event_handler& handler) NOEXCEPT
         dropped(ec, pool_index, table_t::pool_index_table);
         dropped(ec, spends_index, table_t::spends_index_table);
         dropped(ec, wtxid, table_t::wtxid_table);
+        dropped(ec, rig, table_t::rig_table);
+        dropped(ec, worker, table_t::worker_table);
+        dropped(ec, share, table_t::share_table);
 
         // Dropped pool has no top.
         if (!ec && !set_pool_top(header_link::terminal))
