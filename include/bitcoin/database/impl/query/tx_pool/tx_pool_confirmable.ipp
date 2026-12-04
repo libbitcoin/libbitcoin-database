@@ -190,7 +190,8 @@ code CLASS::get_confirmable_fees(fee_rates& out) const NOEXCEPT
 // spends none.
 TEMPLATE
 code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
-    const pool_receipts& receipts, size_t maximum_outcomes) const NOEXCEPT
+    size_t& txs, const pool_receipts& receipts,
+    size_t maximum_outcomes) const NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
@@ -199,6 +200,7 @@ code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
     constexpr auto none = algorithm::none;
     worst = {};
     best = {};
+    txs = {};
     if (!store_.pool.enabled())
         return error::success;
 
@@ -239,6 +241,7 @@ code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
 
     struct item { link_t row; bool pooled; uint64_t value; pool_links spenders; };
     std::map<link_t, std::vector<item>> components{};
+    std::vector<pool_link::integer> counted{};
     for (const auto& receipt: receipts)
     {
         link_t label{};
@@ -247,6 +250,9 @@ code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
         const auto row = pooled ? to_row(receipt.tx) : pool_link::terminal;
         if (pooled && !present(label, labeled, row))
             continue;
+
+        if (pooled)
+            counted.push_back(row);
 
         auto spent = false;
         auto component = labeled ? label : none;
@@ -265,6 +271,7 @@ code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
                 continue;
 
             spent = true;
+            counted.push_back(from);
             if (!labeled)
                 continue;
 
@@ -290,6 +297,10 @@ code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
             spend(best, receipt.value);
         }
     }
+
+    std::sort(counted.begin(), counted.end());
+    counted.erase(std::unique(counted.begin(), counted.end()), counted.end());
+    txs = counted.size();
 
     std::vector<mask_t> outcomes{};
     const algorithm::graph_t graph{ columns };

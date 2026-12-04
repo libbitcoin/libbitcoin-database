@@ -108,9 +108,11 @@ public:
     /// Confirmable fee rate tuples, in pool order (requires pool).
     code get_confirmable_fees(fee_rates& out) const NOEXCEPT;
 
-    /// Totals of receipts, in conflict outcomes of least and greatest value.
+    /// Totals of receipts, in conflict outcomes of least and greatest value,
+    /// and count of confirmable txs among the receipts and their spenders.
     code get_unconfirmed_totals(address_totals& worst, address_totals& best,
-        const pool_receipts& receipts, size_t maximum_outcomes) const NOEXCEPT;
+        size_t& txs, const pool_receipts& receipts,
+        size_t maximum_outcomes) const NOEXCEPT;
 
     /// Pooled txs of block template within budget, leaves at cutoff rate.
     code get_pool_template(pool_template& out, pool_projection& projection,
