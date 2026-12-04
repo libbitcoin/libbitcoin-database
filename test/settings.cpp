@@ -303,4 +303,21 @@ BC_AUTO_TEST_CASE(settings__construct__testnet5__expected)
     BC_REQUIRE_EQUAL(configuration.turbo, true);
 }
 
+BC_AUTO_TEST_CASE(settings__construct__default__pool_expected)
+{
+    const settings configuration{};
+    BC_REQUIRE_EQUAL(configuration.cutoff_rate, 0.0);
+    BC_REQUIRE_EQUAL(configuration.cutoff_rate_(), 0u);
+    BC_REQUIRE_EQUAL(configuration.maximum_outcomes, 1'024u);
+    BC_REQUIRE_EQUAL(configuration.bytes_per_sigop, 20u);
+    BC_REQUIRE_EQUAL(configuration.maximum_chunk_depth, 25u);
+}
+
+BC_AUTO_TEST_CASE(settings__cutoff_rate__configured__satoshis_per_vkb)
+{
+    settings configuration{};
+    configuration.cutoff_rate = 0.0001;
+    BC_REQUIRE_EQUAL(configuration.cutoff_rate_(), 10'000u);
+}
+
 BC_AUTO_TEST_SUITE_END()

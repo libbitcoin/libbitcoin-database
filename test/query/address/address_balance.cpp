@@ -115,6 +115,7 @@ BC_AUTO_TEST_CASE(query_address__get_address_totals__confirmed_blocks__expected)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 8;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
@@ -127,7 +128,9 @@ BC_AUTO_TEST_CASE(query_address__get_address_totals__confirmed_blocks__expected)
     address_totals best{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::block1a_address0, max_size_t));
     size_t txs{};
-    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, txs, receipts, 8u));
+    size_t count{};
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(worst, count, txs, receipts, pool_outcome::pessimistic));
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(best, count, txs, receipts, pool_outcome::optimistic));
     BC_REQUIRE_EQUAL(confirmed.funded_count, 4u);
     BC_REQUIRE_EQUAL(confirmed.funded_value, 0x18u + 0x81u + 0x81u + 0x83u);
     BC_REQUIRE_EQUAL(confirmed.spent_count, 1u);
@@ -141,6 +144,7 @@ BC_AUTO_TEST_CASE(query_address__get_address_totals__unconfirmed_blocks__expecte
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 8;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
@@ -153,7 +157,9 @@ BC_AUTO_TEST_CASE(query_address__get_address_totals__unconfirmed_blocks__expecte
     address_totals best{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::block1a_address0, max_size_t));
     size_t txs{};
-    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, txs, receipts, 8u));
+    size_t count{};
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(worst, count, txs, receipts, pool_outcome::pessimistic));
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(best, count, txs, receipts, pool_outcome::optimistic));
     BC_REQUIRE_EQUAL(confirmed.funded_count, 0u);
     BC_REQUIRE_EQUAL(confirmed.spent_count, 0u);
     BC_REQUIRE_EQUAL(best.funded_count, 0u);
@@ -164,6 +170,7 @@ BC_AUTO_TEST_CASE(query_address__get_address_totals__confirmable__unconfirmed)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 8;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
@@ -182,7 +189,9 @@ BC_AUTO_TEST_CASE(query_address__get_address_totals__confirmable__unconfirmed)
     address_totals best{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
     size_t txs{};
-    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, txs, receipts, 8u));
+    size_t count{};
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(worst, count, txs, receipts, pool_outcome::pessimistic));
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(best, count, txs, receipts, pool_outcome::optimistic));
     BC_REQUIRE_EQUAL(confirmed.funded_count, 0u);
     BC_REQUIRE_EQUAL(worst.funded_count, 2u);
     BC_REQUIRE_EQUAL(worst.funded_value, 3u);
@@ -194,6 +203,7 @@ BC_AUTO_TEST_CASE(query_address__get_address_totals__confirmed_spent_by_confirma
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 8;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
@@ -212,7 +222,9 @@ BC_AUTO_TEST_CASE(query_address__get_address_totals__confirmed_spent_by_confirma
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
     size_t txs{};
-    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, txs, receipts, 8u));
+    size_t count{};
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(worst, count, txs, receipts, pool_outcome::pessimistic));
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(best, count, txs, receipts, pool_outcome::optimistic));
     BC_REQUIRE_EQUAL(confirmed.funded_value, 3u);
     BC_REQUIRE_EQUAL(confirmed.spent_count, 0u);
     BC_REQUIRE_EQUAL(worst.funded_count, 1u);
@@ -225,6 +237,7 @@ BC_AUTO_TEST_CASE(query_address__get_address_totals__unconfirmable__confirmed_on
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 8;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
@@ -244,7 +257,9 @@ BC_AUTO_TEST_CASE(query_address__get_address_totals__unconfirmable__confirmed_on
     address_totals best{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
     size_t txs{};
-    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, txs, receipts, 8u));
+    size_t count{};
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(worst, count, txs, receipts, pool_outcome::pessimistic));
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(best, count, txs, receipts, pool_outcome::optimistic));
     BC_REQUIRE_EQUAL(confirmed.funded_count, 1u);
     BC_REQUIRE_EQUAL(confirmed.funded_value, 3u);
     BC_REQUIRE_EQUAL(confirmed.spent_count, 0u);
@@ -300,6 +315,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__spent_parent__funded_an
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 8;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
@@ -318,7 +334,9 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__spent_parent__funded_an
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
     size_t txs{};
-    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, txs, receipts, 8u));
+    size_t count{};
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(worst, count, txs, receipts, pool_outcome::pessimistic));
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(best, count, txs, receipts, pool_outcome::optimistic));
     BC_REQUIRE_EQUAL(receipts.size(), 2u);
     BC_REQUIRE_EQUAL(worst.funded_value, 3u);
     BC_REQUIRE_EQUAL(worst.spent_value, 2u);
@@ -331,6 +349,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__rivals__least_and_great
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 8;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
@@ -349,7 +368,9 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__rivals__least_and_great
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
     size_t txs{};
-    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, txs, receipts, 8u));
+    size_t count{};
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(worst, count, txs, receipts, pool_outcome::pessimistic));
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(best, count, txs, receipts, pool_outcome::optimistic));
     BC_REQUIRE_EQUAL(receipts.size(), 2u);
     BC_REQUIRE_EQUAL(worst.funded_value, 3u);
     BC_REQUIRE_EQUAL(worst.spent_value, 0u);
@@ -362,6 +383,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__rivals_over_limit__none
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 1;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
@@ -380,7 +402,9 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__rivals_over_limit__none
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
     size_t txs{};
-    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, txs, receipts, 1u));
+    size_t count{};
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(worst, count, txs, receipts, pool_outcome::pessimistic));
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(best, count, txs, receipts, pool_outcome::optimistic));
     BC_REQUIRE_EQUAL(worst.funded_value, 0u);
     BC_REQUIRE_EQUAL(worst.spent_value, 0u);
     BC_REQUIRE_EQUAL(best.funded_value, 8u);
@@ -391,6 +415,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__confirmed_spent_over_li
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 1;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
@@ -411,7 +436,9 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__confirmed_spent_over_li
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
     size_t txs{};
-    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, txs, receipts, 1u));
+    size_t count{};
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(worst, count, txs, receipts, pool_outcome::pessimistic));
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(best, count, txs, receipts, pool_outcome::optimistic));
     BC_REQUIRE_EQUAL(receipts.size(), 2u);
     BC_REQUIRE_EQUAL(confirmed.funded_value, 4u);
     BC_REQUIRE_EQUAL(worst.funded_value, 0u);
@@ -425,6 +452,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__rival_with_child__least
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 8;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
@@ -445,7 +473,9 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__rival_with_child__least
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
     size_t txs{};
-    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, txs, receipts, 8u));
+    size_t count{};
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(worst, count, txs, receipts, pool_outcome::pessimistic));
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(best, count, txs, receipts, pool_outcome::optimistic));
     BC_REQUIRE_EQUAL(receipts.size(), 3u);
     BC_REQUIRE_EQUAL(worst.funded_value, 6u);
     BC_REQUIRE_EQUAL(worst.spent_value, 5u);
@@ -457,6 +487,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__rival_spenders__least_a
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 8;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
@@ -477,12 +508,217 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__rival_spenders__least_a
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
     size_t txs{};
-    BC_REQUIRE(!query.pool.get_unconfirmed_totals(worst, best, txs, receipts, 8u));
+    size_t count{};
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(worst, count, txs, receipts, pool_outcome::pessimistic));
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(best, count, txs, receipts, pool_outcome::optimistic));
     BC_REQUIRE_EQUAL(receipts.size(), 2u);
     BC_REQUIRE_EQUAL(worst.funded_value, 4u);
     BC_REQUIRE_EQUAL(worst.spent_value, 4u);
     BC_REQUIRE_EQUAL(best.funded_value, 6u);
     BC_REQUIRE_EQUAL(best.spent_value, 4u);
+}
+
+BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__rivals_pessimistic__one_counted)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 8;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto low = test::to_pay(test::genesis_coinbase(), 3u);
+    const auto high = test::to_pay(test::genesis_coinbase(), 5u);
+    BC_REQUIRE(test::archive_pool(query, low));
+    BC_REQUIRE(test::archive_pool(query, high));
+
+    size_t txs{};
+    size_t confirmable{};
+    address_totals out{};
+    address_totals confirmed{};
+    pool_receipts receipts{};
+    const std::atomic_bool cancel{};
+    BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(out, txs, confirmable, receipts, pool_outcome::pessimistic));
+    BC_REQUIRE_EQUAL(confirmable, 2u);
+    BC_REQUIRE_EQUAL(out.funded_count, 1u);
+    BC_REQUIRE_EQUAL(out.funded_value, 3u);
+    BC_REQUIRE_EQUAL(txs, 1u);
+}
+
+BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__paying_rival_higher_fee_expected__funded)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 8;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto paid = test::to_pay(test::genesis_coinbase(), 4'999'990'000);
+    const auto away = test::to_spend(test::genesis_coinbase(), 4'999'999'000);
+    BC_REQUIRE(test::pool_populated(query, paid));
+    BC_REQUIRE(test::pool_populated(query, away));
+
+    size_t txs{};
+    size_t confirmable{};
+    address_totals out{};
+    address_totals confirmed{};
+    pool_receipts receipts{};
+    const std::atomic_bool cancel{};
+    BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(out, txs, confirmable, receipts, pool_outcome::expected));
+    BC_REQUIRE_EQUAL(confirmable, 1u);
+    BC_REQUIRE_EQUAL(out.funded_count, 1u);
+    BC_REQUIRE_EQUAL(out.funded_value, 4'999'990'000u);
+    BC_REQUIRE_EQUAL(txs, 1u);
+}
+
+BC_AUTO_TEST_CASE(query_address__get_unconfirmed_totals__paying_rival_lower_fee_expected__not_funded)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 8;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto paid = test::to_pay(test::genesis_coinbase(), 4'999'999'000);
+    const auto away = test::to_spend(test::genesis_coinbase(), 4'999'990'000);
+    BC_REQUIRE(test::pool_populated(query, paid));
+    BC_REQUIRE(test::pool_populated(query, away));
+
+    size_t txs{};
+    size_t confirmable{};
+    address_totals out{};
+    address_totals confirmed{};
+    pool_receipts receipts{};
+    const std::atomic_bool cancel{};
+    BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
+    BC_REQUIRE(query.pool.get_unconfirmed_totals(out, txs, confirmable, receipts, pool_outcome::expected));
+    BC_REQUIRE_EQUAL(confirmable, 1u);
+    BC_REQUIRE_EQUAL(out.funded_count, 0u);
+    BC_REQUIRE_EQUAL(out.funded_value, 0u);
+    BC_REQUIRE_EQUAL(txs, 0u);
+}
+
+// get_unconfirmed_states
+
+BC_AUTO_TEST_CASE(query_address__get_unconfirmed_states__rivals_pessimistic__least_confirmable)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 8;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto low = test::to_pay(test::genesis_coinbase(), 3u);
+    const auto high = test::to_pay(test::genesis_coinbase(), 5u);
+    BC_REQUIRE(test::archive_pool(query, low));
+    BC_REQUIRE(test::archive_pool(query, high));
+
+    pool_states out{};
+    address_totals confirmed{};
+    pool_receipts receipts{};
+    const std::atomic_bool cancel{};
+    const auto low_link = query.to_tx(low.hash(false));
+    const auto high_link = query.to_tx(high.hash(false));
+    BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
+    BC_REQUIRE(query.pool.get_unconfirmed_states(out, { low_link.value, high_link.value }, receipts, pool_outcome::pessimistic));
+    BC_REQUIRE(out.at(low_link.value).state == tx_state::confirmable);
+    BC_REQUIRE(out.at(high_link.value).state == tx_state::unconfirmable);
+}
+
+BC_AUTO_TEST_CASE(query_address__get_unconfirmed_states__rivals_optimistic__greatest_confirmable)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 8;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto low = test::to_pay(test::genesis_coinbase(), 3u);
+    const auto high = test::to_pay(test::genesis_coinbase(), 5u);
+    BC_REQUIRE(test::archive_pool(query, low));
+    BC_REQUIRE(test::archive_pool(query, high));
+
+    pool_states out{};
+    address_totals confirmed{};
+    pool_receipts receipts{};
+    const std::atomic_bool cancel{};
+    const auto low_link = query.to_tx(low.hash(false));
+    const auto high_link = query.to_tx(high.hash(false));
+    BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
+    BC_REQUIRE(query.pool.get_unconfirmed_states(out, { low_link.value, high_link.value }, receipts, pool_outcome::optimistic));
+    BC_REQUIRE(out.at(low_link.value).state == tx_state::unconfirmable);
+    BC_REQUIRE(out.at(high_link.value).state == tx_state::confirmable);
+}
+
+BC_AUTO_TEST_CASE(query_address__get_unconfirmed_states__rivals_pessimistic_over_limit__one_confirmable)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 1;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto low = test::to_pay(test::genesis_coinbase(), 3u);
+    const auto high = test::to_pay(test::genesis_coinbase(), 5u);
+    BC_REQUIRE(test::archive_pool(query, low));
+    BC_REQUIRE(test::archive_pool(query, high));
+
+    pool_states out{};
+    address_totals confirmed{};
+    pool_receipts receipts{};
+    const std::atomic_bool cancel{};
+    const auto low_link = query.to_tx(low.hash(false));
+    const auto high_link = query.to_tx(high.hash(false));
+    BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
+    BC_REQUIRE(query.pool.get_unconfirmed_states(out, { low_link.value, high_link.value }, receipts, pool_outcome::pessimistic));
+    BC_REQUIRE((out.at(low_link.value).state == tx_state::confirmable) != (out.at(high_link.value).state == tx_state::confirmable));
+}
+
+BC_AUTO_TEST_CASE(query_address__get_unconfirmed_states__rivals_expected__higher_fee_confirmable)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 8;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto low = test::to_pay(test::genesis_coinbase(), 4'999'990'000);
+    const auto high = test::to_pay(test::genesis_coinbase(), 4'999'999'000);
+    BC_REQUIRE(test::pool_populated(query, low));
+    BC_REQUIRE(test::pool_populated(query, high));
+
+    pool_states out{};
+    address_totals confirmed{};
+    pool_receipts receipts{};
+    const std::atomic_bool cancel{};
+    const auto low_link = query.to_tx(low.hash(false));
+    const auto high_link = query.to_tx(high.hash(false));
+    BC_REQUIRE(!query.get_address_totals(cancel, confirmed, receipts, test::pay_address(), max_size_t));
+    BC_REQUIRE(query.pool.get_unconfirmed_states(out, { low_link.value, high_link.value }, receipts, pool_outcome::expected));
+    BC_REQUIRE(out.at(low_link.value).state == tx_state::confirmable);
+    BC_REQUIRE(out.at(high_link.value).state == tx_state::unconfirmable);
 }
 
 BC_AUTO_TEST_SUITE_END()

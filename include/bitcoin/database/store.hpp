@@ -112,6 +112,18 @@ public:
     /// Depth of electrum merkle tree interval caching upon store creation.
     uint8_t interval_depth() const NOEXCEPT;
 
+    /// Fee rate on space when resolving pool conflicts (satoshis per vkb).
+    uint64_t cutoff_rate() const NOEXCEPT;
+
+    /// Maximum pool conflict outcomes enumerated for a component.
+    size_t maximum_outcomes() const NOEXCEPT;
+
+    /// Virtual bytes charged per signature operation of a pooled tx.
+    uint32_t bytes_per_sigop() const NOEXCEPT;
+
+    /// Maximum ancestor depth of a block template chunk.
+    size_t maximum_chunk_depth() const NOEXCEPT;
+
     /// Settings envelope stored at store creation.
     const database::envelope& get_envelope() const NOEXCEPT;
 

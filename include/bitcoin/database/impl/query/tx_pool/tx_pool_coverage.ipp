@@ -29,8 +29,7 @@ TEMPLATE
 code CLASS::get_pool_coverage(bool& out,
     const system::chain::transaction_cptrs& txs,
     const std::vector<bool>& stored, const context& ctx, uint64_t rate,
-    uint32_t bytes_per_sigop, const pool_totals& limit,
-    size_t maximum_outcomes) const NOEXCEPT
+    const pool_totals& limit) const NOEXCEPT
 {
     out = false;
     if (!store_.pool.enabled())
@@ -42,11 +41,10 @@ code CLASS::get_pool_coverage(bool& out,
     pool_graph graph{};
     for (size_t index{}; index < txs.size(); ++index)
         if (!stored.at(index))
-            if (const auto ec = get_pool_candidate(graph, *txs.at(index), ctx))
-                return ec;
+            if (!get_pool_candidate(graph, *txs.at(index), ctx))
+                return error::integrity;
 
-    return get_pool_coverage(out, graph, zero, rate, bytes_per_sigop, limit,
-        maximum_outcomes);
+    return get_pool_coverage(out, graph, zero, rate, limit);
 }
 
 // Candidates are rows and inputs numbered from table counts. Parent among
@@ -54,7 +52,7 @@ code CLASS::get_pool_coverage(bool& out,
 // none. Input joins ring of a pooled spender of its point by a bridge from that
 // input, or a ring of candidate spenders if there is none.
 TEMPLATE
-code CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
+bool CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
     const context& ctx) const NOEXCEPT
 {
     using namespace system;
@@ -93,7 +91,7 @@ code CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
         pool_guards guards{};
         algorithm::columns_t table{};
         if (!get_pool_columns(table, guards))
-            return error::integrity;
+            return false;
 
         if (out.candidates.empty())
         {
@@ -115,7 +113,7 @@ code CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
             }
 
             if (!get_pooled_spender(spent.mate, guards.pool, spent.spenders))
-                return error::integrity;
+                return false;
         }
     }
 
@@ -195,13 +193,12 @@ code CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
 
     out.graph.children = out.child_bridges;
     out.graph.rivals = out.rival_bridges;
-    return error::success;
+    return true;
 }
 
 TEMPLATE
-code CLASS::get_pool_coverage(bool& out, const pool_graph& graph,
-    size_t first, uint64_t rate, uint32_t bytes_per_sigop,
-    const pool_totals& limit, size_t maximum_outcomes) const NOEXCEPT
+code CLASS::get_pool_coverage(bool& out, const pool_graph& graph, size_t first,
+    uint64_t rate, const pool_totals& limit) const NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
@@ -270,13 +267,14 @@ code CLASS::get_pool_coverage(bool& out, const pool_graph& graph,
             return error::pool_limit;
 
         std::vector<mask_t> masks{};
-        algorithm::leaves(masks, component, g, maximum_outcomes, rate,
-            bytes_per_sigop);
+        algorithm::leaves(masks, component, g, store_.maximum_outcomes(), rate,
+            store_.bytes_per_sigop());
         if (masks.empty())
             return error::pool_limit;
 
         const auto best = algorithm::evaluate(masks, component, g);
-        const auto weight = algorithm::chargeable(component, g, bytes_per_sigop);
+        const auto weight = algorithm::chargeable(component, g,
+            store_.bytes_per_sigop());
         each = each && algorithm::covered(best, weight, rate);
         components.push_back(component);
     }
@@ -285,7 +283,8 @@ code CLASS::get_pool_coverage(bool& out, const pool_graph& graph,
     // family within a block, beyond which each component pays its own.
     uint64_t fee{}, weight{};
     const auto bounded = algorithm::family(fee, weight, g, measured,
-        limit.weight, rate, bytes_per_sigop, maximum_outcomes);
+        limit.weight, rate, store_.bytes_per_sigop(),
+        store_.maximum_outcomes());
 
     out = bounded ? algorithm::covered(fee, weight, rate) : each;
 
@@ -293,9 +292,8 @@ code CLASS::get_pool_coverage(bool& out, const pool_graph& graph,
 }
 
 TEMPLATE
-code CLASS::get_pool_limit(pool_limit& out, const pool_graph& graph,
-    size_t first, const pool_totals& limit,
-    size_t maximum_outcomes) const NOEXCEPT
+bool CLASS::get_pool_limit(pool_limit& out, const pool_graph& graph,
+    size_t first, const pool_totals& limit) const NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
@@ -306,7 +304,7 @@ code CLASS::get_pool_limit(pool_limit& out, const pool_graph& graph,
         pool_guards guards{};
         auto g = graph.graph;
         if (!get_pool_columns(g.table, guards))
-            return error::integrity;
+            return false;
 
         for (auto at = first; at < graph.candidates.size(); ++at)
         {
@@ -320,7 +318,7 @@ code CLASS::get_pool_limit(pool_limit& out, const pool_graph& graph,
             else if (is_nonzero(component.contests) &&
                 !algorithm::ancestry(sum, g, component, limit))
                 failed = check::ancestry;
-            else if (is_zero(maximum_outcomes))
+            else if (is_zero(store_.maximum_outcomes()))
                 failed = check::outcomes;
 
             if (failed == check::none)
@@ -346,7 +344,7 @@ code CLASS::get_pool_limit(pool_limit& out, const pool_graph& graph,
             get_pooled_wtxid(pool_link{ row }) : hash_digest{});
     }
 
-    return error::success;
+    return true;
 }
 
 } // namespace database

@@ -62,7 +62,6 @@ public:
     using short_id = system::chain::short_id::integer;
     using pool_totals = system::pool::algorithm::totals_t;
     using pool_projection = system::pool::algorithm::projection_t;
-    using pool_links = std::vector<system::pool::algorithm::link_t>;
     using pool_arrivals = std::vector<system::pool::algorithm::takes_t>;
     using ec_compresseds = system::ec_compresseds;
     using ec_compressed = system::ec_compressed;
@@ -729,7 +728,7 @@ public:
 
     /// Pooled tx links by compact block short id (masked siphash of wtxid),
     /// terminal where not pooled or ambiguous.
-    code get_compact_links(tx_links& out,
+    bool get_compact_links(tx_links& out,
         const std::vector<short_id>& short_ids,
         const system::siphash_key& key) const NOEXCEPT;
 

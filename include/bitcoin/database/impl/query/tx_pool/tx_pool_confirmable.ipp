@@ -25,107 +25,114 @@ namespace libbitcoin {
 namespace database {
 
 TEMPLATE
-tx_links CLASS::to_confirmable_parents(const tx_link& link) const NOEXCEPT
+bool CLASS::get_confirmable_parents(tx_links& out, const tx_link& link,
+    bool conflicts) const NOEXCEPT
 {
-    return to_confirmable_relatives(link, true, false);
+    return get_confirmable_relatives(out, link, true, false, conflicts);
 }
 
 TEMPLATE
-tx_links CLASS::to_confirmable_children(const tx_link& link) const NOEXCEPT
+bool CLASS::get_confirmable_children(tx_links& out, const tx_link& link,
+    bool conflicts) const NOEXCEPT
 {
-    return to_confirmable_relatives(link, false, false);
+    return get_confirmable_relatives(out, link, false, false, conflicts);
 }
 
 TEMPLATE
-tx_links CLASS::to_confirmable_ancestors(const tx_link& link) const NOEXCEPT
+bool CLASS::get_confirmable_ancestors(tx_links& out, const tx_link& link,
+    bool conflicts) const NOEXCEPT
 {
-    return to_confirmable_relatives(link, true, true);
+    return get_confirmable_relatives(out, link, true, true, conflicts);
 }
 
 TEMPLATE
-tx_links CLASS::to_confirmable_descendants(const tx_link& link) const NOEXCEPT
+bool CLASS::get_confirmable_descendants(tx_links& out, const tx_link& link,
+    bool conflicts) const NOEXCEPT
 {
-    return to_confirmable_relatives(link, false, true);
+    return get_confirmable_relatives(out, link, false, true, conflicts);
 }
 
 TEMPLATE
-bool CLASS::get_ancestor_totals(fee_totals& out,
-    const tx_link& link) const NOEXCEPT
+bool CLASS::get_ancestor_totals(fee_totals& out, const tx_link& link,
+    bool conflicts) const NOEXCEPT
 {
-    return get_confirmable_totals(out, link, true);
+    return get_confirmable_totals(out, link, true, conflicts);
 }
 
 TEMPLATE
-bool CLASS::get_descendant_totals(fee_totals& out,
-    const tx_link& link) const NOEXCEPT
+bool CLASS::get_descendant_totals(fee_totals& out, const tx_link& link,
+    bool conflicts) const NOEXCEPT
 {
-    return get_confirmable_totals(out, link, false);
+    return get_confirmable_totals(out, link, false, conflicts);
 }
 
 TEMPLATE
-code CLASS::get_confirmable_txs(tx_links& out) const NOEXCEPT
+bool CLASS::get_confirmable_txs(tx_links& out, bool conflicts) const NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
     using link_t = algorithm::link_t;
     out.clear();
     if (!store_.pool.enabled())
-        return error::success;
+        return true;
 
     pool_guards guards{};
     algorithm::columns_t columns{};
     if (!get_pool_columns(columns, guards))
-        return error::integrity;
+        return false;
 
-    const auto rows = possible_narrow_cast<link_t>(columns.cells.size());
+    const auto marks = get_pool_marks(columns, conflicts);
+
+    const auto rows = possible_narrow_cast<link_t>(marks.size());
     for (link_t row{}; row < rows; ++row)
     {
-        const auto cell = algorithm::from_column(columns.cells[row]);
-        if (!algorithm::is_present(cell))
+        if (marks[row] != algorithm::mark::unmarked)
             continue;
 
         out.push_back(tx_link{ store_.pool.get_key(guards.pool,
             pool_link{ row }) });
     }
 
-    return error::success;
+    return true;
 }
 
 TEMPLATE
-code CLASS::get_confirmable_times(pool_times& out) const NOEXCEPT
+bool CLASS::get_confirmable_times(pool_times& out,
+    bool conflicts) const NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
     using link_t = algorithm::link_t;
     out.clear();
     if (!store_.pool.enabled())
-        return error::success;
+        return true;
 
     pool_guards guards{};
     algorithm::columns_t columns{};
     if (!get_pool_columns(columns, guards))
-        return error::integrity;
+        return false;
 
-    const auto rows = possible_narrow_cast<link_t>(columns.cells.size());
+    const auto marks = get_pool_marks(columns, conflicts);
+
+    const auto rows = possible_narrow_cast<link_t>(marks.size());
     for (link_t row{}; row < rows; ++row)
     {
-        const auto cell = algorithm::from_column(columns.cells[row]);
-        if (!algorithm::is_present(cell))
+        if (marks[row] != algorithm::mark::unmarked)
             continue;
 
         table::pool::record pooled{};
         if (!store_.pool.get(guards.pool, pool_link{ row }, pooled))
-            return error::integrity;
+            return false;
 
         const tx_link tx{ store_.pool.get_key(guards.pool, pool_link{ row }) };
         out.push_back({ tx.value, pooled.time });
     }
 
-    return error::success;
+    return true;
 }
 
 TEMPLATE
-code CLASS::get_pooled_ancestry(pooled_rows& out,
+bool CLASS::get_pooled_ancestry(pooled_rows& out,
     const tx_links& links) const NOEXCEPT
 {
     using namespace system;
@@ -133,22 +140,22 @@ code CLASS::get_pooled_ancestry(pooled_rows& out,
     using link_t = algorithm::link_t;
     out.clear();
     if (!store_.pool.enabled())
-        return error::success;
+        return true;
 
     pool_guards guards{};
     algorithm::columns_t columns{};
     if (!get_pool_columns(columns, guards))
-        return error::integrity;
+        return false;
 
-    std::vector<link_t> pending{};
+    pool_links pending{};
     pending.reserve(links.size());
     for (const tx_link link: links)
     {
-        const auto row = store_.pool.first(guards.pool, link);
-        if (row.is_terminal())
-            return error::integrity;
+        const auto fk = store_.pool.first(guards.pool, link);
+        if (fk.is_terminal())
+            return false;
 
-        pending.push_back(possible_narrow_cast<link_t>(row.value));
+        pending.push_back(possible_narrow_cast<link_t>(fk.value));
     }
 
     std::unordered_set<link_t> seen{};
@@ -177,30 +184,31 @@ code CLASS::get_pooled_ancestry(pooled_rows& out,
             algorithm::from_column(columns.totals[row]) });
     }
 
-    std::ranges::sort(out, {}, &pooled_row::row);
-    return error::success;
+    std::ranges::sort(out, {}, &pooled_row::link);
+    return true;
 }
 
 TEMPLATE
-code CLASS::get_confirmable_fees(fee_rates& out) const NOEXCEPT
+bool CLASS::get_confirmable_fees(fee_rates& out, bool conflicts) const NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
     using link_t = algorithm::link_t;
     out.clear();
     if (!store_.pool.enabled())
-        return error::success;
+        return true;
 
     pool_guards guards{};
     algorithm::columns_t columns{};
     if (!get_pool_columns(columns, guards))
-        return error::integrity;
+        return false;
 
-    const auto rows = possible_narrow_cast<link_t>(columns.cells.size());
+    const auto marks = get_pool_marks(columns, conflicts);
+
+    const auto rows = possible_narrow_cast<link_t>(marks.size());
     for (link_t row{}; row < rows; ++row)
     {
-        const auto cell = algorithm::from_column(columns.cells[row]);
-        if (!algorithm::is_present(cell))
+        if (marks[row] != algorithm::mark::unmarked)
             continue;
 
         const auto totals = algorithm::from_column(columns.totals[row]);
@@ -210,9 +218,48 @@ code CLASS::get_confirmable_fees(fee_rates& out) const NOEXCEPT
         out.push_back({ bytes, totals.fee, height });
     }
 
-    return error::success;
+    return true;
 }
 
+TEMPLATE
+bool CLASS::get_unconfirmed_totals(address_totals& out, size_t& txs,
+    size_t& confirmable, const pool_receipts& receipts,
+    pool_outcome outcome) const NOEXCEPT
+{
+    pool_choices choices{};
+    return get_unconfirmed_totals(out, txs, confirmable, choices, receipts,
+        outcome);
+}
+
+// protected
+TEMPLATE
+bool CLASS::get_unconfirmed_totals(address_totals& out, size_t& txs,
+    size_t& confirmable, pool_choices& choices, const pool_receipts& receipts,
+    pool_outcome outcome) const NOEXCEPT
+{
+    using algorithm = system::pool::algorithm;
+    out = {};
+    txs = {};
+    confirmable = {};
+    if (!store_.pool.enabled())
+        return true;
+
+    pool_guards guards{};
+    algorithm::columns_t columns{};
+    if (!get_pool_columns(columns, guards))
+        return false;
+
+    if (outcome == pool_outcome::expected)
+        get_chosen_totals(out, txs, confirmable, choices, columns, guards.pool,
+            receipts);
+    else
+        get_valued_totals(out, txs, confirmable, choices, columns, guards.pool,
+            receipts, outcome == pool_outcome::optimistic);
+
+    return true;
+}
+
+// protected
 // A receipt is funded in an outcome that includes its tx, and spent in one
 // that also includes a spender of it. That of a confirmed tx is funded by the
 // chain, so only its spend is counted. Its spenders are rivals, so at most one
@@ -220,27 +267,18 @@ code CLASS::get_confirmable_fees(fee_rates& out) const NOEXCEPT
 // what it receives less what it spends. Rival spenders are of one component,
 // as is a row with its descendants, so a receipt is of at most one. Component
 // over the limit funds none and spends each confirmed, or funds each and
-// spends none.
+// spends none, while its outcome is chosen among those the template lists.
 TEMPLATE
-code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
-    size_t& txs, const pool_receipts& receipts,
-    size_t maximum_outcomes) const NOEXCEPT
+void CLASS::get_valued_totals(address_totals& out, size_t& txs,
+    size_t& confirmable, pool_choices& choices, const pool_columns& columns,
+    const memory& pool, const pool_receipts& receipts,
+    bool greatest) const NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
     using link_t = algorithm::link_t;
     using mask_t = algorithm::mask_t;
     constexpr auto none = algorithm::none;
-    worst = {};
-    best = {};
-    txs = {};
-    if (!store_.pool.enabled())
-        return error::success;
-
-    pool_guards guards{};
-    algorithm::columns_t columns{};
-    if (!get_pool_columns(columns, guards))
-        return error::integrity;
 
     // Label of the row if present, labeled false if not in a component.
     const auto rows = columns.cells.size();
@@ -257,24 +295,24 @@ code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
 
     const auto to_row = [&](tx_link::integer tx) NOEXCEPT
     {
-        return store_.pool.first(guards.pool, tx_link{ tx }).value;
+        return store_.pool.first(pool, tx_link{ tx }).value;
     };
 
-    const auto fund = [](address_totals& totals, uint64_t value) NOEXCEPT
+    const auto fund = [&](uint64_t value) NOEXCEPT
     {
-        ++totals.funded_count;
-        totals.funded_value = ceilinged_add(totals.funded_value, value);
+        ++out.funded_count;
+        out.funded_value = ceilinged_add(out.funded_value, value);
     };
 
-    const auto spend = [](address_totals& totals, uint64_t value) NOEXCEPT
+    const auto spend = [&](uint64_t value) NOEXCEPT
     {
-        ++totals.spent_count;
-        totals.spent_value = ceilinged_add(totals.spent_value, value);
+        ++out.spent_count;
+        out.spent_value = ceilinged_add(out.spent_value, value);
     };
 
     struct item { link_t row; bool pooled; uint64_t value; pool_links spenders; };
     std::map<link_t, std::vector<item>> components{};
-    std::vector<pool_link::integer> counted{};
+    pool_links counted{};
     for (const auto& receipt: receipts)
     {
         link_t label{};
@@ -285,7 +323,7 @@ code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
             continue;
 
         if (pooled)
-            counted.push_back(row);
+            counted.push_back(possible_narrow_cast<link_t>(row));
 
         auto spent = false;
         auto component = labeled ? label : none;
@@ -304,7 +342,7 @@ code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
                 continue;
 
             spent = true;
-            counted.push_back(from);
+            counted.push_back(possible_narrow_cast<link_t>(from));
             if (!labeled)
                 continue;
 
@@ -319,41 +357,38 @@ code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
         }
 
         if (pooled)
-        {
-            fund(worst, receipt.value);
-            fund(best, receipt.value);
-        }
+            fund(receipt.value);
 
         if (spent)
-        {
-            spend(worst, receipt.value);
-            spend(best, receipt.value);
-        }
+            spend(receipt.value);
     }
-
-    std::sort(counted.begin(), counted.end());
-    counted.erase(std::unique(counted.begin(), counted.end()), counted.end());
-    txs = counted.size();
 
     std::vector<mask_t> outcomes{};
     const algorithm::graph_t graph{ columns };
     for (const auto& [label, items]: components)
     {
-        algorithm::component_t component{};
-        const auto exact = algorithm::collect(component, graph, label) &&
-            algorithm::relate(component, graph) &&
-            algorithm::outcomes(component) <= maximum_outcomes;
+        auto& choice = choices[label];
+        auto& component = choice.component;
+        const auto related = algorithm::collect(component, graph, label) &&
+            algorithm::relate(component, graph);
+        const auto exact = related &&
+            algorithm::outcomes(component) <= store_.maximum_outcomes();
 
         if (!exact)
         {
             for (const auto& next: items)
-                if (next.pooled)
-                    fund(best, next.value);
-                else
-                    spend(worst, next.value);
-
-            continue;
+                if (greatest && next.pooled)
+                    fund(next.value);
+                else if (!greatest && !next.pooled)
+                    spend(next.value);
         }
+
+        algorithm::leaves(outcomes, component, graph,
+            related ? store_.maximum_outcomes() : zero, store_.cutoff_rate(),
+            store_.bytes_per_sigop());
+
+        if (outcomes.empty())
+            continue;
 
         const auto member = [&](link_t row) NOEXCEPT
         {
@@ -371,45 +406,208 @@ code CLASS::get_unconfirmed_totals(address_totals& worst, address_totals& best,
                 weights[right_zeros(member(spender))] -= next.value;
         }
 
+        size_t least{};
+        size_t most{};
+        algorithm::range(least, most, outcomes, component, weights);
+        choice.outcome = outcomes.at(greatest ? most : least);
+        if (!exact)
+            continue;
+
         // Receipt of a row not in component is funded in each outcome.
-        const auto total = [&](address_totals& totals, mask_t outcome) NOEXCEPT
+        const auto within = [&](link_t row) NOEXCEPT
         {
-            const auto within = [&](link_t row) NOEXCEPT
-            {
-                return to_bool(bit_and(outcome, member(row)));
-            };
-
-            for (const auto& next: items)
-            {
-                if (next.row != none && !within(next.row))
-                    continue;
-
-                if (next.pooled)
-                    fund(totals, next.value);
-
-                const auto& spenders = next.spenders;
-                if (std::any_of(spenders.cbegin(), spenders.cend(), within))
-                    spend(totals, next.value);
-            }
+            return to_bool(bit_and(choice.outcome, member(row)));
         };
 
-        size_t least{};
-        size_t greatest{};
-        algorithm::leaves(outcomes, component, graph, maximum_outcomes, {}, {});
-        algorithm::range(least, greatest, outcomes, component, weights);
-        total(worst, outcomes.at(least));
-        total(best, outcomes.at(greatest));
+        for (const auto& next: items)
+        {
+            if (next.row != none && !within(next.row))
+                continue;
+
+            if (next.pooled)
+                fund(next.value);
+
+            const auto& spenders = next.spenders;
+            if (std::any_of(spenders.cbegin(), spenders.cend(), within))
+                spend(next.value);
+        }
     }
 
-    return error::success;
+    const auto chosen = [&](link_t row) NOEXCEPT
+    {
+        return is_chosen(choices, columns, row);
+    };
+
+    std::sort(counted.begin(), counted.end());
+    counted.erase(std::unique(counted.begin(), counted.end()), counted.end());
+    confirmable = counted.size();
+    txs = possible_narrow_and_sign_cast<size_t>(std::count_if(counted.cbegin(),
+        counted.cend(), chosen));
+}
+
+// protected
+TEMPLATE
+void CLASS::get_chosen_totals(address_totals& out, size_t& txs,
+    size_t& confirmable, pool_choices& choices, const pool_columns& columns,
+    const memory& pool, const pool_receipts& receipts) const NOEXCEPT
+{
+    using namespace system;
+    using algorithm = system::pool::algorithm;
+    using link_t = algorithm::link_t;
+    const auto rows = columns.cells.size();
+    const auto present = [&](pool_link::integer row) NOEXCEPT
+    {
+        return row < rows && algorithm::is_present(algorithm::from_column(
+            columns.cells[possible_narrow_cast<link_t>(row)]));
+    };
+
+    const auto presented = [&](pool_link::integer row) NOEXCEPT
+    {
+        return is_chosen(choices, columns, possible_narrow_cast<link_t>(row));
+    };
+
+    const auto to_row = [&](tx_link::integer tx) NOEXCEPT
+    {
+        return store_.pool.first(pool, tx_link{ tx }).value;
+    };
+
+    const auto count = [](pool_links& rows) NOEXCEPT
+    {
+        std::sort(rows.begin(), rows.end());
+        rows.erase(std::unique(rows.begin(), rows.end()), rows.end());
+        return rows.size();
+    };
+
+    // A spender of a receipt not funded is not presented.
+    pool_links counted{};
+    pool_links pooled_rows{};
+    for (const auto& receipt: receipts)
+    {
+        const auto pooled = receipt.tx != tx_link::terminal;
+        const auto row = pooled ? to_row(receipt.tx) : pool_link::terminal;
+        if (pooled && !present(row))
+            continue;
+
+        const auto funded = !pooled || presented(row);
+        if (pooled)
+            pooled_rows.push_back(row);
+
+        if (pooled && funded)
+        {
+            counted.push_back(row);
+            ++out.funded_count;
+            out.funded_value = ceilinged_add(out.funded_value, receipt.value);
+        }
+
+        auto spent = false;
+        for (const auto spender: receipt.spenders)
+        {
+            const auto from = to_row(spender);
+            if (!present(from))
+                continue;
+
+            pooled_rows.push_back(from);
+            if (!funded || !presented(from))
+                continue;
+
+            spent = true;
+            counted.push_back(from);
+        }
+
+        if (spent)
+        {
+            ++out.spent_count;
+            out.spent_value = ceilinged_add(out.spent_value, receipt.value);
+        }
+    }
+
+    txs = count(counted);
+    confirmable = count(pooled_rows);
+}
+
+// protected
+TEMPLATE
+bool CLASS::is_chosen(pool_choices& choices, const pool_columns& columns,
+    pool_link::integer row) const NOEXCEPT
+{
+    using namespace system;
+    using algorithm = system::pool::algorithm;
+    const auto label = algorithm::from_column(columns.cells[row]);
+    if (!algorithm::is_labeled(label))
+        return algorithm::is_present(label);
+
+    auto choice = choices.find(label);
+    if (choice == choices.end())
+    {
+        choice = choices.try_emplace(label).first;
+        const algorithm::graph_t graph{ columns };
+        if (!algorithm::choose(choice->second.outcome, choice->second.component,
+            graph, label, store_.maximum_outcomes(), store_.cutoff_rate(),
+            store_.bytes_per_sigop()))
+            choice->second.outcome = {};
+    }
+
+    const std::array one_row{ row };
+    return to_bool(bit_and(choice->second.outcome,
+        algorithm::members(choice->second.component, one_row)));
+}
+
+// protected
+TEMPLATE
+typename CLASS::pool_filter CLASS::to_pool_filter(pool_choices& choices,
+    const pool_columns& columns, bool conflicts) const NOEXCEPT
+{
+    using algorithm = system::pool::algorithm;
+    using link_t = algorithm::link_t;
+    if (conflicts)
+        return [&columns](link_t row) NOEXCEPT
+        {
+            return algorithm::is_present(
+                algorithm::from_column(columns.cells[row]));
+        };
+
+    return [this, &choices, &columns](link_t row) NOEXCEPT
+    {
+        return is_chosen(choices, columns, row);
+    };
+}
+
+// protected
+TEMPLATE
+typename CLASS::pool_marks CLASS::get_pool_marks(const pool_columns& columns,
+    bool conflicts) const NOEXCEPT
+{
+    using algorithm = system::pool::algorithm;
+    using link_t = algorithm::link_t;
+    using mark = algorithm::mark;
+    pool_marks marks(columns.cells.size());
+    if (conflicts)
+    {
+        std::transform(columns.cells.begin(), columns.cells.end(),
+            marks.begin(), [](link_t cell) NOEXCEPT
+            {
+                return algorithm::is_present(algorithm::from_column(cell)) ?
+                    mark::unmarked : mark::excluded;
+            });
+
+        return marks;
+    }
+
+    pool_links owners{};
+    auto owned = columns;
+    algorithm::owners(owners, owned);
+    owned.owners = owners;
+    algorithm::resolve(marks, owned, store_.maximum_outcomes(),
+        store_.cutoff_rate(), store_.bytes_per_sigop());
+
+    return marks;
 }
 
 // protected/static
 // Edges are ordered by first input.
 TEMPLATE
-system::pool::algorithm::link_t CLASS::to_input_row(
-    const system::pool::algorithm::columns_t& columns,
-    system::pool::algorithm::link_t input) NOEXCEPT
+pool_link::integer CLASS::to_input_row(const pool_columns& columns,
+    spends_link::integer input) NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
@@ -427,9 +625,9 @@ system::pool::algorithm::link_t CLASS::to_input_row(
 
 // protected/static
 TEMPLATE
-void CLASS::get_related_rows(pool_links& out,
-    const system::pool::algorithm::columns_t& columns,
-    system::pool::algorithm::link_t row, bool ancestors, bool all) NOEXCEPT
+void CLASS::get_related_rows(pool_links& out, const pool_columns& columns,
+    pool_link::integer row, bool ancestors, bool all,
+    const pool_filter& presented) NOEXCEPT
 {
     using algorithm = system::pool::algorithm;
     using link_t = algorithm::link_t;
@@ -443,8 +641,7 @@ void CLASS::get_related_rows(pool_links& out,
         if (next == none)
             return;
 
-        const auto cell = algorithm::from_column(columns.cells[next]);
-        if (!algorithm::is_present(cell) || !visited.insert(next).second)
+        if (!visited.insert(next).second || !presented(next))
             return;
 
         out.push_back(next);
@@ -477,9 +674,8 @@ void CLASS::get_related_rows(pool_links& out,
 
 // protected/static
 TEMPLATE
-fee_totals CLASS::get_row_totals(
-    const system::pool::algorithm::columns_t& columns,
-    system::pool::algorithm::link_t row, const pool_links& rows) NOEXCEPT
+fee_totals CLASS::get_row_totals(const pool_columns& columns,
+    pool_link::integer row, const pool_links& rows) NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
@@ -518,53 +714,66 @@ tx_links CLASS::to_pool_txs(const memory& pool,
 
 // protected
 TEMPLATE
-tx_links CLASS::to_confirmable_relatives(const tx_link& link, bool ancestors,
-    bool all) const NOEXCEPT
+bool CLASS::get_confirmable_relatives(tx_links& out, const tx_link& link,
+    bool ancestors, bool all, bool conflicts) const NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
+    out.clear();
     if (!store_.pool.enabled())
-        return {};
+        return true;
 
     pool_guards guards{};
     algorithm::columns_t columns{};
-    if (!get_pool_columns(columns, guards) || columns.cells.empty())
-        return {};
+    if (!get_pool_columns(columns, guards))
+        return false;
 
-    const auto row = store_.pool.first(guards.pool, link);
-    if (row.value >= columns.cells.size())
-        return {};
+    if (columns.cells.empty())
+        return true;
+
+    const auto fk = store_.pool.first(guards.pool, link);
+    if (fk.value >= columns.cells.size())
+        return true;
 
     pool_links rows{};
+    pool_choices choices{};
     get_related_rows(rows, columns,
-        possible_narrow_cast<algorithm::link_t>(row.value), ancestors, all);
+        possible_narrow_cast<algorithm::link_t>(fk.value), ancestors, all,
+        to_pool_filter(choices, columns, conflicts));
 
-    return to_pool_txs(guards.pool, rows);
+    out = to_pool_txs(guards.pool, rows);
+    return true;
 }
 
 // protected
 TEMPLATE
 bool CLASS::get_confirmable_totals(fee_totals& out, const tx_link& link,
-    bool ancestors) const NOEXCEPT
+    bool ancestors, bool conflicts) const NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
     out = {};
     if (!store_.pool.enabled())
-        return false;
+        return true;
 
     pool_guards guards{};
     algorithm::columns_t columns{};
-    if (!get_pool_columns(columns, guards) || columns.cells.empty())
+    if (!get_pool_columns(columns, guards))
         return false;
 
-    const auto row = store_.pool.first(guards.pool, link);
-    if (row.value >= columns.cells.size())
-        return false;
+    if (columns.cells.empty())
+        return true;
+
+    const auto fk = store_.pool.first(guards.pool, link);
+    if (fk.value >= columns.cells.size())
+        return true;
 
     pool_links rows{};
-    const auto at = possible_narrow_cast<algorithm::link_t>(row.value);
-    get_related_rows(rows, columns, at, ancestors, true);
+    pool_choices choices{};
+    const auto at = possible_narrow_cast<algorithm::link_t>(fk.value);
+    get_related_rows(rows, columns, at, ancestors, true,
+        to_pool_filter(choices, columns, conflicts));
+
     out = get_row_totals(columns, at, rows);
     return true;
 }

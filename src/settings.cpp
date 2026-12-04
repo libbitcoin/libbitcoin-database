@@ -100,6 +100,12 @@ settings::settings() NOEXCEPT
     envelope.set(*this);
 }
 
+uint64_t settings::cutoff_rate_() const NOEXCEPT
+{
+    return to_ceilinged_integer<uint64_t>(cutoff_rate *
+        chain::satoshi_per_bitcoin);
+}
+
 settings::settings(chain::selection context) NOEXCEPT
   : settings()
 {

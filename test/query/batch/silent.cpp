@@ -845,7 +845,7 @@ BC_AUTO_TEST_CASE(query_batch_silent__get_silent_matches__pending_confirmable__f
     const stopper cancel{};
     BC_REQUIRE(query.get_silent_matches(out, unconfirmed, cancel, get_keys(), 0, 1, 0, 0, false));
     BC_REQUIRE_EQUAL(unconfirmed, tx_links{ query.to_tx(tx.hash(false)).value });
-    BC_REQUIRE(!query.pool.get_pool_states(states, unconfirmed));
+    BC_REQUIRE(query.pool.get_pool_states(states, unconfirmed, true));
     BC_REQUIRE(query.filter_silent_matches(out, unconfirmed, states));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(std::get<1>(out.front()), tx.hash(false));

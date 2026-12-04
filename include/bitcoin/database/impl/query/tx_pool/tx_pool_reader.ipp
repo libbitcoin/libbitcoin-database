@@ -107,14 +107,14 @@ tx_state CLASS::get_tx_state_(const tx_link& link) const NOEXCEPT
 // protected
 // A row is committed before it is indexed.
 TEMPLATE
-tx_state CLASS::get_row_state(const pool_link& row) const NOEXCEPT
+tx_state CLASS::get_row_state(const pool_link& link) const NOEXCEPT
 {
     using algorithm = system::pool::algorithm;
     const auto& index = store_.pool_index;
-    if (row.is_terminal() || row.value >= index.count().value)
+    if (link.is_terminal() || link.value >= index.count().value)
         return tx_state::unknown;
 
-    const auto cell = index.cells.at(row.value);
+    const auto cell = index.cells.at(link.value);
     if (algorithm::is_present(cell))
         return tx_state::confirmable;
 
@@ -123,93 +123,164 @@ tx_state CLASS::get_row_state(const pool_link& row) const NOEXCEPT
 }
 
 TEMPLATE
-code CLASS::get_pool_states(pool_states& out,
+bool CLASS::get_pool_states(pool_states& out, const tx_links& links,
+    bool conflicts) const NOEXCEPT
+{
+    if (!get_row_states(out, links))
+        return false;
+
+    if (conflicts)
+        return true;
+
+    pool_choices choices{};
+    return get_chosen_states(out, choices);
+}
+
+TEMPLATE
+bool CLASS::get_unconfirmed_states(pool_states& out, const tx_links& links,
+    const pool_receipts& receipts, pool_outcome outcome) const NOEXCEPT
+{
+    if (!get_row_states(out, links))
+        return false;
+
+    size_t txs{};
+    size_t confirmable{};
+    address_totals totals{};
+    pool_choices choices{};
+    if (outcome != pool_outcome::expected)
+    {
+        if (!get_unconfirmed_totals(totals, txs, confirmable, choices, receipts,
+            outcome))
+            return false;
+    }
+
+    return get_chosen_states(out, choices);
+}
+
+// protected
+TEMPLATE
+bool CLASS::get_chosen_states(pool_states& out,
+    pool_choices& choices) const NOEXCEPT
+{
+    using namespace system;
+    using algorithm = system::pool::algorithm;
+    using link_t = algorithm::link_t;
+    if (out.empty())
+        return true;
+
+    pool_guards guards{};
+    algorithm::columns_t columns{};
+    if (!get_pool_columns(columns, guards))
+        return false;
+
+    for (auto& [link, state]: out)
+    {
+        if (state.state != tx_state::confirmable)
+            continue;
+
+        const auto fk = store_.pool.first(guards.pool, tx_link{ link });
+        if (fk.value >= columns.cells.size())
+            return false;
+
+        if (!is_chosen(choices, columns,
+            possible_narrow_cast<link_t>(fk.value)))
+            state.state = tx_state::unconfirmable;
+    }
+
+    return true;
+}
+
+// protected
+TEMPLATE
+bool CLASS::get_row_states(pool_states& out,
     const tx_links& links) const NOEXCEPT
 {
     out.clear();
     if (!store_.pool.enabled())
-        return error::success;
+        return true;
 
     out.reserve(links.size());
     for (const tx_link link: links)
     {
-        const auto row = store_.pool.first(link);
-        if (row.is_terminal())
+        const auto fk = store_.pool.first(link);
+        if (fk.is_terminal())
             continue;
 
         table::pool_total total{};
         table::pool::record pooled{};
-        if (!store_.pool.totals.get(row, total) ||
-            !store_.pool.get(row, pooled))
-            return error::integrity;
+        if (!store_.pool.totals.get(fk, total) ||
+            !store_.pool.get(fk, pooled))
+            return false;
 
         out.insert_or_assign(link.value, pool_state
         {
-            get_row_state(row), total.fee, pooled.time
+            get_row_state(fk), total.fee, pooled.time
         });
     }
 
-    return error::success;
+    return true;
 }
 
 TEMPLATE
-code CLASS::get_pool_entries(pool_entries& out,
-    const tx_links& links) const NOEXCEPT
+bool CLASS::get_pool_entries(pool_entries& out, const tx_links& links,
+    bool conflicts) const NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
     using link_t = algorithm::link_t;
     out.clear();
     if (!store_.pool.enabled())
-        return error::success;
+        return true;
 
     pool_links rows{};
     pool_entries entries{};
     for (const tx_link link: links)
     {
-        const auto row = store_.pool.first(link);
-        if (row.is_terminal())
+        const auto fk = store_.pool.first(link);
+        if (fk.is_terminal())
             continue;
 
-        rows.push_back(possible_narrow_cast<link_t>(row.value));
-        entries.push_back({ link.value, get_pooled_wtxid(row) });
+        rows.push_back(possible_narrow_cast<link_t>(fk.value));
+        entries.push_back({ link.value, get_pooled_wtxid(fk) });
     }
 
     pool_guards guards{};
     algorithm::columns_t columns{};
     if (!get_pool_columns(columns, guards))
-        return error::integrity;
+        return false;
+
+    pool_choices choices{};
+    const auto presented = to_pool_filter(choices, columns, conflicts);
 
     pool_links relatives{};
     out.reserve(rows.size());
     for (size_t index{}; index < rows.size(); ++index)
     {
         const auto row = rows.at(index);
-        if (row >= columns.cells.size() ||
-            !algorithm::is_present(algorithm::from_column(columns.cells[row])))
+        if (row >= columns.cells.size() || !presented(row))
             continue;
 
         table::pool::record pooled{};
         if (!store_.pool.get(guards.pool, pool_link{ row }, pooled))
-            return error::integrity;
+            return false;
 
         auto& entry = entries.at(index);
         entry.totals = algorithm::from_column(columns.totals[row]);
         entry.height = algorithm::from_column(columns.heights[row]);
         entry.time = pooled.time;
 
-        get_related_rows(relatives, columns, row, true, false);
+        get_related_rows(relatives, columns, row, true, false, presented);
         entry.parents = to_pool_txs(guards.pool, relatives);
-        get_related_rows(relatives, columns, row, false, false);
+        get_related_rows(relatives, columns, row, false, false, presented);
         entry.children = to_pool_txs(guards.pool, relatives);
-        get_related_rows(relatives, columns, row, true, true);
+        get_related_rows(relatives, columns, row, true, true, presented);
         entry.ancestors = get_row_totals(columns, row, relatives);
-        get_related_rows(relatives, columns, row, false, true);
+        get_related_rows(relatives, columns, row, false, true, presented);
         entry.descendants = get_row_totals(columns, row, relatives);
         out.push_back(std::move(entry));
     }
 
-    return error::success;
+    return true;
 }
 
 TEMPLATE

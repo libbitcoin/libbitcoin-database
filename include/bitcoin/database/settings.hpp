@@ -97,6 +97,21 @@ struct BCD_API settings
     /// Mark blocks as unconfirmable (disorganize vs. stall).
     bool mark_unconfirmable{ true };
 
+    /// Fee rate on space when resolving pool conflicts (bitcoin per vkb).
+    double cutoff_rate{ 0 };
+
+    /// Cutoff rate in satoshis per vkb.
+    uint64_t cutoff_rate_() const NOEXCEPT;
+
+    /// Maximum pool conflict outcomes enumerated for a component.
+    uint32_t maximum_outcomes{ 1'024 };
+
+    /// Virtual bytes charged per signature operation of a pooled tx.
+    uint32_t bytes_per_sigop{ 20 };
+
+    /// Maximum ancestor depth of a block template chunk.
+    uint32_t maximum_chunk_depth{ 25 };
+
     /// Depth of merkle tree interval caching (used at store create only).
     uint8_t interval_depth{ 11 };
 

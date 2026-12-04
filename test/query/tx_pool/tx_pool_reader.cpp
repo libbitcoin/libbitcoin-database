@@ -132,7 +132,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_states__pooled__expected_time)
     BC_REQUIRE(query.pool.set_pooled(link, tx, context{ bip113, 8, 9 }, 0x01020304));
 
     pool_states out{};
-    BC_REQUIRE(!query.pool.get_pool_states(out, { link.value }));
+    BC_REQUIRE(query.pool.get_pool_states(out, { link.value }, true));
     BC_REQUIRE_EQUAL(out.at(link.value).time, 0x01020304u);
 }
 
@@ -146,7 +146,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_states__not_pooled__empty)
     BC_REQUIRE(query.initialize(test::genesis));
 
     pool_states out{};
-    BC_REQUIRE(!query.pool.get_pool_states(out, { 0u }));
+    BC_REQUIRE(query.pool.get_pool_states(out, { 0u }, true));
     BC_REQUIRE(out.empty());
 }
 

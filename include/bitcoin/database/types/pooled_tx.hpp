@@ -65,7 +65,7 @@ using template_txs = std::vector<template_tx>;
 /// Pool row of tx, with its totals.
 struct pooled_row
 {
-    table::pool::link::integer row{};
+    table::pool::link::integer link{};
     table::transaction::link::integer tx{};
     system::pool::algorithm::totals_t totals{};
 };
@@ -82,6 +82,19 @@ struct pool_receipt
 };
 
 using pool_receipts = std::vector<pool_receipt>;
+
+/// Conflict outcome presented by a pool query of receipts.
+enum class pool_outcome : uint8_t
+{
+    /// Outcome of least value to receipts.
+    pessimistic,
+
+    /// Outcome of greatest value to receipts.
+    optimistic,
+
+    /// Outcome chosen by template.
+    expected
+};
 
 /// State of a pooled tx, with its fee and time.
 struct pool_state

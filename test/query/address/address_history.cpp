@@ -282,7 +282,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_history__pending_confirmable__f
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_unconfirmed_history(cancel, out, unconfirmed, test::pay_address(), max_size_t, true));
     BC_REQUIRE(!unconfirmed.empty());
-    BC_REQUIRE(!query.pool.get_pool_states(states, unconfirmed));
+    BC_REQUIRE(query.pool.get_pool_states(states, unconfirmed, true));
     BC_REQUIRE(history::filter_sort_and_dedup(out, unconfirmed, states));
     BC_REQUIRE_EQUAL(out.size(), 2u);
     BC_REQUIRE_EQUAL(out.at(0).tx.hash(), parent.hash(false));
@@ -315,7 +315,7 @@ BC_AUTO_TEST_CASE(query_address__get_history__pending_unconfirmable__filtered_to
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_history(cancel, cursor, out, unconfirmed, test::pay_address(), max_size_t, true));
     BC_REQUIRE(!unconfirmed.empty());
-    BC_REQUIRE(!query.pool.get_pool_states(states, unconfirmed));
+    BC_REQUIRE(query.pool.get_pool_states(states, unconfirmed, true));
     BC_REQUIRE(history::filter_sort_and_dedup(out, unconfirmed, states));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.front().tx.height(), 1u);
@@ -364,7 +364,7 @@ BC_AUTO_TEST_CASE(query_address__get_spenders_history__pending_confirmable__filt
     pool_states states{};
     auto out = query.get_spenders_history(unconfirmed, { parent.hash(false), 0 });
     BC_REQUIRE_EQUAL(unconfirmed, tx_links{ query.to_tx(child.hash(false)).value });
-    BC_REQUIRE(!query.pool.get_pool_states(states, unconfirmed));
+    BC_REQUIRE(query.pool.get_pool_states(states, unconfirmed, true));
     BC_REQUIRE(history::filter_sort_and_dedup(out, unconfirmed, states));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.front().tx.hash(), child.hash(false));
@@ -389,7 +389,7 @@ BC_AUTO_TEST_CASE(query_address__get_tx_history__pending_confirmable__filtered_t
     const auto link = query.to_tx(parent.hash(false));
     histories out{ query.get_tx_history(unconfirmed, link) };
     BC_REQUIRE_EQUAL(unconfirmed, tx_links{ link.value });
-    BC_REQUIRE(!query.pool.get_pool_states(states, unconfirmed));
+    BC_REQUIRE(query.pool.get_pool_states(states, unconfirmed, true));
     BC_REQUIRE(history::filter_sort_and_dedup(out, unconfirmed, states));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.front().tx.hash(), parent.hash(false));

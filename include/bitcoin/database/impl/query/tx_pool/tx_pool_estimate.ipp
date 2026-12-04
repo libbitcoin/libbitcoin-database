@@ -26,84 +26,81 @@ namespace database {
 
 // Marks of the rows continue the projection, and any others restart it.
 TEMPLATE
-code CLASS::get_pool_projection(pool_projection& projection, size_t count,
-    const pool_totals& budget, size_t depth, uint64_t cutoff,
-    uint32_t bytes_per_sigop, size_t maximum_outcomes) const NOEXCEPT
+bool CLASS::get_pool_projection(pool_projection& projection, size_t count,
+    const pool_totals& budget) const NOEXCEPT
 {
     using algorithm = system::pool::algorithm;
     if (!store_.pool.enabled())
-        return error::success;
+        return true;
 
     pool_guards guards{};
     algorithm::columns_t columns{};
     if (!get_pool_columns(columns, guards))
-        return error::integrity;
+        return false;
 
     pool_links owners{};
     algorithm::owners(owners, columns);
     columns.owners = owners;
 
     if (projection.marks.size() != columns.cells.size())
-        set_pool_resolution(projection, columns, cutoff, bytes_per_sigop,
-            maximum_outcomes);
+        set_pool_resolution(projection, columns);
 
     pool_links rows{};
     while (!projection.exhausted && projection.blocks.size() < count)
-        algorithm::project(rows, projection, columns, budget, depth,
-            bytes_per_sigop);
+        algorithm::project(rows, projection, columns, budget,
+            store_.maximum_chunk_depth(), store_.bytes_per_sigop());
 
-    return error::success;
+    return true;
 }
 
 // Rows pooled since the projection was resolved are not of its snapshot.
 TEMPLATE
-code CLASS::get_pool_continuation(pool_projection& projection, size_t count,
-    const pool_totals& budget, size_t depth,
-    uint32_t bytes_per_sigop) const NOEXCEPT
+bool CLASS::get_pool_continuation(pool_projection& projection, size_t count,
+    const pool_totals& budget) const NOEXCEPT
 {
     using algorithm = system::pool::algorithm;
     if (!store_.pool.enabled())
-        return error::success;
+        return true;
 
     pool_guards guards{};
     algorithm::columns_t columns{};
     if (!get_pool_columns(columns, guards))
-        return error::integrity;
+        return false;
 
     pool_links owners{};
     algorithm::owners(owners, columns);
     columns.owners = owners;
 
     if (projection.marks.size() > columns.cells.size())
-        return error::integrity;
+        return false;
 
     projection.marks.resize(columns.cells.size(), algorithm::mark::excluded);
 
     pool_links rows{};
     while (!projection.exhausted && projection.blocks.size() < count)
-        algorithm::project(rows, projection, columns, budget, depth,
-            bytes_per_sigop);
+        algorithm::project(rows, projection, columns, budget,
+            store_.maximum_chunk_depth(), store_.bytes_per_sigop());
 
-    return error::success;
+    return true;
 }
 
 // Row arrives at height of its context, and counts while it can confirm or has
 // confirmed. Rows of top height are of open interval.
 TEMPLATE
-code CLASS::get_pool_arrivals(pool_arrivals& out, size_t top, size_t count,
-    uint32_t bytes_per_sigop) const NOEXCEPT
+bool CLASS::get_pool_arrivals(pool_arrivals& out, size_t top,
+    size_t count) const NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
     out.clear();
     out.resize(count);
     if (!store_.pool.enabled() || is_zero(count))
-        return error::success;
+        return true;
 
     pool_guards guards{};
     algorithm::columns_t columns{};
     if (!get_pool_columns(columns, guards))
-        return error::integrity;
+        return false;
 
     for (size_t at{}; at < columns.cells.size(); ++at)
     {
@@ -116,12 +113,13 @@ code CLASS::get_pool_arrivals(pool_arrivals& out, size_t top, size_t count,
             continue;
 
         const auto totals = algorithm::from_column(columns.totals[at]);
-        const auto rate = algorithm::fee_rate(totals, bytes_per_sigop);
-        const auto weight = algorithm::chargeable(totals, bytes_per_sigop);
+        const auto rate = algorithm::fee_rate(totals, store_.bytes_per_sigop());
+        const auto weight = algorithm::chargeable(totals,
+            store_.bytes_per_sigop());
         out.at(sub1(top - height)).push_back({ rate, weight });
     }
 
-    return error::success;
+    return true;
 }
 
 } // namespace database

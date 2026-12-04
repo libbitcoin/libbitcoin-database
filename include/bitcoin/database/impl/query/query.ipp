@@ -101,7 +101,7 @@ tx_state CLASS::get_tx_state(const tx_link& link) const NOEXCEPT
 }
 
 TEMPLATE
-code CLASS::get_compact_links(tx_links& out,
+bool CLASS::get_compact_links(tx_links& out,
     const std::vector<short_id>& short_ids,
     const system::siphash_key& key) const NOEXCEPT
 {

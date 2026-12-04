@@ -73,15 +73,15 @@ bool CLASS::set_pool_index() NOEXCEPT
         if (!store_.spends.get(edge.spends_fk, spent))
             return false;
 
-        pool_links mates(inputs, none);
+        spends_links mates(inputs, none);
         pool_links parents(inputs, none);
         for (uint32_t at{}; at < inputs; ++at)
         {
             using prevout = table::prevout::slab_get;
             const tx_link parent{ prevout::output_tx_fk(prevouts.at(at)) };
-            const auto parent_row = store_.pool.first(parent);
-            if (!parent_row.is_terminal())
-                parents.at(at) = possible_narrow_cast<link_t>(parent_row.value);
+            const auto parent_fk = store_.pool.first(parent);
+            if (!parent_fk.is_terminal())
+                parents.at(at) = possible_narrow_cast<link_t>(parent_fk.value);
 
             bool conflict{};
             auto& mate = mates.at(at);
@@ -117,8 +117,8 @@ bool CLASS::set_pool_index() NOEXCEPT
 // protected
 // Cell and children head of each row in range.
 TEMPLATE
-bool CLASS::set_pool_rows(system::pool::algorithm::link_t begin,
-    system::pool::algorithm::link_t end) NOEXCEPT
+bool CLASS::set_pool_rows(pool_link::integer begin,
+    pool_link::integer end) NOEXCEPT
 {
     using row_cell = table::pool_index::replace;
     constexpr auto none = system::pool::algorithm::none;
@@ -142,8 +142,8 @@ bool CLASS::set_pool_rows(system::pool::algorithm::link_t begin,
 // sibling (joining list of inputs spending its parent) and
 // rival (joining ring of inputs spending its point at a pooled spender of it).
 TEMPLATE
-bool CLASS::set_pool_links(system::pool::algorithm::link_t start,
-    const pool_links& parents, const pool_links& mates) NOEXCEPT
+bool CLASS::set_pool_links(spends_link::integer start,
+    const pool_links& parents, const spends_links& mates) NOEXCEPT
 {
     using namespace system;
     using link_t = system::pool::algorithm::link_t;
@@ -200,7 +200,7 @@ bool CLASS::set_pool_links(system::pool::algorithm::link_t start,
 // protected
 // Index heads hold no count cell, so each column is a plain array of cells.
 TEMPLATE
-bool CLASS::get_pool_columns(system::pool::algorithm::columns_t& out,
+bool CLASS::get_pool_columns(pool_columns& out,
     pool_guards& guards) const NOEXCEPT
 {
     using namespace system;
@@ -307,19 +307,18 @@ void CLASS::get_point_spenders(point_spenders& out, bool& conflicted,
 
 // protected
 TEMPLATE
-bool CLASS::get_pooled_spender(system::pool::algorithm::link_t& out,
-    const memory& pool, const point_spenders& spenders,
-    system::pool::algorithm::link_t bound) const NOEXCEPT
+bool CLASS::get_pooled_spender(spends_link::integer& out, const memory& pool,
+    const point_spenders& spenders, spends_link::integer bound) const NOEXCEPT
 {
     out = system::pool::algorithm::none;
     for (const auto& spender: spenders)
     {
-        const auto row = store_.pool.first(pool, tx_link{ spender.tx });
-        if (row.is_terminal())
+        const auto fk = store_.pool.first(pool, tx_link{ spender.tx });
+        if (fk.is_terminal())
             continue;
 
         table::pool_edge edge{};
-        if (!store_.pool.edges.get_raw(row, edge))
+        if (!store_.pool.edges.get_raw(fk, edge))
             return false;
 
         const auto input = edge.spends_fk + spender.offset;
@@ -415,11 +414,14 @@ bool CLASS::set_pool_block(const header_link& link, bool confirmed) NOEXCEPT
         for (auto fk = std::next(txs.tx_fks.cbegin()); fk != txs.tx_fks.cend();
             ++fk)
         {
-            const auto row = store_.pool.first(guards.pool, tx_link{ *fk });
-            if (row.is_terminal() || row.value >= count || beyond(row.value))
+            const auto pool_fk = store_.pool.first(guards.pool,
+                tx_link{ *fk });
+
+            if (pool_fk.is_terminal() || pool_fk.value >= count ||
+                beyond(pool_fk.value))
                 unpooled.push_back(*fk);
             else
-                block.push_back(possible_narrow_cast<link_t>(row.value));
+                block.push_back(possible_narrow_cast<link_t>(pool_fk.value));
         }
 
         if (doubles)
@@ -467,9 +469,9 @@ bool CLASS::set_pool_block(const header_link& link, bool confirmed) NOEXCEPT
         for (const auto conflict: conflicting)
         {
             const tx_link tx{ conflict };
-            const auto row = store_.pool.first(guards.pool, tx);
-            if (!row.is_terminal() && row.value < count && !beyond(row.value))
-                conflicts.push_back(possible_narrow_cast<link_t>(row.value));
+            const auto fk = store_.pool.first(guards.pool, tx);
+            if (!fk.is_terminal() && fk.value < count && !beyond(fk.value))
+                conflicts.push_back(possible_narrow_cast<link_t>(fk.value));
         }
 
         const auto complete = confirmed ?

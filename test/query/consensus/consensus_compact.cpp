@@ -64,7 +64,7 @@ BC_AUTO_TEST_CASE(query_consensus__get_compact_links__pooled__expected)
 
     tx_links out{};
     const std::vector<uint64_t> ids{ to_short_id(tx5), 0x0000424242424242_u64, to_short_id(tx4) };
-    BC_REQUIRE_EQUAL(query.get_compact_links(out, ids, compact_key), error::success);
+    BC_REQUIRE(query.get_compact_links(out, ids, compact_key));
     BC_REQUIRE_EQUAL(out.size(), 3u);
     BC_REQUIRE_EQUAL(out.at(0), link5);
     BC_REQUIRE_EQUAL(out.at(1), tx_link::terminal);
@@ -89,7 +89,7 @@ BC_AUTO_TEST_CASE(query_consensus__get_compact_links__duplicate_short_id__termin
 
     tx_links out{};
     const std::vector<uint64_t> ids{ to_short_id(tx5), to_short_id(tx5) };
-    BC_REQUIRE_EQUAL(query.get_compact_links(out, ids, compact_key), error::success);
+    BC_REQUIRE(query.get_compact_links(out, ids, compact_key));
     BC_REQUIRE_EQUAL(out.at(0), tx_link::terminal);
     BC_REQUIRE_EQUAL(out.at(1), tx_link::terminal);
 }
@@ -112,7 +112,7 @@ BC_AUTO_TEST_CASE(query_consensus__get_compact_links__ambiguous_pool__terminal)
 
     tx_links out{};
     const std::vector<uint64_t> ids{ to_short_id(tx5) };
-    BC_REQUIRE_EQUAL(query.get_compact_links(out, ids, compact_key), error::success);
+    BC_REQUIRE(query.get_compact_links(out, ids, compact_key));
     BC_REQUIRE_EQUAL(out.at(0), tx_link::terminal);
 }
 
@@ -137,7 +137,7 @@ BC_AUTO_TEST_CASE(query_consensus__get_compact_links__allocated_record__pooled_m
 
     tx_links out{};
     const std::vector<uint64_t> ids{ to_short_id(tx5) };
-    BC_REQUIRE_EQUAL(query.get_compact_links(out, ids, compact_key), error::success);
+    BC_REQUIRE(query.get_compact_links(out, ids, compact_key));
     BC_REQUIRE_EQUAL(out.at(0), link5);
 }
 
@@ -162,7 +162,7 @@ BC_AUTO_TEST_CASE(query_consensus__get_compact_links__uncommitted_record__termin
 
     tx_links out{};
     const std::vector<uint64_t> ids{ to_short_id(test::tx5) };
-    BC_REQUIRE_EQUAL(query.get_compact_links(out, ids, compact_key), error::success);
+    BC_REQUIRE(query.get_compact_links(out, ids, compact_key));
     BC_REQUIRE_EQUAL(out.at(0), tx_link::terminal);
 }
 
@@ -178,7 +178,7 @@ BC_AUTO_TEST_CASE(query_consensus__get_compact_links__disabled__terminal)
 
     tx_links out{};
     const std::vector<uint64_t> ids{ to_short_id(test::tx5) };
-    BC_REQUIRE_EQUAL(query.get_compact_links(out, ids, compact_key), error::success);
+    BC_REQUIRE(query.get_compact_links(out, ids, compact_key));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.at(0), tx_link::terminal);
 }
