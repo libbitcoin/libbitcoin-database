@@ -34,12 +34,6 @@ bool CLASS::get_tx_fees(fee_rate& out, const tx_link& link) const NOEXCEPT
     if (pool.get_pooled_fee(out.fee, out.pooled_height, link))
         return get_tx_virtual_size(out.bytes, link);
 
-    return get_prevout_fees(out, link);
-}
-
-TEMPLATE
-bool CLASS::get_prevout_fees(fee_rate& out, const tx_link& link) const NOEXCEPT
-{
     // This is somehow ~15-20% less efficient.
     ////return get_tx_virtual_size(out.bytes, link) && get_tx_fee(out.fee, link);
     const auto tx = get_transaction(link, false);

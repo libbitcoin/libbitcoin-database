@@ -168,33 +168,56 @@ TEMPLATE
 code CLASS::get_pool_entries(pool_entries& out,
     const tx_links& links) const NOEXCEPT
 {
+    using namespace system;
+    using algorithm = system::pool::algorithm;
+    using link_t = algorithm::link_t;
     out.clear();
     if (!store_.pool.enabled())
         return error::success;
 
-    out.reserve(links.size());
+    pool_links rows{};
+    pool_entries entries{};
     for (const tx_link link: links)
     {
         const auto row = store_.pool.first(link);
-        if (get_row_state(row) != tx_state::confirmable)
+        if (row.is_terminal())
             continue;
 
-        table::pool_total total{};
-        table::pool_scalar height{};
+        rows.push_back(possible_narrow_cast<link_t>(row.value));
+        entries.push_back({ link.value, get_pooled_wtxid(row) });
+    }
+
+    pool_guards guards{};
+    algorithm::columns_t columns{};
+    if (!get_pool_columns(columns, guards))
+        return error::integrity;
+
+    pool_links relatives{};
+    out.reserve(rows.size());
+    for (size_t index{}; index < rows.size(); ++index)
+    {
+        const auto row = rows.at(index);
+        if (row >= columns.cells.size() ||
+            !algorithm::is_present(algorithm::from_column(columns.cells[row])))
+            continue;
+
         table::pool::record pooled{};
-        pool_entry entry{ link.value, get_pooled_wtxid(row) };
-        if (!store_.pool.totals.get(row, total) ||
-            !store_.pool.heights.get(row, height) ||
-            !store_.pool.get(row, pooled) ||
-            !get_confirmable_totals(entry.ancestors, link, true) ||
-            !get_confirmable_totals(entry.descendants, link, false))
+        if (!store_.pool.get(guards.pool, pool_link{ row }, pooled))
             return error::integrity;
 
-        entry.totals = { total.fee, total.weight, total.sigops };
-        entry.height = height.value;
+        auto& entry = entries.at(index);
+        entry.totals = algorithm::from_column(columns.totals[row]);
+        entry.height = algorithm::from_column(columns.heights[row]);
         entry.time = pooled.time;
-        entry.parents = to_confirmable_parents(link);
-        entry.children = to_confirmable_children(link);
+
+        get_related_rows(relatives, columns, row, true, false);
+        entry.parents = to_pool_txs(guards.pool, relatives);
+        get_related_rows(relatives, columns, row, false, false);
+        entry.children = to_pool_txs(guards.pool, relatives);
+        get_related_rows(relatives, columns, row, true, true);
+        entry.ancestors = get_row_totals(columns, row, relatives);
+        get_related_rows(relatives, columns, row, false, true);
+        entry.descendants = get_row_totals(columns, row, relatives);
         out.push_back(std::move(entry));
     }
 

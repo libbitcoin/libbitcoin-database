@@ -219,6 +219,22 @@ public:
         const typename Store::event_handler& handler) NOEXCEPT;
 
 protected:
+    /// Row of the input.
+    static system::pool::algorithm::link_t to_input_row(
+        const system::pool::algorithm::columns_t& columns,
+        system::pool::algorithm::link_t input) NOEXCEPT;
+
+    /// Rows of confirmable parents or children of row, or all of either line.
+    static void get_related_rows(pool_links& out,
+        const system::pool::algorithm::columns_t& columns,
+        system::pool::algorithm::link_t row, bool ancestors,
+        bool all) NOEXCEPT;
+
+    /// Totals of row with rows.
+    static fee_totals get_row_totals(
+        const system::pool::algorithm::columns_t& columns,
+        system::pool::algorithm::link_t row, const pool_links& rows) NOEXCEPT;
+
     /// Public readers of same name, without compact lock.
     tx_state get_tx_state_(const tx_link& link) const NOEXCEPT;
     bool is_confirmable_tx_(const tx_link& link) const NOEXCEPT;
@@ -284,8 +300,10 @@ protected:
     /// A point of tx is spent by a confirmed tx other than itself.
     bool is_pool_conflicted(bool& out, const tx_link& link) const NOEXCEPT;
 
-    tx_links to_confirmable_relatives(const tx_link& link,
-        bool ancestors) const NOEXCEPT;
+    tx_links to_pool_txs(const memory& pool,
+        const pool_links& rows) const NOEXCEPT;
+    tx_links to_confirmable_relatives(const tx_link& link, bool ancestors,
+        bool all) const NOEXCEPT;
     bool get_confirmable_totals(fee_totals& out, const tx_link& link,
         bool ancestors) const NOEXCEPT;
 

@@ -583,6 +583,23 @@ BC_AUTO_TEST_CASE(query_pool__get_ancestor_totals__pooled_parent__both)
     BC_REQUIRE_EQUAL(out.bytes, parent.virtual_size() + child.virtual_size());
 }
 
+BC_AUTO_TEST_CASE(query_pool__get_ancestor_totals__not_pooled__false)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    BC_REQUIRE(archive_pool(query, to_spend(genesis_coinbase(), 2u)));
+
+    fee_totals out{};
+    BC_REQUIRE(!query.get_ancestor_totals(out, 0));
+    BC_REQUIRE(!query.get_descendant_totals(out, 0));
+}
+
 // get_descendant_totals
 
 BC_AUTO_TEST_CASE(query_pool__get_descendant_totals__pooled_child__both)

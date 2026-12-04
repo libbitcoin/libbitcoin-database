@@ -609,7 +609,6 @@ public:
 
     /// Fee rate tuples by tx or block.
     bool get_tx_fees(fee_rate& out, const tx_link& link) const NOEXCEPT;
-    bool get_prevout_fees(fee_rate& out, const tx_link& link) const NOEXCEPT;
     bool get_block_fees(fee_rates& out, const header_link& link) const NOEXCEPT;
 
     /// Merkle.
