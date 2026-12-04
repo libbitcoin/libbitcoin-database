@@ -162,6 +162,19 @@ history CLASS::get_tx_history(const tx_link& link, size_t start,
     return get_tx_history(get_tx_key(link), link, start, end);
 }
 
+TEMPLATE
+history CLASS::get_tx_history(tx_links& unconfirmed,
+    const tx_link& link) const NOEXCEPT
+{
+    auto out = get_tx_pending_history(get_tx_key(link), link, zero,
+        max_size_t);
+
+    if (out.valid() && !out.confirmed())
+        unconfirmed.push_back(link.value);
+
+    return out;
+}
+
 // protected
 TEMPLATE
 history CLASS::get_tx_history(hash_digest&& key, const tx_link& link,

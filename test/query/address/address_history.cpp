@@ -371,6 +371,32 @@ BC_AUTO_TEST_CASE(query_address__get_spenders_history__pending_confirmable__filt
     BC_REQUIRE_EQUAL(out.front().position, history::unconfirmed_position);
 }
 
+BC_AUTO_TEST_CASE(query_address__get_tx_history__pending_confirmable__filtered_to_same)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = test::to_pay(test::genesis_coinbase(), 2u);
+    BC_REQUIRE(test::archive_pool(query, parent));
+
+    tx_links unconfirmed{};
+    pool_states states{};
+    const auto link = query.to_tx(parent.hash(false));
+    histories out{ query.get_tx_history(unconfirmed, link) };
+    BC_REQUIRE_EQUAL(unconfirmed, tx_links{ link.value });
+    BC_REQUIRE(!query.pool.get_pool_states(states, unconfirmed));
+    BC_REQUIRE(history::filter_sort_and_dedup(out, unconfirmed, states));
+    BC_REQUIRE_EQUAL(out.size(), 1u);
+    BC_REQUIRE_EQUAL(out.front().tx.hash(), parent.hash(false));
+    BC_REQUIRE(history::filter_sort_and_dedup(out, unconfirmed, {}));
+    BC_REQUIRE(out.empty());
+}
+
 BC_AUTO_TEST_CASE(query_address__get_history__unconfirmable__confirmed_only)
 {
     settings settings{ test::database_settings() };

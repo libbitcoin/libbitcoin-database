@@ -1035,6 +1035,8 @@ public:
         size_t limit=max_size_t, bool turbo=false) const NOEXCEPT;
     histories get_spenders_history(tx_links& unconfirmed,
         const point& prevout) const NOEXCEPT;
+    history get_tx_history(tx_links& unconfirmed,
+        const tx_link& link) const NOEXCEPT;
 
     /// Electrum queries (unspent_outputs, deduped, electrum sort).
     code get_unconfirmed_unspent(const stopper& cancel, unspent_outputs& out,
