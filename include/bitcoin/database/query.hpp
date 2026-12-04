@@ -1003,6 +1003,16 @@ public:
         histories& out, const hash_digest& key, size_t limit=max_size_t,
         bool turbo=false) const NOEXCEPT;
 
+    /// Unsorted, txs not confirmed out in order, pending pool state of each.
+    code get_unconfirmed_history(const stopper& cancel, histories& out,
+        tx_links& unconfirmed, const hash_digest& key,
+        size_t limit=max_size_t, bool turbo=false) const NOEXCEPT;
+    code get_history(const stopper& cancel, height_link& cursor,
+        histories& out, tx_links& unconfirmed, const hash_digest& key,
+        size_t limit=max_size_t, bool turbo=false) const NOEXCEPT;
+    histories get_spenders_history(tx_links& unconfirmed,
+        const point& prevout) const NOEXCEPT;
+
     /// Electrum queries (unspent_outputs, deduped, electrum sort).
     code get_unconfirmed_unspent(const stopper& cancel, unspent_outputs& out,
         const hash_digest& key, size_t limit, bool turbo=false) const NOEXCEPT;
@@ -1325,6 +1335,13 @@ protected:
         size_t start, size_t end) const NOEXCEPT;
     history get_tx_unconfirmed_history(hash_digest&& key,
         const tx_link& link) const NOEXCEPT;
+    history get_tx_pending_history(hash_digest&& key, const tx_link& link,
+        size_t start, size_t end) const NOEXCEPT;
+    history get_tx_pending_history(hash_digest&& key,
+        const tx_link& link) const NOEXCEPT;
+    history get_tx_pooled_history(history&& pending,
+        const tx_link& link) const NOEXCEPT;
+    pool_states get_sync_states(const tx_links& links) const NOEXCEPT;
     code get_address_txs(const stopper& cancel, tx_links& out,
         const hash_digest& key, size_t limit, bool turbo) const NOEXCEPT;
     bool push_confirmed_touch(touches& out, const tx_link& link, size_t start,
@@ -1346,7 +1363,10 @@ private:
         outpoints& out, const output_links& links, Functor&& functor) NOEXCEPT;
     template <typename Functor>
     static code parallel_history_transform(const stopper& cancel, bool turbo,
-        histories& out, const tx_links& links, Functor&& functor) NOEXCEPT;
+        histories& out, const tx_links& links, Functor&& functor,
+        bool filter=true) NOEXCEPT;
+    static void get_unconfirmed_txs(tx_links& out, const histories& pending,
+        const tx_links& txs) NOEXCEPT;
     template <typename Functor>
     static code parallel_unspent_transform(const stopper& cancel, bool turbo,
         unspent_outputs& out, const output_links& outs, Functor&& functor) NOEXCEPT;
