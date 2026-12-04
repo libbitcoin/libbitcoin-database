@@ -32,9 +32,9 @@ using test::archive_pool;
 using test::archive_confirm;
 using test::pool_populated;
 
-// is_confirmable_tx
+// get_tx_state
 
-BC_AUTO_TEST_CASE(query_tx_pool__is_confirmable_tx__unconflicted_chain__true)
+BC_AUTO_TEST_CASE(query_tx_pool__get_tx_state__unconflicted_chain__confirmable)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -48,11 +48,11 @@ BC_AUTO_TEST_CASE(query_tx_pool__is_confirmable_tx__unconflicted_chain__true)
     const auto child = to_spend(parent.hash(false), 1u);
     BC_REQUIRE(archive_pool(query, parent));
     BC_REQUIRE(archive_pool(query, child));
-    BC_REQUIRE(query.is_confirmable_tx(query.to_tx(parent.hash(false))));
-    BC_REQUIRE(query.is_confirmable_tx(query.to_tx(child.hash(false))));
+    BC_REQUIRE(query.get_tx_state(query.to_tx(parent.hash(false))) == tx_state::confirmable);
+    BC_REQUIRE(query.get_tx_state(query.to_tx(child.hash(false))) == tx_state::confirmable);
 }
 
-BC_AUTO_TEST_CASE(query_tx_pool__is_confirmable_tx__confirmed__false)
+BC_AUTO_TEST_CASE(query_tx_pool__get_tx_state__confirmed__not_confirmable)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -65,11 +65,11 @@ BC_AUTO_TEST_CASE(query_tx_pool__is_confirmable_tx__confirmed__false)
     const auto tx = to_spend(genesis_coinbase(), 1u);
     BC_REQUIRE(archive_pool(query, tx));
     BC_REQUIRE(!archive_confirm(query, tx).is_terminal());
-    BC_REQUIRE(!query.is_confirmable_tx(query.to_tx(tx.hash(false))));
-    BC_REQUIRE(!query.is_confirmable_tx(tx_link{ 0 }));
+    BC_REQUIRE(query.get_tx_state(query.to_tx(tx.hash(false))) != tx_state::confirmable);
+    BC_REQUIRE(query.get_tx_state(tx_link{ 0 }) != tx_state::confirmable);
 }
 
-BC_AUTO_TEST_CASE(query_tx_pool__is_confirmable_tx__conflicted_and_child__false)
+BC_AUTO_TEST_CASE(query_tx_pool__get_tx_state__conflicted_and_child__not_confirmable)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -84,8 +84,8 @@ BC_AUTO_TEST_CASE(query_tx_pool__is_confirmable_tx__conflicted_and_child__false)
     BC_REQUIRE(archive_pool(query, conflicted));
     BC_REQUIRE(archive_pool(query, child));
     BC_REQUIRE(!archive_confirm(query, to_spend(genesis_coinbase(), 1u)).is_terminal());
-    BC_REQUIRE(!query.is_confirmable_tx(query.to_tx(conflicted.hash(false))));
-    BC_REQUIRE(!query.is_confirmable_tx(query.to_tx(child.hash(false))));
+    BC_REQUIRE(query.get_tx_state(query.to_tx(conflicted.hash(false))) != tx_state::confirmable);
+    BC_REQUIRE(query.get_tx_state(query.to_tx(child.hash(false))) != tx_state::confirmable);
 }
 
 // get_confirmable_txs
@@ -568,15 +568,12 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_states__pooled_and_not__pooled_only)
     pool_states out{};
     const auto parent_link = query.to_tx(parent.hash(false));
     const auto child_link = query.to_tx(child.hash(false));
-    uint32_t time{};
     BC_REQUIRE(query.pool.get_pooled_fee(fee, child_link));
-    BC_REQUIRE(query.pool.get_pooled_time(time, child_link));
     BC_REQUIRE(!query.pool.get_pool_states(out, { 0u, parent_link.value, child_link.value }));
     BC_REQUIRE_EQUAL(out.size(), two);
     BC_REQUIRE(out.at(parent_link.value).state == tx_state::confirmable);
     BC_REQUIRE(out.at(child_link.value).state == tx_state::confirmable);
     BC_REQUIRE_EQUAL(out.at(child_link.value).fee, fee);
-    BC_REQUIRE_EQUAL(out.at(child_link.value).time, time);
 }
 
 BC_AUTO_TEST_CASE(query_tx_pool__get_pool_states__conflicted_and_child__unconfirmable)

@@ -78,6 +78,8 @@ database::code get_unconfirmed_history(query_t& query,
     const stopper& cancel, database::histories& out,
     const system::hash_digest& key, size_t limit=max_size_t,
     bool turbo=false) NOEXCEPT;
+database::history get_tx_history(query_t& query,
+    const database::tx_link& link) NOEXCEPT;
 database::histories get_spenders_history(query_t& query,
     const system::chain::point& prevout) NOEXCEPT;
 database::histories get_spenders_history(query_t& query,

@@ -56,7 +56,6 @@ public:
 
     bool enabled() const NOEXCEPT;
     bool is_pooled(const tx_link& link) const NOEXCEPT;
-    bool get_pooled_time(uint32_t& out, const tx_link& link) const NOEXCEPT;
     bool get_pooled_totals(pool_totals& out, const tx_link& link) const NOEXCEPT;
     bool get_pooled_fee(uint64_t& out, const tx_link& link) const NOEXCEPT;
     bool get_pooled_fee(uint64_t& fee, size_t& height,
@@ -79,9 +78,6 @@ public:
 
     /// Confirmed (block), confirmable or unconfirmable (pool), else unknown.
     tx_state get_tx_state(const tx_link& link) const NOEXCEPT;
-
-    /// Pooled, not confirmed, and able to confirm.
-    bool is_confirmable_tx(const tx_link& link) const NOEXCEPT;
 
     /// Async (pool strand).
     /// -----------------------------------------------------------------------
@@ -231,9 +227,8 @@ protected:
         const system::pool::algorithm::columns_t& columns,
         system::pool::algorithm::link_t row, const pool_links& rows) NOEXCEPT;
 
-    /// Public readers of same name, without compact lock.
+    /// Public reader of same name, without compact lock.
     tx_state get_tx_state_(const tx_link& link) const NOEXCEPT;
-    bool is_confirmable_tx_(const tx_link& link) const NOEXCEPT;
 
     /// Confirmable or unconfirmable by index cell of row, else unknown.
     tx_state get_row_state(const pool_link& row) const NOEXCEPT;

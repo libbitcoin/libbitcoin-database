@@ -82,12 +82,6 @@ bool CLASS::is_pooled(const tx_link& link) const NOEXCEPT
 }
 
 TEMPLATE
-bool CLASS::get_pooled_time(uint32_t& out, const tx_link& link) const NOEXCEPT
-{
-    return pool.get_pooled_time(out, link);
-}
-
-TEMPLATE
 bool CLASS::get_pooled_totals(pool_totals& out, const tx_link& link) const NOEXCEPT
 {
     return pool.get_pooled_totals(out, link);
@@ -104,12 +98,6 @@ TEMPLATE
 tx_state CLASS::get_tx_state(const tx_link& link) const NOEXCEPT
 {
     return pool.get_tx_state(link);
-}
-
-TEMPLATE
-bool CLASS::is_confirmable_tx(const tx_link& link) const NOEXCEPT
-{
-    return pool.is_confirmable_tx(link);
 }
 
 TEMPLATE

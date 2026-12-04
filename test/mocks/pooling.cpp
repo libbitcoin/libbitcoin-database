@@ -146,6 +146,15 @@ database::code get_unconfirmed_history(query_t& query, const stopper& cancel,
     return filter(query, out, unconfirmed);
 }
 
+database::history get_tx_history(query_t& query,
+    const database::tx_link& link) NOEXCEPT
+{
+    database::tx_links unconfirmed{};
+    database::histories out{ query.get_tx_history(unconfirmed, link) };
+    filter(query, out, unconfirmed);
+    return out.empty() ? database::history{} : out.front();
+}
+
 database::histories get_spenders_history(query_t& query,
     const point& prevout) NOEXCEPT
 {

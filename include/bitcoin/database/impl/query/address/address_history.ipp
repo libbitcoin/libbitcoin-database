@@ -129,13 +129,6 @@ code CLASS::get_history(const stopper& cancel, height_link& cursor,
 // ----------------------------------------------------------------------------
 
 TEMPLATE
-history CLASS::get_tx_history(const tx_link& link, size_t start,
-    size_t end) const NOEXCEPT
-{
-    return get_tx_history(get_tx_key(link), link, start, end);
-}
-
-TEMPLATE
 history CLASS::get_tx_history(tx_links& unconfirmed,
     const tx_link& link) const NOEXCEPT
 {
@@ -146,34 +139,6 @@ history CLASS::get_tx_history(tx_links& unconfirmed,
         unconfirmed.push_back(link.value);
 
     return out;
-}
-
-// protected
-TEMPLATE
-history CLASS::get_tx_history(hash_digest&& key, const tx_link& link,
-    size_t start, size_t end) const NOEXCEPT
-{
-    return get_tx_pooled_history(get_tx_pending_history(std::move(key), link,
-        start, end), link);
-}
-
-// protected
-// Pending history of tx not confirmed, filtered by sync pool reads.
-TEMPLATE
-history CLASS::get_tx_pooled_history(history&& pending,
-    const tx_link& link) const NOEXCEPT
-{
-    if (!pending.valid() || pending.confirmed())
-        return std::move(pending);
-
-    // Invalid with unconfirmed_position signals no fault.
-    if (!pool.is_confirmable_tx(link))
-        return { .position = history::unconfirmed_position };
-
-    if (!get_tx_fee(pending.fee, link))
-        pending.fee = history::missing_prevout;
-
-    return std::move(pending);
 }
 
 // protected
@@ -242,21 +207,6 @@ history CLASS::get_tx_confirmed_history(hash_digest&& key, const tx_link& link,
 
     // Electrum uses fees only on unconfirmed (expensive).
     return { { std::move(key), at.value }, history::missing_prevout, position };
-}
-
-TEMPLATE
-history CLASS::get_tx_unconfirmed_history(const tx_link& link) const NOEXCEPT
-{
-    return get_tx_unconfirmed_history(get_tx_key(link), link);
-}
-
-// protected
-TEMPLATE
-history CLASS::get_tx_unconfirmed_history(hash_digest&& key,
-    const tx_link& link) const NOEXCEPT
-{
-    return get_tx_pooled_history(get_tx_pending_history(std::move(key), link),
-        link);
 }
 
 // protected

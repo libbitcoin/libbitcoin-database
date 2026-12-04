@@ -94,13 +94,6 @@ tx_state CLASS::get_tx_state(const tx_link& link) const NOEXCEPT
     return get_tx_state_(link);
 }
 
-TEMPLATE
-bool CLASS::is_confirmable_tx(const tx_link& link) const NOEXCEPT
-{
-    std::shared_lock lock{ compact_mutex_ };
-    return is_confirmable_tx_(link);
-}
-
 // protected
 TEMPLATE
 tx_state CLASS::get_tx_state_(const tx_link& link) const NOEXCEPT
@@ -127,13 +120,6 @@ tx_state CLASS::get_row_state(const pool_link& row) const NOEXCEPT
 
     return algorithm::is_absent(cell) ? tx_state::unconfirmable :
         tx_state::unknown;
-}
-
-// protected
-TEMPLATE
-bool CLASS::is_confirmable_tx_(const tx_link& link) const NOEXCEPT
-{
-    return get_tx_state_(link) == tx_state::confirmable;
 }
 
 TEMPLATE
@@ -224,25 +210,6 @@ code CLASS::get_pool_entries(pool_entries& out,
     }
 
     return error::success;
-}
-
-TEMPLATE
-bool CLASS::get_pooled_time(uint32_t& out, const tx_link& link) const NOEXCEPT
-{
-    if (!store_.pool.enabled())
-        return false;
-
-    std::shared_lock lock{ compact_mutex_ };
-    const auto fk = store_.pool.first(link);
-    if (fk.is_terminal())
-        return false;
-
-    table::pool::record pooled{};
-    if (!store_.pool.get(fk, pooled))
-        return false;
-
-    out = pooled.time;
-    return true;
 }
 
 TEMPLATE

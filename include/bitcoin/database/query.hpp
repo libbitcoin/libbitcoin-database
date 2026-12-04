@@ -759,12 +759,10 @@ public:
 
     /// Each passes through to pool (thread safe).
     bool is_pooled(const tx_link& link) const NOEXCEPT;
-    bool get_pooled_time(uint32_t& out, const tx_link& link) const NOEXCEPT;
     bool get_pooled_totals(pool_totals& out, const tx_link& link) const NOEXCEPT;
     code get_pooled(pooled_tx& out, const tx_link& link,
         const context& ctx) const NOEXCEPT;
     tx_state get_tx_state(const tx_link& link) const NOEXCEPT;
-    bool is_confirmable_tx(const tx_link& link) const NOEXCEPT;
 
     /// Batching.
     /// -----------------------------------------------------------------------
@@ -1040,11 +1038,8 @@ public:
         size_t limit) const NOEXCEPT;
 
     /// History queries.
-    history get_tx_history(const tx_link& link, size_t start=zero,
-        size_t end=max_size_t) const NOEXCEPT;
     history get_tx_confirmed_history(const tx_link& link, size_t start=zero,
         size_t end=max_size_t) const NOEXCEPT;
-    history get_tx_unconfirmed_history(const tx_link& link) const NOEXCEPT;
 
     /// Confirmed txs at heights [start, end] that fund or spend key's outputs.
     code get_confirmed_touches(const stopper& cancel, touches& out,
@@ -1060,9 +1055,7 @@ public:
         const tx_links& txs) const NOEXCEPT;
 
     /// Unspent queries.
-    unspent_output get_tx_unspent(const output_link& link) const NOEXCEPT;
     unspent_output get_tx_confirmed_unspent(const output_link& link) const NOEXCEPT;
-    unspent_output get_tx_unconfirmed_unspent(const output_link& link) const NOEXCEPT;
 
     /// Filters.
     /// -----------------------------------------------------------------------
@@ -1334,17 +1327,11 @@ protected:
     /// History.
     /// -----------------------------------------------------------------------
 
-    history get_tx_history(hash_digest&& key, const tx_link& link,
-        size_t start, size_t end) const NOEXCEPT;
     history get_tx_confirmed_history(hash_digest&& key, const tx_link& link,
         size_t start, size_t end) const NOEXCEPT;
-    history get_tx_unconfirmed_history(hash_digest&& key,
-        const tx_link& link) const NOEXCEPT;
     history get_tx_pending_history(hash_digest&& key, const tx_link& link,
         size_t start, size_t end) const NOEXCEPT;
     history get_tx_pending_history(hash_digest&& key,
-        const tx_link& link) const NOEXCEPT;
-    history get_tx_pooled_history(history&& pending,
         const tx_link& link) const NOEXCEPT;
     unspent_output get_tx_pending_unspent(tx_link& tx,
         const output_link& link) const NOEXCEPT;
