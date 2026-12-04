@@ -94,10 +94,6 @@ public:
     code get_pool_entries(pool_entries& out,
         const tx_links& links) const NOEXCEPT;
 
-    /// An output or point has a confirmable spender.
-    bool is_confirmable_spent(const output_link& link) const NOEXCEPT;
-    ins_link find_confirmable_spender(const point& prevout) const NOEXCEPT;
-
     /// Confirmable relatives of tx (excluding tx).
     tx_links to_confirmable_parents(const tx_link& link) const NOEXCEPT;
     tx_links to_confirmable_children(const tx_link& link) const NOEXCEPT;

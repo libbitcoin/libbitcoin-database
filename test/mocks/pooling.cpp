@@ -102,4 +102,145 @@ bool pool_candidate(transaction_cptrs& out, query_t& query,
     return query.populate_with_metadata(*out.back(), true, true);
 }
 
+// History filtered by pool states of its txs not confirmed.
+static database::code filter(query_t& query, database::histories& out,
+    const database::tx_links& unconfirmed) NOEXCEPT
+{
+    database::pool_states states{};
+    if (const auto ec = query.pool.get_pool_states(states, unconfirmed))
+        return ec;
+
+    return database::history::filter_sort_and_dedup(out, unconfirmed, states) ?
+        database::error::success : database::error::integrity;
+}
+
+// Pool states of the txs and spenders of pending outputs.
+static database::code get_states(database::pool_states& out, query_t& query,
+    const database::pending_outputs& pending) NOEXCEPT
+{
+    return query.pool.get_pool_states(out,
+        database::pending_output::to_txs(pending));
+}
+
+database::code get_history(query_t& query, const stopper& cancel,
+    database::height_link& cursor, database::histories& out,
+    const hash_digest& key, size_t limit, bool turbo) NOEXCEPT
+{
+    database::tx_links unconfirmed{};
+    if (const auto ec = query.get_history(cancel, cursor, out, unconfirmed,
+        key, limit, turbo))
+        return ec;
+
+    return filter(query, out, unconfirmed);
+}
+
+database::code get_unconfirmed_history(query_t& query, const stopper& cancel,
+    database::histories& out, const hash_digest& key, size_t limit,
+    bool turbo) NOEXCEPT
+{
+    database::tx_links unconfirmed{};
+    if (const auto ec = query.get_unconfirmed_history(cancel, out, unconfirmed,
+        key, limit, turbo))
+        return ec;
+
+    return filter(query, out, unconfirmed);
+}
+
+database::histories get_spenders_history(query_t& query,
+    const point& prevout) NOEXCEPT
+{
+    database::tx_links unconfirmed{};
+    auto out = query.get_spenders_history(unconfirmed, prevout);
+    filter(query, out, unconfirmed);
+    return out;
+}
+
+database::histories get_spenders_history(query_t& query,
+    const hash_digest& key, uint32_t index) NOEXCEPT
+{
+    return get_spenders_history(query, point{ key, index });
+}
+
+database::code get_unspent(query_t& query, const stopper& cancel,
+    database::unspent_outputs& out, const hash_digest& key, size_t limit,
+    bool turbo) NOEXCEPT
+{
+    database::pool_states states{};
+    database::pending_outputs pending{};
+    if (const auto ec = query.get_unspent(cancel, out, pending, key, limit,
+        turbo))
+        return ec;
+
+    if (const auto ec = get_states(states, query, pending))
+        return ec;
+
+    using unspent = database::unspent_output;
+    return unspent::filter_sort_and_dedup(out, pending, states) ?
+        database::error::success : database::error::integrity;
+}
+
+database::code get_unconfirmed_unspent(query_t& query, const stopper& cancel,
+    database::unspent_outputs& out, const hash_digest& key, size_t limit,
+    bool turbo) NOEXCEPT
+{
+    database::pool_states states{};
+    database::pending_outputs pending{};
+    if (const auto ec = query.get_unconfirmed_unspent(cancel, out, pending,
+        key, limit, turbo))
+        return ec;
+
+    if (const auto ec = get_states(states, query, pending))
+        return ec;
+
+    using unspent = database::unspent_output;
+    return unspent::filter_sort_and_dedup(out, pending, states) ?
+        database::error::success : database::error::integrity;
+}
+
+database::code get_address_outpoints(query_t& query, const stopper& cancel,
+    database::outpoints& out, const hash_digest& key, size_t limit,
+    bool turbo) NOEXCEPT
+{
+    database::pool_states states{};
+    database::pending_outputs pending{};
+    if (const auto ec = query.get_address_outpoints(cancel, out, pending, key,
+        limit, turbo))
+        return ec;
+
+    if (const auto ec = get_states(states, query, pending))
+        return ec;
+
+    return query.filter_outpoints(out, pending, states) ?
+        database::error::success : database::error::integrity;
+}
+
+database::code get_unconfirmed_unspent_outpoints(query_t& query,
+    const stopper& cancel, database::outpoints& out, const hash_digest& key,
+    size_t limit, bool turbo) NOEXCEPT
+{
+    database::pool_states states{};
+    database::pending_outputs pending{};
+    if (const auto ec = query.get_unconfirmed_unspent_outpoints(cancel, out,
+        pending, key, limit, turbo))
+        return ec;
+
+    if (const auto ec = get_states(states, query, pending))
+        return ec;
+
+    return query.filter_outpoints(out, pending, states) ?
+        database::error::success : database::error::integrity;
+}
+
+bool get_silent_matches(query_t& query, database::silent_matches& out,
+    const stopper& cancel, const scan::batch::receiver& keys, size_t first,
+    size_t last, size_t start, size_t stop, bool time) NOEXCEPT
+{
+    database::tx_links unconfirmed{};
+    database::pool_states states{};
+    return query.get_silent_matches(out, unconfirmed, cancel, keys, first,
+        last, start, stop, time) &&
+        !query.pool.get_pool_states(states, unconfirmed) &&
+        query.filter_silent_matches(out, unconfirmed, states);
+}
+
 } // namespace test

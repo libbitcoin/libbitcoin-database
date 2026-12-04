@@ -37,19 +37,6 @@ namespace database {
 // server/electrum
 TEMPLATE
 code CLASS::get_unconfirmed_history(const stopper& cancel, histories& out,
-    const hash_digest& key, size_t limit, bool turbo) const NOEXCEPT
-{
-    tx_links unconfirmed{};
-    if (const auto ec = get_unconfirmed_history(cancel, out, unconfirmed, key,
-        limit, turbo))
-        return ec;
-
-    return history::filter_sort_and_dedup(out, unconfirmed,
-        get_sync_states(unconfirmed)) ? error::success : error::integrity;
-}
-
-TEMPLATE
-code CLASS::get_unconfirmed_history(const stopper& cancel, histories& out,
     tx_links& unconfirmed, const hash_digest& key, size_t limit,
     bool turbo) const NOEXCEPT
 {
@@ -105,20 +92,6 @@ code CLASS::get_confirmed_history(const stopper& cancel, height_link& cursor,
 }
 
 // server/electrum
-TEMPLATE
-code CLASS::get_history(const stopper& cancel, height_link& cursor,
-    histories& out, const hash_digest& key, size_t limit,
-    bool turbo) const NOEXCEPT
-{
-    tx_links unconfirmed{};
-    if (const auto ec = get_history(cancel, cursor, out, unconfirmed, key,
-        limit, turbo))
-        return ec;
-
-    return history::filter_sort_and_dedup(out, unconfirmed,
-        get_sync_states(unconfirmed)) ? error::success : error::integrity;
-}
-
 TEMPLATE
 code CLASS::get_history(const stopper& cancel, height_link& cursor,
     histories& out, tx_links& unconfirmed, const hash_digest& key,
@@ -311,18 +284,6 @@ history CLASS::get_tx_pending_history(hash_digest&& key,
 
 // server/electrum
 TEMPLATE
-histories CLASS::get_spenders_history(
-    const system::chain::point& prevout) const NOEXCEPT
-{
-    tx_links unconfirmed{};
-    auto out = get_spenders_history(unconfirmed, prevout);
-    history::filter_sort_and_dedup(out, unconfirmed,
-        get_sync_states(unconfirmed));
-
-    return out;
-}
-
-TEMPLATE
 histories CLASS::get_spenders_history(tx_links& unconfirmed,
     const system::chain::point& prevout) const NOEXCEPT
 {
@@ -341,13 +302,6 @@ histories CLASS::get_spenders_history(tx_links& unconfirmed,
     }
 
     return out;
-}
-
-TEMPLATE
-histories CLASS::get_spenders_history(const hash_digest& key,
-    uint32_t index) const NOEXCEPT
-{
-    return get_spenders_history({ key , index });
 }
 
 // get_confirmed_touches
@@ -484,25 +438,6 @@ code CLASS::get_address_txs(const stopper& cancel, tx_links& out,
         return ec;
 
     return to_touched_txs(cancel, out, links, parents, turbo);
-}
-
-// protected
-// State and fee of each confirmable tx, by sync pool reads.
-TEMPLATE
-pool_states CLASS::get_sync_states(const tx_links& links) const NOEXCEPT
-{
-    pool_states out{};
-    for (const tx_link link: links)
-    {
-        uint64_t fee{};
-        if (pool.is_confirmable_tx(link) && pool.get_pooled_fee(fee, link))
-            out.insert_or_assign(link.value, pool_state
-            {
-                tx_state::confirmable, fee
-            });
-    }
-
-    return out;
 }
 
 // private/static

@@ -765,16 +765,6 @@ public:
         const context& ctx) const NOEXCEPT;
     tx_state get_tx_state(const tx_link& link) const NOEXCEPT;
     bool is_confirmable_tx(const tx_link& link) const NOEXCEPT;
-    bool is_confirmable_spent(const output_link& link) const NOEXCEPT;
-    ins_link find_confirmable_spender(const point& prevout) const NOEXCEPT;
-    tx_links to_confirmable_parents(const tx_link& link) const NOEXCEPT;
-    tx_links to_confirmable_children(const tx_link& link) const NOEXCEPT;
-    tx_links to_confirmable_ancestors(const tx_link& link) const NOEXCEPT;
-    tx_links to_confirmable_descendants(const tx_link& link) const NOEXCEPT;
-    bool get_ancestor_totals(fee_totals& out,
-        const tx_link& link) const NOEXCEPT;
-    bool get_descendant_totals(fee_totals& out,
-        const tx_link& link) const NOEXCEPT;
 
     /// Batching.
     /// -----------------------------------------------------------------------
@@ -835,10 +825,6 @@ public:
     /// heights (or mtps if time) [start, stop], ordered by height, then
     /// confirmable (zero height), false implies cancel. Short height cut
     /// scanned from its floor scans only rows of its confirmed blocks.
-    bool get_silent_matches(silent_matches& out, const stopper& cancel,
-        const system::scan::batch::receiver& keys, size_t first,
-        size_t last, size_t start, size_t stop, bool time) NOEXCEPT;
-
     /// Unsorted, matches not confirmed out last with txs, pending pool state.
     bool get_silent_matches(silent_matches& out, tx_links& unconfirmed,
         const stopper& cancel, const system::scan::batch::receiver& keys,
@@ -999,16 +985,11 @@ public:
     /// -----------------------------------------------------------------------
 
     /// Native queries (outpoints, deduped, arbitrary sort).
-    code get_unconfirmed_unspent_outpoints(const stopper& cancel,
-        outpoints& out, const hash_digest& key, size_t limit,
-        bool turbo=false) const NOEXCEPT;
     code get_confirmed_unspent_outpoints(const stopper& cancel, outpoints& out,
         const hash_digest& key, size_t limit, bool turbo=false) const NOEXCEPT;
     code get_minimum_unspent_outpoints(const stopper& cancel, outpoints& out,
         const hash_digest& key, uint64_t value, size_t limit,
         bool turbo=false) const NOEXCEPT;
-    code get_address_outpoints(const stopper& cancel, outpoints& out,
-        const hash_digest& key, size_t limit, bool turbo=false) const NOEXCEPT;
 
     /// Unsorted, outputs of tx or with spender not confirmed out as pending.
     code get_unconfirmed_unspent_outpoints(const stopper& cancel,
@@ -1029,13 +1010,7 @@ public:
         const pending_outputs& pending, const pool_states& states) NOEXCEPT;
 
     /// Electrum queries (histories, deduped, electrum sort).
-    code get_unconfirmed_history(const stopper& cancel, histories& out,
-        const hash_digest& key, size_t limit=max_size_t,
-        bool turbo=false) const NOEXCEPT;
     code get_confirmed_history(const stopper& cancel, height_link& cursor,
-        histories& out, const hash_digest& key, size_t limit=max_size_t,
-        bool turbo=false) const NOEXCEPT;
-    code get_history(const stopper& cancel, height_link& cursor,
         histories& out, const hash_digest& key, size_t limit=max_size_t,
         bool turbo=false) const NOEXCEPT;
 
@@ -1052,11 +1027,7 @@ public:
         const tx_link& link) const NOEXCEPT;
 
     /// Electrum queries (unspent_outputs, deduped, electrum sort).
-    code get_unconfirmed_unspent(const stopper& cancel, unspent_outputs& out,
-        const hash_digest& key, size_t limit, bool turbo=false) const NOEXCEPT;
     code get_confirmed_unspent(const stopper& cancel, unspent_outputs& out,
-        const hash_digest& key, size_t limit, bool turbo=false) const NOEXCEPT;
-    code get_unspent(const stopper& cancel, unspent_outputs& out,
         const hash_digest& key, size_t limit, bool turbo=false) const NOEXCEPT;
 
     /// Value of confirmed outputs not spent by a confirmed tx.
@@ -1074,10 +1045,6 @@ public:
     history get_tx_confirmed_history(const tx_link& link, size_t start=zero,
         size_t end=max_size_t) const NOEXCEPT;
     history get_tx_unconfirmed_history(const tx_link& link) const NOEXCEPT;
-
-    histories get_spenders_history(const point& prevout) const NOEXCEPT;
-    histories get_spenders_history(const hash_digest& key,
-        uint32_t index) const NOEXCEPT;
 
     /// Confirmed txs at heights [start, end] that fund or spend key's outputs.
     code get_confirmed_touches(const stopper& cancel, touches& out,
@@ -1379,7 +1346,6 @@ protected:
         const tx_link& link) const NOEXCEPT;
     history get_tx_pooled_history(history&& pending,
         const tx_link& link) const NOEXCEPT;
-    pool_states get_sync_states(const tx_links& links) const NOEXCEPT;
     unspent_output get_tx_pending_unspent(tx_link& tx,
         const output_link& link) const NOEXCEPT;
     bool get_unconfirmed_spenders(tx_links& out,

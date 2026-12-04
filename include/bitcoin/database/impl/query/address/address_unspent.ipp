@@ -30,22 +30,7 @@ namespace database {
 // List of all unspent output transactions in canonical order.
 // Unconfirmed unspent are included at end of list in consistent order.
 
-// ununsed
 // Only confirmable outputs that are not spent.
-TEMPLATE
-code CLASS::get_unconfirmed_unspent(const stopper& cancel, unspent_outputs& out,
-    const hash_digest& key, size_t limit, bool turbo) const NOEXCEPT
-{
-    pending_outputs pending{};
-    if (const auto ec = get_unconfirmed_unspent(cancel, out, pending, key,
-        limit, turbo))
-        return ec;
-
-    return unspent_output::filter_sort_and_dedup(out, pending,
-        get_sync_states(pending_output::to_txs(pending))) ? error::success :
-        error::integrity;
-}
-
 TEMPLATE
 code CLASS::get_unconfirmed_unspent(const stopper& cancel, unspent_outputs& out,
     pending_outputs& pending, const hash_digest& key, size_t limit,
@@ -102,19 +87,6 @@ code CLASS::get_confirmed_unspent(const stopper& cancel, unspent_outputs& out,
 
 // server/electrum
 // Confirmed and confirmable outputs that are not spent.
-TEMPLATE
-code CLASS::get_unspent(const stopper& cancel, unspent_outputs& out,
-    const hash_digest& key, size_t limit, bool turbo) const NOEXCEPT
-{
-    pending_outputs pending{};
-    if (const auto ec = get_unspent(cancel, out, pending, key, limit, turbo))
-        return ec;
-
-    return unspent_output::filter_sort_and_dedup(out, pending,
-        get_sync_states(pending_output::to_txs(pending))) ? error::success :
-        error::integrity;
-}
-
 TEMPLATE
 code CLASS::get_unspent(const stopper& cancel, unspent_outputs& out,
     pending_outputs& pending, const hash_digest& key, size_t limit,

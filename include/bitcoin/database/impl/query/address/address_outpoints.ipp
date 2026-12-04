@@ -33,21 +33,6 @@ namespace database {
 // Only confirmable outputs that are not spent.
 TEMPLATE
 code CLASS::get_unconfirmed_unspent_outpoints(const stopper& cancel,
-    outpoints& out, const hash_digest& key, size_t limit,
-    bool turbo) const NOEXCEPT
-{
-    pending_outputs pending{};
-    if (const auto ec = get_unconfirmed_unspent_outpoints(cancel, out, pending,
-        key, limit, turbo))
-        return ec;
-
-    return filter_outpoints(out, pending,
-        get_sync_states(pending_output::to_txs(pending))) ? error::success :
-        error::integrity;
-}
-
-TEMPLATE
-code CLASS::get_unconfirmed_unspent_outpoints(const stopper& cancel,
     outpoints& out, pending_outputs& pending, const hash_digest& key,
     size_t limit, bool turbo) const NOEXCEPT
 {
@@ -147,20 +132,6 @@ code CLASS::get_minimum_unspent_outpoints(const stopper& cancel,
 
 // server/native
 // Confirmed and confirmable outputs.
-TEMPLATE
-code CLASS::get_address_outpoints(const stopper& cancel, outpoints& out,
-    const hash_digest& key, size_t limit, bool turbo) const NOEXCEPT
-{
-    pending_outputs pending{};
-    if (const auto ec = get_address_outpoints(cancel, out, pending, key, limit,
-        turbo))
-        return ec;
-
-    return filter_outpoints(out, pending,
-        get_sync_states(pending_output::to_txs(pending))) ? error::success :
-        error::integrity;
-}
-
 TEMPLATE
 code CLASS::get_address_outpoints(const stopper& cancel, outpoints& out,
     pending_outputs& pending, const hash_digest& key, size_t limit,

@@ -798,7 +798,7 @@ BC_AUTO_TEST_CASE(query_batch_silent__get_silent_matches__short_cut_from_floor__
     silent_matches out{};
     const stopper cancel{};
     const auto genesis = test::genesis.transactions_ptr()->front()->hash(false);
-    BC_REQUIRE(query.get_silent_matches(out, cancel, get_keys(), 0, 1, 0, 0, false));
+    BC_REQUIRE(test::get_silent_matches(query, out, cancel, get_keys(), 0, 1, 0, 0, false));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(std::get<1>(out.front()), genesis);
 }
@@ -819,7 +819,7 @@ BC_AUTO_TEST_CASE(query_batch_silent__get_silent_matches__short_cut_from_floor__
 
     silent_matches out{};
     const stopper cancel{};
-    BC_REQUIRE(query.get_silent_matches(out, cancel, get_keys(), 0, 1, 0, 0, false));
+    BC_REQUIRE(test::get_silent_matches(query, out, cancel, get_keys(), 0, 1, 0, 0, false));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(std::get<0>(out.front()), 0u);
     BC_REQUIRE_EQUAL(std::get<1>(out.front()), tx.hash(false));
@@ -888,7 +888,7 @@ BC_AUTO_TEST_CASE(query_batch_silent__get_silent_matches__unknown__excluded)
 
     silent_matches out{};
     const stopper cancel{};
-    BC_REQUIRE(query.get_silent_matches(out, cancel, get_keys(), 0, 1, 0, 0, false));
+    BC_REQUIRE(test::get_silent_matches(query, out, cancel, get_keys(), 0, 1, 0, 0, false));
     BC_REQUIRE(out.empty());
 }
 
@@ -909,7 +909,7 @@ BC_AUTO_TEST_CASE(query_batch_silent__get_silent_matches__above_floor__confirmab
 
     silent_matches out{};
     const stopper cancel{};
-    BC_REQUIRE(query.get_silent_matches(out, cancel, get_keys(), 1, 2, 0, 0, false));
+    BC_REQUIRE(test::get_silent_matches(query, out, cancel, get_keys(), 1, 2, 0, 0, false));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(std::get<0>(out.front()), 0u);
 }
@@ -927,8 +927,8 @@ BC_AUTO_TEST_CASE(query_batch_silent__get_silent_matches__time_cut__expected)
     silent_matches included{};
     silent_matches excluded{};
     const stopper cancel{};
-    BC_REQUIRE(query.get_silent_matches(included, cancel, get_keys(), 0, 1, 0, max_size_t, true));
-    BC_REQUIRE(query.get_silent_matches(excluded, cancel, get_keys(), 0, 1, max_uint32, max_size_t, true));
+    BC_REQUIRE(test::get_silent_matches(query, included, cancel, get_keys(), 0, 1, 0, max_size_t, true));
+    BC_REQUIRE(test::get_silent_matches(query, excluded, cancel, get_keys(), 0, 1, max_uint32, max_size_t, true));
     BC_REQUIRE_EQUAL(included.size(), 1u);
     BC_REQUIRE(excluded.empty());
 }

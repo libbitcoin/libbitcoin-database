@@ -208,18 +208,6 @@ bool CLASS::scan_silent(const stopper& cancel,
     return !cancel;
 }
 
-// Confirmation is strong association, otherwise confirmable at height zero.
-TEMPLATE
-bool CLASS::get_silent_matches(silent_matches& out, const stopper& cancel,
-    const system::scan::batch::receiver& keys, size_t first, size_t last,
-    size_t start, size_t stop, bool time) NOEXCEPT
-{
-    tx_links unconfirmed{};
-    return get_silent_matches(out, unconfirmed, cancel, keys, first, last,
-        start, stop, time) && filter_silent_matches(out, unconfirmed,
-            get_sync_states(unconfirmed));
-}
-
 // private/static
 TEMPLATE
 void CLASS::sort_silent_matches(silent_matches& out) NOEXCEPT
@@ -259,6 +247,7 @@ bool CLASS::filter_silent_matches(silent_matches& out,
     return true;
 }
 
+// Confirmation is strong association, otherwise confirmable at height zero.
 TEMPLATE
 bool CLASS::get_silent_matches(silent_matches& out, tx_links& unconfirmed,
     const stopper& cancel, const system::scan::batch::receiver& keys,

@@ -38,7 +38,7 @@ BC_AUTO_TEST_CASE(query_address__get_unspent__genesis__expected)
 
     unspent_outputs out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE(!query.get_unconfirmed_unspent(cancel, out, test::genesis_address0, max_size_t));
+    BC_REQUIRE(!test::get_unconfirmed_unspent(query, cancel, out, test::genesis_address0, max_size_t));
     BC_REQUIRE_EQUAL(out.size(), 0u);
 
     out.clear();
@@ -51,7 +51,7 @@ BC_AUTO_TEST_CASE(query_address__get_unspent__genesis__expected)
     BC_REQUIRE_EQUAL(out.at(0).out.point().hash(), test::genesis.transactions_ptr()->at(0)->hash(false));
 
     out.clear();
-    BC_REQUIRE(!query.get_unspent(cancel, out, test::genesis_address0, max_size_t));
+    BC_REQUIRE(!test::get_unspent(query, cancel, out, test::genesis_address0, max_size_t));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.at(0).height, 0u);
     BC_REQUIRE_EQUAL(out.at(0).position, 0u);
@@ -71,7 +71,7 @@ BC_AUTO_TEST_CASE(query_address__get_unspent__turbo_genesis__expected)
 
     unspent_outputs out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE(!query.get_unconfirmed_unspent(cancel, out, test::block1a_address0, max_size_t, true));
+    BC_REQUIRE(!test::get_unconfirmed_unspent(query, cancel, out, test::block1a_address0, max_size_t, true));
 
     // Neither tx4/5 nor the block1b/2b txs are confirmed or pooled.
     BC_CHECK(out.empty());
@@ -101,7 +101,7 @@ BC_AUTO_TEST_CASE(query_address__get_unspent__turbo_genesis__expected)
     BC_CHECK_EQUAL(out.at(2).out.point().hash(), test::block3a.transactions_ptr()->at(0)->hash(false));
 
     out.clear();
-    BC_REQUIRE(!query.get_unspent(cancel, out, test::block1a_address0, max_size_t, true));
+    BC_REQUIRE(!test::get_unspent(query, cancel, out, test::block1a_address0, max_size_t, true));
 
     // Same as get_confirmed_unspent().
     BC_CHECK_EQUAL(out.size(), 3u);
@@ -142,12 +142,12 @@ BC_AUTO_TEST_CASE(query_address__get_unspent__confirmable__unspent_only)
 
     unspent_outputs out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE(!query.get_unspent(cancel, out, test::pay_address(), max_size_t, true));
+    BC_REQUIRE(!test::get_unspent(query, cancel, out, test::pay_address(), max_size_t, true));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.front().out.point().hash(), child.hash(false));
     BC_REQUIRE_EQUAL(out.front().position, unspent_output::unconfirmed_position);
 
-    BC_REQUIRE(!query.get_unconfirmed_unspent(cancel, out, test::pay_address(), max_size_t, true));
+    BC_REQUIRE(!test::get_unconfirmed_unspent(query, cancel, out, test::pay_address(), max_size_t, true));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.front().out.point().hash(), child.hash(false));
 }
@@ -245,7 +245,7 @@ BC_AUTO_TEST_CASE(query_address__get_unspent__unknown_spender__unspent)
 
     unspent_outputs out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE(!query.get_unspent(cancel, out, test::genesis_address0, max_size_t, true));
+    BC_REQUIRE(!test::get_unspent(query, cancel, out, test::genesis_address0, max_size_t, true));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.front().height, 0u);
 }
@@ -267,7 +267,7 @@ BC_AUTO_TEST_CASE(query_address__get_unspent__confirmable_spender__spent)
 
     unspent_outputs out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE(!query.get_unspent(cancel, out, test::genesis_address0, max_size_t, true));
+    BC_REQUIRE(!test::get_unspent(query, cancel, out, test::genesis_address0, max_size_t, true));
     BC_REQUIRE(out.empty());
 }
 
@@ -289,7 +289,7 @@ BC_AUTO_TEST_CASE(query_address__get_unspent__unconfirmable__confirmed_only)
 
     unspent_outputs out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE(!query.get_unspent(cancel, out, test::pay_address(), max_size_t, true));
+    BC_REQUIRE(!test::get_unspent(query, cancel, out, test::pay_address(), max_size_t, true));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.front().height, 1u);
     BC_REQUIRE_EQUAL(out.front().out.value(), 3u);
@@ -318,7 +318,7 @@ BC_AUTO_TEST_CASE(query_address__get_unspent__duplicate_instances__deduplicated)
     // block1a output 0 is spent by tx4, whose 0x08 output to the address is unspent.
     unspent_outputs out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE_EQUAL(query.get_unspent(cancel, out, test::block1a_address0, max_size_t, true), error::success);
+    BC_REQUIRE_EQUAL(test::get_unspent(query, cancel, out, test::block1a_address0, max_size_t, true), error::success);
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.at(0).out.point().hash(), test::tx4.hash(false));
     BC_REQUIRE_EQUAL(out.at(0).out.point().index(), 0u);
@@ -332,7 +332,7 @@ BC_AUTO_TEST_CASE(query_address__get_unspent__duplicate_instances__deduplicated)
     BC_REQUIRE_EQUAL(confirmed.at(0).out.point().hash(), test::tx4.hash(false));
 
     unspent_outputs unconfirmed{};
-    BC_REQUIRE_EQUAL(query.get_unconfirmed_unspent(cancel, unconfirmed, test::block1a_address0, max_size_t, true), error::success);
+    BC_REQUIRE_EQUAL(test::get_unconfirmed_unspent(query, cancel, unconfirmed, test::block1a_address0, max_size_t, true), error::success);
     BC_REQUIRE(unconfirmed.empty());
 }
 

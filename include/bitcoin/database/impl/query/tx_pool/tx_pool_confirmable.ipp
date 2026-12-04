@@ -25,26 +25,6 @@ namespace libbitcoin {
 namespace database {
 
 TEMPLATE
-bool CLASS::is_confirmable_spent(const output_link& link) const NOEXCEPT
-{
-    for (const auto& in: query_.to_spenders(link))
-        if (is_confirmable_tx_(query_.to_input_tx(in)))
-            return true;
-
-    return false;
-}
-
-TEMPLATE
-ins_link CLASS::find_confirmable_spender(const point& prevout) const NOEXCEPT
-{
-    for (const auto& in: query_.to_spenders(prevout))
-        if (is_confirmable_tx_(query_.to_input_tx(in)))
-            return in;
-
-    return {};
-}
-
-TEMPLATE
 tx_links CLASS::to_confirmable_parents(const tx_link& link) const NOEXCEPT
 {
     return to_confirmable_relatives(link, true, false);
