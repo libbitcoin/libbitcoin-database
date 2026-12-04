@@ -21,7 +21,7 @@
 #include "../../mocks/chunk_store.hpp"
 #include "../../mocks/pooling.hpp"
 
-BC_FIXTURE_TEST_SUITE(query_pool_tests, test::directory_setup_fixture)
+BC_FIXTURE_TEST_SUITE(query_tx_pool_tests, test::directory_setup_fixture)
 
 using namespace system::chain;
 using context = database::context;
@@ -31,7 +31,7 @@ using test::genesis_coinbase;
 
 // get_pooled
 
-BC_AUTO_TEST_CASE(query_pool__get_pooled__no_record__unvalidated)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pooled__no_record__unvalidated)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -46,7 +46,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pooled__no_record__unvalidated)
     BC_REQUIRE_EQUAL(pooled.fee, 0u);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pooled__sufficient__success)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pooled__sufficient__success)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -73,7 +73,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pooled__sufficient__success)
     BC_REQUIRE_EQUAL(query.get_pooled(pooled, 1, context{ bip113, 9, 10 }), error::success);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pooled__insufficient__unvalidated)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pooled__insufficient__unvalidated)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -96,7 +96,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pooled__insufficient__unvalidated)
     BC_REQUIRE_EQUAL(pooled.fee, 0u);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pooled__without_bip113__unvalidated)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pooled__without_bip113__unvalidated)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -116,7 +116,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pooled__without_bip113__unvalidated)
 
 // get_pooled_time
 
-BC_AUTO_TEST_CASE(query_pool__get_pooled_time__pooled__expected)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pooled_time__pooled__expected)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -136,7 +136,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pooled_time__pooled__expected)
     BC_REQUIRE_EQUAL(time, 0x01020304u);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pooled_time__not_pooled__false)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pooled_time__not_pooled__false)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -151,7 +151,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pooled_time__not_pooled__false)
 
 // to_pool_row
 
-BC_AUTO_TEST_CASE(query_pool__to_pool_row__not_pooled__terminal)
+BC_AUTO_TEST_CASE(query_tx_pool__to_pool_row__not_pooled__terminal)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -164,7 +164,7 @@ BC_AUTO_TEST_CASE(query_pool__to_pool_row__not_pooled__terminal)
     BC_REQUIRE(query.pool.to_pool_row(1).is_terminal());
 }
 
-BC_AUTO_TEST_CASE(query_pool__to_pool_row__pooled__rows_in_order)
+BC_AUTO_TEST_CASE(query_tx_pool__to_pool_row__pooled__rows_in_order)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -185,7 +185,7 @@ BC_AUTO_TEST_CASE(query_pool__to_pool_row__pooled__rows_in_order)
 
 // get_pooled_totals
 
-BC_AUTO_TEST_CASE(query_pool__get_pooled_totals__not_pooled__false)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pooled_totals__not_pooled__false)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -198,7 +198,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pooled_totals__not_pooled__false)
     BC_REQUIRE(!query.get_pooled_totals(out, 1));
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pooled_totals__pooled__fee_size_and_sigops)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pooled_totals__pooled__fee_size_and_sigops)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;

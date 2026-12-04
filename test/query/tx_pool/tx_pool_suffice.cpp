@@ -21,7 +21,7 @@
 #include "../../mocks/chunk_store.hpp"
 #include "../../mocks/pooling.hpp"
 
-BC_FIXTURE_TEST_SUITE(query_pool_tests, test::directory_setup_fixture)
+BC_FIXTURE_TEST_SUITE(query_tx_pool_tests, test::directory_setup_fixture)
 
 using namespace system::chain;
 using context = database::context;
@@ -40,7 +40,7 @@ constexpr auto absent_ancestor = system::bit_or(absent,
 
 // set_pool_context
 
-BC_AUTO_TEST_CASE(query_pool__set_pool_context__empty__true_none)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pool_context__empty__true_none)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -54,7 +54,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_context__empty__true_none)
     BC_REQUIRE(is_zero(count));
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pool_context__same_context__all_present)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pool_context__same_context__all_present)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -77,7 +77,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_context__same_context__all_present)
     BC_REQUIRE(system::pool::algorithm::is_present(pool_cell(query, store, child)));
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pool_context__lower_height__later_row_and_child_absent)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pool_context__lower_height__later_row_and_child_absent)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -106,7 +106,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_context__lower_height__later_row_and_chil
     BC_REQUIRE_EQUAL(pool_cell(query, store, child), absent_ancestor);
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pool_context__height_regained__all_present)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pool_context__height_regained__all_present)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -135,7 +135,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_context__height_regained__all_present)
     BC_REQUIRE(system::pool::algorithm::is_present(pool_cell(query, store, child)));
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pool_context__other_flags__all_insufficient)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pool_context__other_flags__all_insufficient)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -156,7 +156,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_context__other_flags__all_insufficient)
     BC_REQUIRE_EQUAL(pool_cell(query, store, parent), absent_insufficient);
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pool_context__same_flags_without_bip113__insufficient)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pool_context__same_flags_without_bip113__insufficient)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -180,7 +180,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_context__same_flags_without_bip113__insuf
     BC_REQUIRE_EQUAL(pool_cell(query, store, tx), absent_insufficient);
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pool_context__fewer_flags__all_present)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pool_context__fewer_flags__all_present)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -205,7 +205,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_context__fewer_flags__all_present)
 
 // get_pool_revalidation
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_revalidation__more_flags__insufficient_listed)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_revalidation__more_flags__insufficient_listed)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -230,7 +230,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_revalidation__more_flags__insufficient_li
     BC_REQUIRE_EQUAL(links.front(), query.to_tx(tx.hash(false)));
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_revalidation__lower_height__not_listed)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_revalidation__lower_height__not_listed)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -257,7 +257,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_revalidation__lower_height__not_listed)
 
 // get_pool_unvalidated
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_unvalidated__more_flags__not_listed)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_unvalidated__more_flags__not_listed)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -284,7 +284,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_unvalidated__more_flags__not_listed)
 
 // set_pool_unvalidated
 
-BC_AUTO_TEST_CASE(query_pool__set_pool_unvalidated__coinbase_spender__unvalidated_and_listed)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pool_unvalidated__coinbase_spender__unvalidated_and_listed)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -317,7 +317,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_unvalidated__coinbase_spender__unvalidate
     BC_REQUIRE_EQUAL(links.front(), query.to_tx(parent.hash(false)));
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pool_unvalidated__coinbase_spender__flags_and_median_kept)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pool_unvalidated__coinbase_spender__flags_and_median_kept)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -348,7 +348,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_unvalidated__coinbase_spender__flags_and_
     BC_REQUIRE_EQUAL(median.value, 9u);
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pool_unvalidated__revalidated__present_after_sweep)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pool_unvalidated__revalidated__present_after_sweep)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -380,7 +380,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_unvalidated__revalidated__present_after_s
     BC_REQUIRE(system::pool::algorithm::is_present(pool_cell(query, store, tx)));
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pool_unvalidated__spender_and_child__written_at_frontier_in_order)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pool_unvalidated__spender_and_child__written_at_frontier_in_order)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -418,7 +418,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_unvalidated__spender_and_child__written_a
     BC_REQUIRE_EQUAL(child_height.value, 8u);
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pool_unvalidated__no_pooled_spender__true_none)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pool_unvalidated__no_pooled_spender__true_none)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -435,7 +435,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pool_unvalidated__no_pooled_spender__true_none
 
 // set_pooled_context
 
-BC_AUTO_TEST_CASE(query_pool__set_pooled_context__revalidated__present_after_sweep)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pooled_context__revalidated__present_after_sweep)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -465,7 +465,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled_context__revalidated__present_after_swe
     BC_REQUIRE(system::pool::algorithm::is_present(pool_cell(query, store, child)));
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pooled_context__sigops__stored_with_fee_and_size)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pooled_context__sigops__stored_with_fee_and_size)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -494,7 +494,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled_context__sigops__stored_with_fee_and_si
     BC_REQUIRE_EQUAL(after.sigops, 42u);
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pooled_context__pooled__written_at_frontier_and_prior_row_purged)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pooled_context__pooled__written_at_frontier_and_prior_row_purged)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -525,7 +525,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled_context__pooled__written_at_frontier_an
     BC_REQUIRE_EQUAL(flags.value, bip113 | flags::bip16_rule);
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pooled_contexts__parent_of_pooled_child__child_written_after_under_stored_context)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pooled_contexts__parent_of_pooled_child__child_written_after_under_stored_context)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -562,7 +562,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled_contexts__parent_of_pooled_child__child
     BC_REQUIRE_EQUAL(parent_total.sigops, 7u);
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pooled_contexts__sizes_differ__false)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pooled_contexts__sizes_differ__false)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -580,7 +580,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled_contexts__sizes_differ__false)
     BC_REQUIRE_EQUAL(store.pool.count().value, 1u);
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pooled_context__not_pooled__false)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pooled_context__not_pooled__false)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;

@@ -21,7 +21,7 @@
 #include "../../mocks/chunk_store.hpp"
 #include "../../mocks/pooling.hpp"
 
-BC_FIXTURE_TEST_SUITE(query_pool_tests, test::directory_setup_fixture)
+BC_FIXTURE_TEST_SUITE(query_tx_pool_tests, test::directory_setup_fixture)
 
 using namespace system::chain;
 using test::block_limit;
@@ -33,7 +33,7 @@ using test::pool_populated;
 // get_pool_template
 // ----------------------------------------------------------------------------
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_template__empty__empty)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_template__empty__empty)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -52,7 +52,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_template__empty__empty)
     BC_REQUIRE(out.witness_leaves == system::hashes{ system::null_hash });
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_template__chain_outbids_rival__chain_ascending)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_template__chain_outbids_rival__chain_ascending)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -88,7 +88,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_template__chain_outbids_rival__chain_asce
     BC_REQUIRE_EQUAL(out.fees, 2'000u);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_template__rival_outbids_chain__rival_only)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_template__rival_outbids_chain__rival_only)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -120,7 +120,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_template__rival_outbids_chain__rival_only
 
 // Chain outbids its rival on fee, but space it takes costs cutoff rate, at
 // which rival is worth more.
-BC_AUTO_TEST_CASE(query_pool__get_pool_template__chain_outbids_rival_at_cutoff__rival_only)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_template__chain_outbids_rival_at_cutoff__rival_only)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -148,7 +148,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_template__chain_outbids_rival_at_cutoff__
     BC_REQUIRE_EQUAL(out.links[0], query.to_tx(rival.hash(false)));
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_template__chain_over_budget__leading_tx)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_template__chain_over_budget__leading_tx)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -172,7 +172,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_template__chain_over_budget__leading_tx)
     BC_REQUIRE_EQUAL(out.links[0], query.to_tx(parent.hash(false)));
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_pool_template__chain_over_budget__first_block_projected)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_template__chain_over_budget__first_block_projected)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -200,7 +200,7 @@ BC_AUTO_TEST_CASE(query_pool__get_pool_template__chain_over_budget__first_block_
 // get_template_txs
 // ----------------------------------------------------------------------------
 
-BC_AUTO_TEST_CASE(query_pool__get_template_txs__parent_and_child__child_depends_on_parent)
+BC_AUTO_TEST_CASE(query_tx_pool__get_template_txs__parent_and_child__child_depends_on_parent)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -229,7 +229,7 @@ BC_AUTO_TEST_CASE(query_pool__get_template_txs__parent_and_child__child_depends_
     BC_REQUIRE_EQUAL(out[1].parents[0], 0u);
 }
 
-BC_AUTO_TEST_CASE(query_pool__get_template_txs__not_pooled__integrity)
+BC_AUTO_TEST_CASE(query_tx_pool__get_template_txs__not_pooled__integrity)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;

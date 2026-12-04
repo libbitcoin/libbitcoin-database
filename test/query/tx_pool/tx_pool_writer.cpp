@@ -21,7 +21,7 @@
 #include "../../mocks/chunk_store.hpp"
 #include "../../mocks/pooling.hpp"
 
-BC_FIXTURE_TEST_SUITE(query_pool_tests, test::directory_setup_fixture)
+BC_FIXTURE_TEST_SUITE(query_tx_pool_tests, test::directory_setup_fixture)
 
 using namespace system::chain;
 using context = database::context;
@@ -29,7 +29,7 @@ using test::bip113;
 
 // set_pooled
 
-BC_AUTO_TEST_CASE(query_pool__set_pooled__disabled__no_record)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pooled__disabled__no_record)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -49,7 +49,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled__disabled__no_record)
     BC_REQUIRE_EQUAL(query.pool_body_size(), zero);
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pooled__time__stored)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pooled__time__stored)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -69,7 +69,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled__time__stored)
     BC_REQUIRE_EQUAL(record.time, 0x01020304u);
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pooled__given_sigops__stored)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pooled__given_sigops__stored)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -91,7 +91,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled__given_sigops__stored)
     BC_REQUIRE_EQUAL(totals.sigops, 7u);
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pooled__unlinked_parent__resolved)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pooled__unlinked_parent__resolved)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -114,7 +114,7 @@ BC_AUTO_TEST_CASE(query_pool__set_pooled__unlinked_parent__resolved)
     BC_REQUIRE(!pooled.prevouts.front().coinbase);
 }
 
-BC_AUTO_TEST_CASE(query_pool__set_pooled__missing_parent__false)
+BC_AUTO_TEST_CASE(query_tx_pool__set_pooled__missing_parent__false)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
