@@ -152,12 +152,14 @@ code CLASS::get_pool_states(pool_states& out,
             continue;
 
         table::pool_total total{};
-        if (!store_.pool.totals.get(row, total))
+        table::pool::record pooled{};
+        if (!store_.pool.totals.get(row, total) ||
+            !store_.pool.get(row, pooled))
             return error::integrity;
 
         out.insert_or_assign(link.value, pool_state
         {
-            get_row_state(row), total.fee
+            get_row_state(row), total.fee, pooled.time
         });
     }
 

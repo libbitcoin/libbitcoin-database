@@ -650,12 +650,15 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_states__pooled_and_not__pooled_only)
     pool_states out{};
     const auto parent_link = query.to_tx(parent.hash(false));
     const auto child_link = query.to_tx(child.hash(false));
+    uint32_t time{};
     BC_REQUIRE(query.pool.get_pooled_fee(fee, child_link));
+    BC_REQUIRE(query.pool.get_pooled_time(time, child_link));
     BC_REQUIRE(!query.pool.get_pool_states(out, { 0u, parent_link.value, child_link.value }));
     BC_REQUIRE_EQUAL(out.size(), two);
     BC_REQUIRE(out.at(parent_link.value).state == tx_state::confirmable);
     BC_REQUIRE(out.at(child_link.value).state == tx_state::confirmable);
     BC_REQUIRE_EQUAL(out.at(child_link.value).fee, fee);
+    BC_REQUIRE_EQUAL(out.at(child_link.value).time, time);
 }
 
 BC_AUTO_TEST_CASE(query_tx_pool__get_pool_states__conflicted_and_child__unconfirmable)

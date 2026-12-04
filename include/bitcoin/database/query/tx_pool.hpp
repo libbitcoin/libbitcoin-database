@@ -86,7 +86,7 @@ public:
     /// Async (pool strand).
     /// -----------------------------------------------------------------------
 
-    /// State and fee of each pooled tx of links, by link.
+    /// State, fee and time of each pooled tx of links, by link.
     code get_pool_states(pool_states& out,
         const tx_links& links) const NOEXCEPT;
 

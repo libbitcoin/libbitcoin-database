@@ -83,11 +83,12 @@ struct pool_receipt
 
 using pool_receipts = std::vector<pool_receipt>;
 
-/// State of a pooled tx, with its fee.
+/// State of a pooled tx, with its fee and time.
 struct pool_state
 {
     tx_state state{};
     uint64_t fee{};
+    uint32_t time{};
 };
 
 using pool_states = std::unordered_map<table::transaction::link::integer,
