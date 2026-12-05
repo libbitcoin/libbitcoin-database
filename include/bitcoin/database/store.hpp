@@ -82,6 +82,10 @@ public:
     /// Compact pool tables (from loaded, leaves loaded).
     code compact(const event_handler& handler) NOEXCEPT;
 
+    /// As above if ratio percent are dropped, out old rows of kept rows.
+    code compact(pool_links& out, size_t ratio,
+        const event_handler& handler) NOEXCEPT;
+
     /// Snapshot the set of tables (from loaded, leaves loaded).
     code snapshot(const event_handler& handler, bool trim=false) NOEXCEPT;
 
@@ -123,6 +127,9 @@ public:
 
     /// Maximum ancestor depth of a block template chunk.
     size_t maximum_chunk_depth() const NOEXCEPT;
+
+    /// Percentage of pool rows a compaction would drop that triggers it.
+    size_t compact_ratio() const NOEXCEPT;
 
     /// Settings envelope stored at store creation.
     const database::envelope& get_envelope() const NOEXCEPT;

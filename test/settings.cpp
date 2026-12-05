@@ -311,6 +311,7 @@ BC_AUTO_TEST_CASE(settings__construct__default__pool_expected)
     BC_REQUIRE_EQUAL(configuration.maximum_outcomes, 1'024u);
     BC_REQUIRE_EQUAL(configuration.bytes_per_sigop, 20u);
     BC_REQUIRE_EQUAL(configuration.maximum_chunk_depth, 25u);
+    BC_REQUIRE_EQUAL(configuration.compact_ratio, 10u);
 }
 
 BC_AUTO_TEST_CASE(settings__cutoff_rate__configured__satoshis_per_vkb)
