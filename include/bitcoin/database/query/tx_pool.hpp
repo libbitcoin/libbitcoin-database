@@ -76,6 +76,9 @@ public:
     /// Witness hash of tx, false if not pooled.
     bool get_pooled_wtxid(hash_digest& out, const tx_link& link) const NOEXCEPT;
 
+    /// Witness hash of the pooled tx of the pool link.
+    hash_digest get_pooled_wtxid(const pool_link& link) const NOEXCEPT;
+
     /// Pooled tx links by short id, terminal if not pooled or ambiguous.
     bool get_compact_links(tx_links& out,
         const std::vector<short_id>& short_ids,
@@ -159,9 +162,6 @@ public:
     /// -----------------------------------------------------------------------
 
     pool_link to_pool_row(const tx_link& link) const NOEXCEPT;
-
-    /// Witness hash of the pooled tx of the pool link.
-    hash_digest get_pooled_wtxid(const table::pool::link& link) const NOEXCEPT;
 
     /// Rows of pooled txs and of their unconfirmed pooled ancestors, by row.
     bool get_pooled_ancestry(pooled_rows& out,
@@ -266,8 +266,9 @@ protected:
     pool_marks get_pool_marks(const pool_columns& columns,
         bool conflicts) const NOEXCEPT;
 
-    /// Public reader of same name, without compact lock.
+    /// Public readers of same name, without compact lock.
     tx_state get_tx_state_(const tx_link& link) const NOEXCEPT;
+    hash_digest get_pooled_wtxid_(const pool_link& link) const NOEXCEPT;
 
     /// Confirmable or unconfirmable by index cell of row, else unknown.
     tx_state get_row_state(const pool_link& link) const NOEXCEPT;

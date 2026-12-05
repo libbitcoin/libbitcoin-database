@@ -33,7 +33,6 @@ code CLASS::compact(bool& deferred,
     if (deferred)
         return error::success;
 
-    const auto scope = store_.get_transactor();
     return store_.compact(handler);
 }
 

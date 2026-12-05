@@ -48,7 +48,7 @@ tx_link CLASS::to_witness_tx(const hash_digest& key) const NOEXCEPT
     for (const auto& fk: candidates)
     {
         const tx_link link{ store_.pool.get_key(fk) };
-        if (store_.pool.first(link) == fk && get_pooled_wtxid(fk) == key)
+        if (store_.pool.first(link) == fk && get_pooled_wtxid_(fk) == key)
             return link;
     }
 
@@ -67,8 +67,15 @@ bool CLASS::get_pooled_wtxid(hash_digest& out,
     if (fk.is_terminal())
         return false;
 
-    out = get_pooled_wtxid(fk);
+    out = get_pooled_wtxid_(fk);
     return true;
+}
+
+TEMPLATE
+hash_digest CLASS::get_pooled_wtxid(const pool_link& link) const NOEXCEPT
+{
+    std::shared_lock lock{ compact_mutex_ };
+    return get_pooled_wtxid_(link);
 }
 
 TEMPLATE
@@ -90,8 +97,11 @@ pool_link CLASS::to_pool_row(const tx_link& link) const NOEXCEPT
 TEMPLATE
 tx_state CLASS::get_tx_state(const tx_link& link) const NOEXCEPT
 {
+    if (query_.is_confirmed_tx(link))
+        return tx_state::confirmed;
+
     std::shared_lock lock{ compact_mutex_ };
-    return get_tx_state_(link);
+    return get_row_state(to_pool_row(link));
 }
 
 // protected
@@ -241,7 +251,7 @@ bool CLASS::get_pool_entries(pool_entries& out, const tx_links& links,
             continue;
 
         rows.push_back(possible_narrow_cast<link_t>(fk.value));
-        entries.push_back({ link.value, get_pooled_wtxid(fk) });
+        entries.push_back({ link.value, get_pooled_wtxid_(fk) });
     }
 
     pool_guards guards{};
@@ -404,8 +414,9 @@ bool CLASS::get_pooled_fee(uint64_t& fee, size_t& weight, size_t& height,
     return true;
 }
 
+// protected
 TEMPLATE
-hash_digest CLASS::get_pooled_wtxid(const table::pool::link& link) const NOEXCEPT
+hash_digest CLASS::get_pooled_wtxid_(const pool_link& link) const NOEXCEPT
 {
     using namespace system;
     table::pool_word id0{}, id1{}, id2{}, id3{};
