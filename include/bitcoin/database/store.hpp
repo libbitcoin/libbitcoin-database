@@ -79,7 +79,7 @@ public:
     /// Trim cache tables (from loaded, leaves loaded).
     code trim(const event_handler& handler) NOEXCEPT;
 
-    /// Compact pool tables (from loaded, leaves loaded).
+    /// Compact pool if its top lags confirmed (from loaded, leaves loaded).
     code compact(const event_handler& handler) NOEXCEPT;
 
     /// As above if ratio percent are dropped, out old rows of kept rows.

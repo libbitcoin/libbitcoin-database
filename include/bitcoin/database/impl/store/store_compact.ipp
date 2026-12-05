@@ -33,6 +33,10 @@ namespace database {
 TEMPLATE
 code CLASS::compact(const event_handler& handler) NOEXCEPT
 {
+    const auto top = get_pool_top();
+    if (!top.is_terminal() && top == query<CLASS>{ *this }.to_top_confirmed())
+        return error::success;
+
     pool_links kept{};
     return compact(kept, zero, handler);
 }
