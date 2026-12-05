@@ -84,6 +84,59 @@ bool CLASS::get_pool_continuation(pool_projection& projection, size_t count,
     return true;
 }
 
+// Txs of a block stand for arrivals of the interval it closed, at weight
+// without sigops, which are not archived.
+TEMPLATE
+bool CLASS::get_block_arrivals(pool_arrivals& out, const header_link& link,
+    size_t count) const NOEXCEPT
+{
+    using namespace system;
+    using algorithm = system::pool::algorithm;
+    header_links blocks{};
+    blocks.reserve(count);
+    for (auto block = link; !block.is_terminal() && blocks.size() < count;
+        block = query_.to_parent(block))
+        blocks.push_back(block);
+
+    out.clear();
+    out.resize(blocks.size());
+    std::atomic_bool fail{};
+    std::vector<size_t> ages(blocks.size());
+    std::iota(ages.begin(), ages.end(), zero);
+    const auto policy = poolstl::execution::par_if(store_.turbo());
+
+    std::for_each(policy, ages.cbegin(), ages.cend(),
+        [&](size_t age) NOEXCEPT
+        {
+            const auto txs = query_.to_transactions(blocks.at(age));
+            if (txs.empty())
+            {
+                fail = true;
+                return;
+            }
+
+            auto& takes = out.at(age);
+            takes.reserve(sub1(txs.size()));
+            for (auto tx = std::next(txs.cbegin()); tx != txs.cend(); ++tx)
+            {
+                uint64_t fee{};
+                size_t light{}, heavy{};
+                if (fail || !query_.get_tx_fee(fee, *tx) ||
+                    !query_.get_tx_sizes(light, heavy, *tx))
+                {
+                    fail = true;
+                    return;
+                }
+
+                const auto weight = possible_wide_cast<uint64_t>(
+                    chain::weighted_size(light, heavy));
+                takes.push_back({ algorithm::fee_rate(fee, weight), weight });
+            }
+        });
+
+    return !fail;
+}
+
 // Row arrives at height of its context, and counts while it can confirm or has
 // confirmed. Rows of top height are of open interval.
 TEMPLATE

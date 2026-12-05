@@ -87,6 +87,10 @@ public:
     /// Confirmed (block), confirmable or unconfirmable (pool), else unknown.
     tx_state get_tx_state(const tx_link& link) const NOEXCEPT;
 
+    /// Rate and weight of txs of block and of its ancestors, block first.
+    bool get_block_arrivals(pool_arrivals& out, const header_link& link,
+        size_t count) const NOEXCEPT;
+
     /// Async (pool strand).
     /// -----------------------------------------------------------------------
     /// With conflicts each confirmable tx is presented, rivals together.
