@@ -25,20 +25,19 @@ namespace libbitcoin {
 namespace database {
 
 TEMPLATE
-code CLASS::compact(bool& deferred, pool_links& out,
+code CLASS::compact(bool& compacted, pool_links& out,
     const typename Store::event_handler& handler) NOEXCEPT
 {
+    compacted = false;
     out.clear();
-    deferred = false;
     if (!query_.is_coalesced())
         return error::not_coalesced;
 
     std::unique_lock lock{ compact_mutex_, std::try_to_lock };
-    deferred = !lock.owns_lock();
-    if (deferred)
+    if (!lock.owns_lock())
         return error::success;
 
-    return store_.compact(out, store_.compact_ratio(), handler);
+    return store_.compact(compacted, out, store_.compact_ratio(), handler);
 }
 
 // Pool index rebuilt from compacted pool. Retained rows are confirmable, so

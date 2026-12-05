@@ -37,16 +37,18 @@ code CLASS::compact(const event_handler& handler) NOEXCEPT
     if (!top.is_terminal() && top == query<CLASS>{ *this }.to_top_confirmed())
         return error::success;
 
+    bool compacted{};
     pool_links kept{};
-    return compact(kept, zero, handler);
+    return compact(compacted, kept, zero, handler);
 }
 
 TEMPLATE
-code CLASS::compact(pool_links& out, size_t ratio,
+code CLASS::compact(bool& compacted, pool_links& out, size_t ratio,
     const event_handler& handler) NOEXCEPT
 {
     using namespace system;
     constexpr size_t percent = 100;
+    compacted = false;
     out.clear();
     if (!pool.enabled() || is_zero(pool.count().value))
         return error::success;
@@ -132,6 +134,7 @@ code CLASS::compact(pool_links& out, size_t ratio,
 
     if (!ec)
     {
+        compacted = true;
         out.reserve(keep.size());
         for (const auto& kept: keep)
             out.push_back(kept.row);

@@ -224,8 +224,8 @@ public:
     /// Rebuild pool index heads from pool (after compaction).
     bool set_pool_index() NOEXCEPT;
 
-    /// Compact pool of coalesced chain at ratio, out old rows of kept rows.
-    code compact(bool& deferred, pool_links& out,
+    /// Compact pool of coalesced chain at ratio, out pass and old rows of kept.
+    code compact(bool& compacted, pool_links& out,
         const typename Store::event_handler& handler) NOEXCEPT;
 
 protected:

@@ -82,8 +82,8 @@ public:
     /// Compact pool if its top lags confirmed (from loaded, leaves loaded).
     code compact(const event_handler& handler) NOEXCEPT;
 
-    /// As above if ratio percent are dropped, out old rows of kept rows.
-    code compact(pool_links& out, size_t ratio,
+    /// As above if ratio percent are dropped, out pass and old rows of kept.
+    code compact(bool& compacted, pool_links& out, size_t ratio,
         const event_handler& handler) NOEXCEPT;
 
     /// Snapshot the set of tables (from loaded, leaves loaded).
