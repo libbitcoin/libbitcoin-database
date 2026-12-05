@@ -236,6 +236,30 @@ uint8_t CLASS::interval_depth() const NOEXCEPT
 }
 
 TEMPLATE
+uint64_t CLASS::cutoff_rate() const NOEXCEPT
+{
+    return configuration_.cutoff_rate_();
+}
+
+TEMPLATE
+size_t CLASS::maximum_outcomes() const NOEXCEPT
+{
+    return configuration_.maximum_outcomes;
+}
+
+TEMPLATE
+uint32_t CLASS::bytes_per_sigop() const NOEXCEPT
+{
+    return configuration_.bytes_per_sigop;
+}
+
+TEMPLATE
+size_t CLASS::maximum_chunk_depth() const NOEXCEPT
+{
+    return configuration_.maximum_chunk_depth;
+}
+
+TEMPLATE
 const database::envelope& CLASS::get_envelope() const NOEXCEPT
 {
     return envelope_;

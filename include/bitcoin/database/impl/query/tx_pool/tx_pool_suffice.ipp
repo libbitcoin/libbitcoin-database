@@ -28,7 +28,7 @@ namespace database {
 constexpr uint32_t unvalidated_height = max_uint32;
 
 TEMPLATE
-code CLASS::get_pool_revalidation(tx_links& out,
+bool CLASS::get_pool_revalidation(tx_links& out,
     const context& ctx) const NOEXCEPT
 {
     using namespace system;
@@ -36,12 +36,12 @@ code CLASS::get_pool_revalidation(tx_links& out,
     using link_t = algorithm::link_t;
     out.clear();
     if (!store_.pool.enabled())
-        return error::success;
+        return true;
 
     pool_guards guards{};
     algorithm::columns_t columns{};
     if (!get_pool_columns(columns, guards))
-        return error::integrity;
+        return false;
 
     const auto rows = possible_narrow_cast<link_t>(columns.cells.size());
     for (link_t row{}; row < rows; ++row)
@@ -62,23 +62,23 @@ code CLASS::get_pool_revalidation(tx_links& out,
             out.push_back(tx);
     }
 
-    return error::success;
+    return true;
 }
 
 TEMPLATE
-code CLASS::get_pool_unvalidated(tx_links& out) const NOEXCEPT
+bool CLASS::get_pool_unvalidated(tx_links& out) const NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
     using link_t = algorithm::link_t;
     out.clear();
     if (!store_.pool.enabled())
-        return error::success;
+        return true;
 
     pool_guards guards{};
     algorithm::columns_t columns{};
     if (!get_pool_columns(columns, guards))
-        return error::integrity;
+        return false;
 
     const auto rows = possible_narrow_cast<link_t>(columns.cells.size());
     for (link_t row{}; row < rows; ++row)
@@ -94,7 +94,7 @@ code CLASS::get_pool_unvalidated(tx_links& out) const NOEXCEPT
             out.push_back(tx);
     }
 
-    return error::success;
+    return true;
 }
 
 TEMPLATE

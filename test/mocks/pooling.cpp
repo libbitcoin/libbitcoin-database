@@ -107,8 +107,8 @@ static database::code filter(query_t& query, database::histories& out,
     const database::tx_links& unconfirmed) NOEXCEPT
 {
     database::pool_states states{};
-    if (const auto ec = query.pool.get_pool_states(states, unconfirmed))
-        return ec;
+    if (!query.pool.get_pool_states(states, unconfirmed, true))
+        return database::error::integrity;
 
     return database::history::filter_sort_and_dedup(out, unconfirmed, states) ?
         database::error::success : database::error::integrity;
@@ -119,7 +119,8 @@ static database::code get_states(database::pool_states& out, query_t& query,
     const database::pending_outputs& pending) NOEXCEPT
 {
     return query.pool.get_pool_states(out,
-        database::pending_output::to_txs(pending));
+        database::pending_output::to_txs(pending), true) ?
+        database::error::success : database::error::integrity;
 }
 
 database::code get_history(query_t& query, const stopper& cancel,
@@ -144,6 +145,18 @@ database::code get_unconfirmed_history(query_t& query, const stopper& cancel,
         return ec;
 
     return filter(query, out, unconfirmed);
+}
+
+database::history get_tx_history(query_t& query,
+    const database::tx_link& link) NOEXCEPT
+{
+    database::tx_links unconfirmed{};
+    database::histories out{ query.get_tx_history(unconfirmed, link) };
+    filter(query, out, unconfirmed);
+    return out.empty() ? database::history
+    {
+        .position = database::history::unconfirmed_position
+    } : out.front();
 }
 
 database::histories get_spenders_history(query_t& query,
@@ -239,7 +252,7 @@ bool get_silent_matches(query_t& query, database::silent_matches& out,
     database::pool_states states{};
     return query.get_silent_matches(out, unconfirmed, cancel, keys, first,
         last, start, stop, time) &&
-        !query.pool.get_pool_states(states, unconfirmed) &&
+        query.pool.get_pool_states(states, unconfirmed, true) &&
         query.filter_silent_matches(out, unconfirmed, states);
 }
 

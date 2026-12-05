@@ -47,9 +47,8 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_projection__empty__exhausted)
 
     store.set_pooling();
     pool_projection projection{};
-    const auto ec = query.pool.get_pool_projection(projection, 2, block_limit, 25, 0, 20, 1'024);
+    BC_REQUIRE(query.pool.get_pool_projection(projection, 2, block_limit));
 
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE(projection.blocks.empty());
     BC_REQUIRE(projection.exhausted);
 }
@@ -69,10 +68,9 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_projection__chain_over_budget__block_e
     const auto weight = system::possible_narrow_cast<uint32_t>(parent.weight());
     const auto pooled = pool_populated(query, parent) && pool_populated(query, child);
     pool_projection projection{};
-    const auto ec = query.pool.get_pool_projection(projection, 2, { 0, weight, 80'000 }, 25, 0, 20, 1'024);
+    BC_REQUIRE(query.pool.get_pool_projection(projection, 2, { 0, weight, 80'000 }));
 
     BC_REQUIRE(pooled);
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE_EQUAL(projection.blocks.size(), 2u);
     BC_REQUIRE_EQUAL(projection.blocks[0].size(), 1u);
     BC_REQUIRE_EQUAL(projection.blocks[0][0].rate, 4'000'000u / weight);
@@ -98,10 +96,9 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_projection__one_block_of_two__not_exha
     const auto weight = system::possible_narrow_cast<uint32_t>(parent.weight());
     const auto pooled = pool_populated(query, parent) && pool_populated(query, child);
     pool_projection projection{};
-    const auto ec = query.pool.get_pool_projection(projection, 1, { 0, weight, 80'000 }, 25, 0, 20, 1'024);
+    BC_REQUIRE(query.pool.get_pool_projection(projection, 1, { 0, weight, 80'000 }));
 
     BC_REQUIRE(pooled);
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE_EQUAL(projection.blocks.size(), 1u);
     BC_REQUIRE(!projection.exhausted);
 }
@@ -123,12 +120,10 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_projection__after_template__continued)
     pool_template out{};
     pool_projection projection{};
     const pool_totals budget{ 0, weight, 80'000 };
-    const auto template_ec = query.pool.get_pool_template(out, projection, budget, 25, 0, 20, 1'024);
-    const auto ec = query.pool.get_pool_projection(projection, 2, budget, 25, 0, 20, 1'024);
+    BC_REQUIRE(query.pool.get_pool_template(out, projection, budget));
+    BC_REQUIRE(query.pool.get_pool_projection(projection, 2, budget));
 
     BC_REQUIRE(pooled);
-    BC_REQUIRE_EQUAL(template_ec, error::success);
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE_EQUAL(projection.blocks.size(), 2u);
     BC_REQUIRE_EQUAL(projection.blocks[1][0].rate, 36'000'000u / weight);
     BC_REQUIRE(projection.exhausted);
@@ -151,10 +146,9 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_projection__marks_of_other_rows__resta
     pool_projection projection{};
     projection.marks.resize(42);
     projection.blocks.resize(3);
-    const auto ec = query.pool.get_pool_projection(projection, 1, { 0, weight, 80'000 }, 25, 0, 20, 1'024);
+    BC_REQUIRE(query.pool.get_pool_projection(projection, 1, { 0, weight, 80'000 }));
 
     BC_REQUIRE(pooled);
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE_EQUAL(projection.marks.size(), 2u);
     BC_REQUIRE_EQUAL(projection.blocks.size(), 1u);
     BC_REQUIRE_EQUAL(projection.blocks[0][0].rate, 4'000'000u / weight);
@@ -179,12 +173,10 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_continuation__more_blocks__continued)
     const auto pooled = pool_populated(query, parent) && pool_populated(query, child);
     pool_projection projection{};
     const pool_totals budget{ 0, weight, 80'000 };
-    const auto first = query.pool.get_pool_projection(projection, 1, budget, 25, 0, 20, 1'024);
-    const auto ec = query.pool.get_pool_continuation(projection, 2, budget, 25, 20);
+    BC_REQUIRE(query.pool.get_pool_projection(projection, 1, budget));
+    BC_REQUIRE(query.pool.get_pool_continuation(projection, 2, budget));
 
     BC_REQUIRE(pooled);
-    BC_REQUIRE_EQUAL(first, error::success);
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE_EQUAL(projection.blocks.size(), 2u);
     BC_REQUIRE_EQUAL(projection.blocks[1][0].rate, 36'000'000u / weight);
     BC_REQUIRE(projection.exhausted);
@@ -206,14 +198,12 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_continuation__later_row__left_out)
     const auto pooled_parent = pool_populated(query, parent);
     pool_projection projection{};
     const pool_totals budget{ 0, weight, 80'000 };
-    const auto first = query.pool.get_pool_projection(projection, 1, budget, 25, 0, 20, 1'024);
+    BC_REQUIRE(query.pool.get_pool_projection(projection, 1, budget));
     const auto pooled_child = pool_populated(query, child);
-    const auto ec = query.pool.get_pool_continuation(projection, 2, budget, 25, 20);
+    BC_REQUIRE(query.pool.get_pool_continuation(projection, 2, budget));
 
     BC_REQUIRE(pooled_parent);
-    BC_REQUIRE_EQUAL(first, error::success);
     BC_REQUIRE(pooled_child);
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE_EQUAL(projection.marks.size(), 2u);
     BC_REQUIRE(projection.marks[1] == system::pool::algorithm::mark::excluded);
     BC_REQUIRE_EQUAL(projection.blocks.size(), 1u);
@@ -232,7 +222,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_continuation__marks_over_rows__integri
     store.set_pooling();
     pool_projection projection{};
     projection.marks.resize(42);
-    BC_REQUIRE_EQUAL(query.pool.get_pool_continuation(projection, 1, block_limit, 25, 20), error::integrity);
+    BC_REQUIRE(!query.pool.get_pool_continuation(projection, 1, block_limit));
 }
 
 // get_pool_arrivals
@@ -249,9 +239,8 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_arrivals__empty__empty_heights)
 
     store.set_pooling();
     pool_arrivals out{};
-    const auto ec = query.pool.get_pool_arrivals(out, 10, 3, 20);
+    BC_REQUIRE(query.pool.get_pool_arrivals(out, 10, 3));
 
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE_EQUAL(out.size(), 3u);
     BC_REQUIRE(out[0].empty());
     BC_REQUIRE(out[1].empty());
@@ -273,10 +262,9 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_arrivals__two_heights__top_first)
     const auto weight = system::possible_narrow_cast<uint32_t>(parent.weight());
     const auto pooled = pool_populated(query, parent, 8) && pool_populated(query, child, 9);
     pool_arrivals out{};
-    const auto ec = query.pool.get_pool_arrivals(out, 10, 3, 20);
+    BC_REQUIRE(query.pool.get_pool_arrivals(out, 10, 3));
 
     BC_REQUIRE(pooled);
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE_EQUAL(out.size(), 3u);
     BC_REQUIRE_EQUAL(out[0].size(), 1u);
     BC_REQUIRE_EQUAL(out[0][0].rate, 36'000'000u / weight);
@@ -302,10 +290,9 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_arrivals__top_height__excluded)
     const auto weight = system::possible_narrow_cast<uint32_t>(parent.weight());
     const auto pooled = pool_populated(query, parent, 8) && pool_populated(query, child, 9);
     pool_arrivals out{};
-    const auto ec = query.pool.get_pool_arrivals(out, 9, 2, 20);
+    BC_REQUIRE(query.pool.get_pool_arrivals(out, 9, 2));
 
     BC_REQUIRE(pooled);
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE_EQUAL(out.size(), 2u);
     BC_REQUIRE_EQUAL(out[0].size(), 1u);
     BC_REQUIRE_EQUAL(out[0][0].rate, 4'000'000u / weight);
@@ -327,10 +314,9 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_arrivals__below_count__excluded)
     const auto weight = system::possible_narrow_cast<uint32_t>(parent.weight());
     const auto pooled = pool_populated(query, parent, 8) && pool_populated(query, child, 9);
     pool_arrivals out{};
-    const auto ec = query.pool.get_pool_arrivals(out, 10, 1, 20);
+    BC_REQUIRE(query.pool.get_pool_arrivals(out, 10, 1));
 
     BC_REQUIRE(pooled);
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out[0].size(), 1u);
     BC_REQUIRE_EQUAL(out[0][0].rate, 36'000'000u / weight);
@@ -352,11 +338,10 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_arrivals__confirmed_rival__confirmed_o
     const auto pooled = pool_populated(query, parent) && pool_populated(query, rival);
     const auto confirmed = !archive_confirm(query, rival).is_terminal();
     pool_arrivals out{};
-    const auto ec = query.pool.get_pool_arrivals(out, 9, 1, 20);
+    BC_REQUIRE(query.pool.get_pool_arrivals(out, 9, 1));
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(confirmed);
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE_EQUAL(out[0].size(), 1u);
     BC_REQUIRE_EQUAL(out[0][0].rate, 6'000'000u / weight);
 }
@@ -374,10 +359,9 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_arrivals__zero_count__empty)
     const auto parent = to_spend(genesis_coinbase(), 4'999'999'000);
     const auto pooled = pool_populated(query, parent);
     pool_arrivals out{ {} };
-    const auto ec = query.pool.get_pool_arrivals(out, 9, 0, 20);
+    BC_REQUIRE(query.pool.get_pool_arrivals(out, 9, 0));
 
     BC_REQUIRE(pooled);
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE(out.empty());
 }
 

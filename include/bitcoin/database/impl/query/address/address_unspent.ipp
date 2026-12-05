@@ -118,19 +118,6 @@ code CLASS::get_unspent(const stopper& cancel, unspent_outputs& out,
 // Unspent queries.
 // ----------------------------------------------------------------------------
 
-TEMPLATE
-unspent_output CLASS::get_tx_unspent(const output_link& link) const NOEXCEPT
-{
-    tx_link tx{};
-    auto out = get_tx_pending_unspent(tx, link);
-
-    // Invalid with unconfirmed_position signals no fault.
-    if (out.valid() && !out.confirmed() && !pool.is_confirmable_tx(tx))
-        return { .position = unspent_output::unconfirmed_position };
-
-    return out;
-}
-
 // protected
 // Output of tx not confirmed is out pending pool state of the tx.
 TEMPLATE
@@ -207,29 +194,6 @@ unspent_output CLASS::get_tx_confirmed_unspent(const output_link& link) const NO
         return {};
 
     return { { { std::move(hash), index }, out.value }, at.value, position };
-}
-
-TEMPLATE
-unspent_output CLASS::get_tx_unconfirmed_unspent(const output_link& link) const NOEXCEPT
-{
-    // unspent_output is invalid in default construction with position.
-    table::output::get_parent_value out{};
-    if (!store_.output.get(link, out))
-        return {};
-
-    const auto tx = out.parent_fk;
-
-    // Invalid with unconfirmed_position signals no fault.
-    if (!pool.is_confirmable_tx(tx))
-        return { .position = unspent_output::unconfirmed_position };
-
-    auto hash = get_tx_key(tx);
-    const auto index = to_output_index(tx, link);
-    if ((index == point::null_index) || (hash == system::null_hash))
-        return {};
-
-    return { { { std::move(hash), index }, out.value }, unspent_output::unused_height,
-        unspent_output::unconfirmed_position };
 }
 
 // utilities

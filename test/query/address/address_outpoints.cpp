@@ -99,7 +99,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_unspent_outpoints__pending_conf
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_unconfirmed_unspent_outpoints(cancel, out, pending, test::pay_address(), max_size_t, true));
     BC_REQUIRE_EQUAL(pending.size(), 2u);
-    BC_REQUIRE(!query.pool.get_pool_states(states, pending_output::to_txs(pending)));
+    BC_REQUIRE(query.pool.get_pool_states(states, pending_output::to_txs(pending), true));
     BC_REQUIRE(query.filter_outpoints(out, pending, states));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.front().value(), 1u);
@@ -164,7 +164,7 @@ BC_AUTO_TEST_CASE(query_address__get_address_outpoints__pending_confirmable__fil
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_address_outpoints(cancel, out, pending, test::pay_address(), max_size_t, true));
     BC_REQUIRE_EQUAL(pending.size(), 2u);
-    BC_REQUIRE(!query.pool.get_pool_states(states, pending_output::to_txs(pending)));
+    BC_REQUIRE(query.pool.get_pool_states(states, pending_output::to_txs(pending), true));
     BC_REQUIRE(query.filter_outpoints(out, pending, states));
     BC_REQUIRE_EQUAL(out.size(), 2u);
 }

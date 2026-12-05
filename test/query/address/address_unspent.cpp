@@ -174,7 +174,7 @@ BC_AUTO_TEST_CASE(query_address__get_unspent__pending_confirmable__filtered_to_u
     BC_REQUIRE(!query.get_unspent(cancel, out, pending, test::pay_address(), max_size_t, true));
     BC_REQUIRE_EQUAL(out.size(), 2u);
     BC_REQUIRE_EQUAL(pending.size(), 2u);
-    BC_REQUIRE(!query.pool.get_pool_states(states, pending_output::to_txs(pending)));
+    BC_REQUIRE(query.pool.get_pool_states(states, pending_output::to_txs(pending), true));
     BC_REQUIRE(unspent_output::filter_sort_and_dedup(out, pending, states));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.front().out.point().hash(), child.hash(false));
@@ -205,7 +205,7 @@ BC_AUTO_TEST_CASE(query_address__get_unspent__pending_confirmed_spent_by_confirm
     BC_REQUIRE_EQUAL(pending.size(), 1u);
     BC_REQUIRE_EQUAL(pending.front().tx, tx_link::terminal);
     BC_REQUIRE_EQUAL(pending.front().spenders, tx_links{ query.to_tx(parent.hash(false)).value });
-    BC_REQUIRE(!query.pool.get_pool_states(states, pending_output::to_txs(pending)));
+    BC_REQUIRE(query.pool.get_pool_states(states, pending_output::to_txs(pending), true));
     BC_REQUIRE(unspent_output::filter_sort_and_dedup(out, pending, states));
     BC_REQUIRE(out.empty());
 }

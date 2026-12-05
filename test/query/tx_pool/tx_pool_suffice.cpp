@@ -221,11 +221,10 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_revalidation__more_flags__insufficient
     size_t count{};
     const auto swept = query.pool.set_pool_context(count, more);
     tx_links links{};
-    const auto ec = query.pool.get_pool_revalidation(links, more);
+    BC_REQUIRE(query.pool.get_pool_revalidation(links, more));
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(swept);
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE_EQUAL(links.size(), one);
     BC_REQUIRE_EQUAL(links.front(), query.to_tx(tx.hash(false)));
 }
@@ -246,12 +245,11 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_revalidation__lower_height__not_listed
     size_t count{};
     const auto swept = query.pool.set_pool_context(count, lower);
     tx_links links{};
-    const auto ec = query.pool.get_pool_revalidation(links, lower);
+    BC_REQUIRE(query.pool.get_pool_revalidation(links, lower));
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(swept);
     BC_REQUIRE_EQUAL(count, 1u);
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE(links.empty());
 }
 
@@ -273,12 +271,11 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_unvalidated__more_flags__not_listed)
     size_t count{};
     const auto swept = query.pool.set_pool_context(count, more);
     tx_links links{};
-    const auto ec = query.pool.get_pool_unvalidated(links);
+    BC_REQUIRE(query.pool.get_pool_unvalidated(links));
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(swept);
     BC_REQUIRE_EQUAL(count, 1u);
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE(links.empty());
 }
 
@@ -303,7 +300,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__set_pool_unvalidated__coinbase_spender__unvalid
     size_t count{};
     const auto swept = query.pool.set_pool_context(count, ctx);
     tx_links links{};
-    const auto ec = query.pool.get_pool_unvalidated(links);
+    BC_REQUIRE(query.pool.get_pool_unvalidated(links));
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(unvalidated);
@@ -312,7 +309,6 @@ BC_AUTO_TEST_CASE(query_tx_pool__set_pool_unvalidated__coinbase_spender__unvalid
     BC_REQUIRE_EQUAL(count, 1u);
     BC_REQUIRE_EQUAL(pool_cell(query, store, parent), absent_insufficient);
     BC_REQUIRE_EQUAL(pool_cell(query, store, child), absent_ancestor);
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE_EQUAL(links.size(), one);
     BC_REQUIRE_EQUAL(links.front(), query.to_tx(parent.hash(false)));
 }

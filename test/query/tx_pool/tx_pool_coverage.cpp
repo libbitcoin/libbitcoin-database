@@ -56,8 +56,8 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__no_conflict__rate_bound)
     const auto populated = pool_candidate(txs, query, tx);
     bool at_rate{}, above_rate{};
     const context ctx{ bip113, 8, 9 };
-    const auto at_rate_ec = query.pool.get_pool_coverage(at_rate, txs, { false }, ctx, rate, 20, block_limit, 1'024);
-    const auto above_rate_ec = query.pool.get_pool_coverage(above_rate, txs, { false }, ctx, add1(rate), 20, block_limit, 1'024);
+    const auto at_rate_ec = query.pool.get_pool_coverage(at_rate, txs, { false }, ctx, rate, block_limit);
+    const auto above_rate_ec = query.pool.get_pool_coverage(above_rate, txs, { false }, ctx, add1(rate), block_limit);
 
     BC_REQUIRE(populated);
     BC_REQUIRE_EQUAL(at_rate_ec, error::success);
@@ -80,7 +80,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__stored__not_counted)
     const auto populated = pool_candidate(txs, query, to_spend(genesis_coinbase(), 4'999'999'000));
     bool covered{};
     const context ctx{ bip113, 8, 9 };
-    const auto ec = query.pool.get_pool_coverage(covered, txs, { true }, ctx, max_uint64, 20, block_limit, 1'024);
+    const auto ec = query.pool.get_pool_coverage(covered, txs, { true }, ctx, max_uint64, block_limit);
 
     BC_REQUIRE(populated);
     BC_REQUIRE_EQUAL(ec, error::success);
@@ -106,8 +106,8 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__lower_fee_conflict__covered_
     const auto rate = 1'000'000_u64 / (tx.virtual_size() + rival.virtual_size());
     bool at_rate{}, above_rate{};
     const context ctx{ bip113, 8, 9 };
-    const auto at_rate_ec = query.pool.get_pool_coverage(at_rate, txs, { false }, ctx, rate, 20, block_limit, 1'024);
-    const auto above_rate_ec = query.pool.get_pool_coverage(above_rate, txs, { false }, ctx, add1(rate), 20, block_limit, 1'024);
+    const auto at_rate_ec = query.pool.get_pool_coverage(at_rate, txs, { false }, ctx, rate, block_limit);
+    const auto above_rate_ec = query.pool.get_pool_coverage(above_rate, txs, { false }, ctx, add1(rate), block_limit);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(populated);
@@ -136,8 +136,8 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__higher_fee_conflict__best_co
     const auto rate = 2'000'000_u64 / (tx.virtual_size() + rival.virtual_size());
     bool at_rate{}, above_rate{};
     const context ctx{ bip113, 8, 9 };
-    const auto at_rate_ec = query.pool.get_pool_coverage(at_rate, txs, { false }, ctx, rate, 20, block_limit, 1'024);
-    const auto above_rate_ec = query.pool.get_pool_coverage(above_rate, txs, { false }, ctx, add1(rate), 20, block_limit, 1'024);
+    const auto at_rate_ec = query.pool.get_pool_coverage(at_rate, txs, { false }, ctx, rate, block_limit);
+    const auto above_rate_ec = query.pool.get_pool_coverage(above_rate, txs, { false }, ctx, add1(rate), block_limit);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(populated);
@@ -166,8 +166,8 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__unpaid_child__covered_by_par
     const auto rate = 1'000'000_u64 / (parent.virtual_size() + child.virtual_size());
     bool at_rate{}, above_rate{};
     const context ctx{ bip113, 8, 9 };
-    const auto at_rate_ec = query.pool.get_pool_coverage(at_rate, txs, { false }, ctx, rate, 20, block_limit, 1'024);
-    const auto above_rate_ec = query.pool.get_pool_coverage(above_rate, txs, { false }, ctx, add1(rate), 20, block_limit, 1'024);
+    const auto at_rate_ec = query.pool.get_pool_coverage(at_rate, txs, { false }, ctx, rate, block_limit);
+    const auto above_rate_ec = query.pool.get_pool_coverage(above_rate, txs, { false }, ctx, add1(rate), block_limit);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(populated);
@@ -200,8 +200,8 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__conflicted_child__best_outco
     const auto populated = pool_candidate(txs, query, tx);
     bool at_rate{}, above_rate{};
     const context ctx{ bip113, 8, 9 };
-    const auto at_rate_ec = query.pool.get_pool_coverage(at_rate, txs, { false }, ctx, rate, 20, block_limit, 1'024);
-    const auto above_rate_ec = query.pool.get_pool_coverage(above_rate, txs, { false }, ctx, add1(rate), 20, block_limit, 1'024);
+    const auto at_rate_ec = query.pool.get_pool_coverage(at_rate, txs, { false }, ctx, rate, block_limit);
+    const auto above_rate_ec = query.pool.get_pool_coverage(above_rate, txs, { false }, ctx, add1(rate), block_limit);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(populated);
@@ -227,7 +227,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__confirmed_spender__not_cover
     const auto populated = pool_candidate(txs, query, to_spend(genesis_coinbase(), 4'999'999'500));
     bool covered{};
     const context ctx{ bip113, 8, 9 };
-    const auto ec = query.pool.get_pool_coverage(covered, txs, { false }, ctx, 0, 20, block_limit, 1'024);
+    const auto ec = query.pool.get_pool_coverage(covered, txs, { false }, ctx, 0, block_limit);
 
     BC_REQUIRE(confirmed);
     BC_REQUIRE(populated);
@@ -239,6 +239,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__outcomes_over_limit__covered
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 1;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
@@ -250,7 +251,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__outcomes_over_limit__covered
     const auto populated = pool_candidate(txs, query, to_spend(genesis_coinbase(), 4'999'999'500));
     bool covered{};
     const context ctx{ bip113, 8, 9 };
-    const auto ec = query.pool.get_pool_coverage(covered, txs, { false }, ctx, 0, 20, block_limit, 1);
+    const auto ec = query.pool.get_pool_coverage(covered, txs, { false }, ctx, 0, block_limit);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(populated);
@@ -262,6 +263,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__no_outcomes__pool_limit)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
+    settings.maximum_outcomes = 0;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
@@ -273,7 +275,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__no_outcomes__pool_limit)
     const auto populated = pool_candidate(txs, query, to_spend(genesis_coinbase(), 4'999'999'500));
     bool covered{};
     const context ctx{ bip113, 8, 9 };
-    const auto ec = query.pool.get_pool_coverage(covered, txs, { false }, ctx, 0, 20, block_limit, 0);
+    const auto ec = query.pool.get_pool_coverage(covered, txs, { false }, ctx, 0, block_limit);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(populated);
@@ -296,7 +298,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__contested_over_limit__pool_l
     const auto populated = pool_candidate(txs, query, to_spend(genesis_coinbase(), 4'999'998'500));
     bool covered{};
     const context ctx{ bip113, 8, 9 };
-    const auto ec = query.pool.get_pool_coverage(covered, txs, { false }, ctx, 0, 20, tight_limit, 1'024);
+    const auto ec = query.pool.get_pool_coverage(covered, txs, { false }, ctx, 0, tight_limit);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(populated);
@@ -324,8 +326,8 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__uncontested_child__not_limit
     const auto populated = pool_candidate(txs, query, tx);
     bool at_rate{}, above_rate{};
     const context ctx{ bip113, 8, 9 };
-    const auto at_rate_ec = query.pool.get_pool_coverage(at_rate, txs, { false }, ctx, rate, 20, tight_limit, 1'024);
-    const auto above_rate_ec = query.pool.get_pool_coverage(above_rate, txs, { false }, ctx, add1(rate), 20, tight_limit, 1'024);
+    const auto at_rate_ec = query.pool.get_pool_coverage(at_rate, txs, { false }, ctx, rate, tight_limit);
+    const auto above_rate_ec = query.pool.get_pool_coverage(above_rate, txs, { false }, ctx, add1(rate), tight_limit);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(populated);

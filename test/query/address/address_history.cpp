@@ -282,7 +282,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_history__pending_confirmable__f
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_unconfirmed_history(cancel, out, unconfirmed, test::pay_address(), max_size_t, true));
     BC_REQUIRE(!unconfirmed.empty());
-    BC_REQUIRE(!query.pool.get_pool_states(states, unconfirmed));
+    BC_REQUIRE(query.pool.get_pool_states(states, unconfirmed, true));
     BC_REQUIRE(history::filter_sort_and_dedup(out, unconfirmed, states));
     BC_REQUIRE_EQUAL(out.size(), 2u);
     BC_REQUIRE_EQUAL(out.at(0).tx.hash(), parent.hash(false));
@@ -315,7 +315,7 @@ BC_AUTO_TEST_CASE(query_address__get_history__pending_unconfirmable__filtered_to
     const std::atomic_bool cancel{};
     BC_REQUIRE(!query.get_history(cancel, cursor, out, unconfirmed, test::pay_address(), max_size_t, true));
     BC_REQUIRE(!unconfirmed.empty());
-    BC_REQUIRE(!query.pool.get_pool_states(states, unconfirmed));
+    BC_REQUIRE(query.pool.get_pool_states(states, unconfirmed, true));
     BC_REQUIRE(history::filter_sort_and_dedup(out, unconfirmed, states));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.front().tx.height(), 1u);
@@ -364,7 +364,7 @@ BC_AUTO_TEST_CASE(query_address__get_spenders_history__pending_confirmable__filt
     pool_states states{};
     auto out = query.get_spenders_history(unconfirmed, { parent.hash(false), 0 });
     BC_REQUIRE_EQUAL(unconfirmed, tx_links{ query.to_tx(child.hash(false)).value });
-    BC_REQUIRE(!query.pool.get_pool_states(states, unconfirmed));
+    BC_REQUIRE(query.pool.get_pool_states(states, unconfirmed, true));
     BC_REQUIRE(history::filter_sort_and_dedup(out, unconfirmed, states));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.front().tx.hash(), child.hash(false));
@@ -389,7 +389,7 @@ BC_AUTO_TEST_CASE(query_address__get_tx_history__pending_confirmable__filtered_t
     const auto link = query.to_tx(parent.hash(false));
     histories out{ query.get_tx_history(unconfirmed, link) };
     BC_REQUIRE_EQUAL(unconfirmed, tx_links{ link.value });
-    BC_REQUIRE(!query.pool.get_pool_states(states, unconfirmed));
+    BC_REQUIRE(query.pool.get_pool_states(states, unconfirmed, true));
     BC_REQUIRE(history::filter_sort_and_dedup(out, unconfirmed, states));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.front().tx.hash(), parent.hash(false));
@@ -568,7 +568,7 @@ BC_AUTO_TEST_CASE(query_address__get_tx_history__genesis__expected)
     BC_CHECK(test::setup_three_block_confirmed_address_store(query));
 
     const auto hash = test::genesis.transactions_ptr()->at(0)->hash(false);
-    auto history = query.get_tx_history(0);
+    auto history = test::get_tx_history(query, 0);
     BC_CHECK(history.valid());
     BC_CHECK_EQUAL(history.fee, history::missing_prevout);
     BC_CHECK_EQUAL(history.position, 0u);
@@ -586,7 +586,7 @@ BC_AUTO_TEST_CASE(query_address__get_tx_history__confirmed__expected)
     BC_CHECK(test::setup_three_block_confirmed_address_store(query));
 
     const auto hash = test::block2a.transactions_ptr()->at(0)->hash(false);
-    const auto history = query.get_tx_history(query.to_tx(hash));
+    const auto history = test::get_tx_history(query, query.to_tx(hash));
     BC_CHECK(history.valid());
     BC_CHECK_EQUAL(history.fee, history::missing_prevout); // spend > value
     BC_CHECK_EQUAL(history.position, 0u);
@@ -604,7 +604,7 @@ BC_AUTO_TEST_CASE(query_address__get_tx_history__confirmed_missing_prevout__expe
     BC_CHECK(test::setup_three_block_confirmed_address_store(query));
 
     const auto hash = test::block2a.transactions_ptr()->at(1)->hash(false);
-    const auto history = query.get_tx_history(query.to_tx(hash));
+    const auto history = test::get_tx_history(query, query.to_tx(hash));
     BC_CHECK(history.valid());
     BC_CHECK_EQUAL(history.fee, history::missing_prevout); // missing prevout
     BC_CHECK_EQUAL(history.position, 1u);
@@ -621,7 +621,7 @@ BC_AUTO_TEST_CASE(query_address__get_tx_history__unknown__invalid)
     BC_CHECK(!store.create(test::events_handler));
     BC_CHECK(test::setup_three_block_confirmed_address_store(query));
 
-    const auto history = query.get_tx_history(query.to_tx(test::tx4.hash(false)));
+    const auto history = test::get_tx_history(query, query.to_tx(test::tx4.hash(false)));
     BC_CHECK(!history.valid());
     BC_CHECK_EQUAL(history.position, history::unconfirmed_position);
 }
@@ -641,7 +641,7 @@ BC_AUTO_TEST_CASE(query_address__get_tx_history__rooted__expected)
     BC_REQUIRE(test::archive_pool(query, parent));
     BC_REQUIRE(test::archive_pool(query, child));
 
-    const auto history = query.get_tx_history(query.to_tx(parent.hash(false)));
+    const auto history = test::get_tx_history(query, query.to_tx(parent.hash(false)));
     BC_REQUIRE(history.valid());
     BC_REQUIRE_EQUAL(history.position, history::unconfirmed_position);
     BC_REQUIRE_EQUAL(history.tx.height(), history::rooted_height);
@@ -663,7 +663,7 @@ BC_AUTO_TEST_CASE(query_address__get_tx_history__unrooted__expected)
     BC_REQUIRE(test::archive_pool(query, parent));
     BC_REQUIRE(test::archive_pool(query, child));
 
-    const auto history = query.get_tx_history(query.to_tx(child.hash(false)));
+    const auto history = test::get_tx_history(query, query.to_tx(child.hash(false)));
     BC_REQUIRE(history.valid());
     BC_REQUIRE_EQUAL(history.position, history::unconfirmed_position);
     BC_REQUIRE_EQUAL(history.tx.height(), history::unrooted_height);
@@ -686,8 +686,8 @@ BC_AUTO_TEST_CASE(query_address__get_tx_history__unconfirmable__invalid)
     BC_REQUIRE(test::archive_pool(query, child));
     BC_REQUIRE(!test::archive_confirm(query, test::to_pay(test::genesis_coinbase(), 3u)).is_terminal());
 
-    BC_REQUIRE(!query.get_tx_history(query.to_tx(parent.hash(false))).valid());
-    BC_REQUIRE(!query.get_tx_history(query.to_tx(child.hash(false))).valid());
+    BC_REQUIRE(!test::get_tx_history(query, query.to_tx(parent.hash(false))).valid());
+    BC_REQUIRE(!test::get_tx_history(query, query.to_tx(child.hash(false))).valid());
 }
 
 // get_spenders_history1
@@ -836,13 +836,13 @@ BC_AUTO_TEST_CASE(query_address__get_tx_history__duplicate_instances__same_entry
     const auto stored = query.get_position_tx(query.to_header(test::block_spend_1a.hash()), 0);
     BC_REQUIRE(stored != loose);
 
-    const auto expected = query.get_tx_history(stored);
+    const auto expected = test::get_tx_history(query, stored);
     BC_REQUIRE(expected.valid());
     BC_REQUIRE(expected.confirmed());
     BC_REQUIRE_EQUAL(expected.tx.height(), 2u);
     BC_REQUIRE_EQUAL(expected.position, 0u);
 
-    const auto duplicate = query.get_tx_history(loose);
+    const auto duplicate = test::get_tx_history(query, loose);
     BC_REQUIRE(!duplicate.fault());
     BC_REQUIRE(duplicate.valid());
     BC_REQUIRE(duplicate == expected);

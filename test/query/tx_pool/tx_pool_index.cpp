@@ -362,10 +362,10 @@ BC_AUTO_TEST_CASE(query_tx_pool__set_pooled__reorganized_parent__descendants_rep
     const auto link = query.to_tx(parent.hash(false));
     const auto repooled = query.pool.set_pooled(link, parent, context{ bip113, 8, 9 }, 0);
     tx_links listed{};
-    const auto listed_ec = query.pool.get_confirmable_txs(listed);
+    BC_REQUIRE(query.pool.get_confirmable_txs(listed, true));
     pool_template out{};
     pool_projection projection{};
-    const auto ec = query.pool.get_pool_template(out, projection, block_limit, 25, 0, 20, 1'024);
+    BC_REQUIRE(query.pool.get_pool_template(out, projection, block_limit));
     const tx_links expected{ link, query.to_tx(child.hash(false)), query.to_tx(grandchild.hash(false)) };
 
     BC_REQUIRE(confirmed);
@@ -375,9 +375,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__set_pooled__reorganized_parent__descendants_rep
     BC_REQUIRE_EQUAL(query.pool.to_pool_row(link).value, 2u);
     BC_REQUIRE_EQUAL(query.pool.to_pool_row(query.to_tx(child.hash(false))).value, 3u);
     BC_REQUIRE_EQUAL(query.pool.to_pool_row(query.to_tx(grandchild.hash(false))).value, 4u);
-    BC_REQUIRE(!listed_ec);
     BC_REQUIRE(listed == expected);
-    BC_REQUIRE_EQUAL(ec, error::success);
     BC_REQUIRE(out.links == expected);
 }
 

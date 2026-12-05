@@ -114,9 +114,9 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pooled__without_bip113__unvalidated)
     BC_REQUIRE_EQUAL(query.get_pooled(pooled, 1, context{ 0, 8, 9 }), error::unvalidated);
 }
 
-// get_pooled_time
+// get_pool_states
 
-BC_AUTO_TEST_CASE(query_tx_pool__get_pooled_time__pooled__expected)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_states__pooled__expected_time)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -131,12 +131,12 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pooled_time__pooled__expected)
     const auto link = query.to_tx(tx.hash(false));
     BC_REQUIRE(query.pool.set_pooled(link, tx, context{ bip113, 8, 9 }, 0x01020304));
 
-    uint32_t time{};
-    BC_REQUIRE(query.get_pooled_time(time, link));
-    BC_REQUIRE_EQUAL(time, 0x01020304u);
+    pool_states out{};
+    BC_REQUIRE(query.pool.get_pool_states(out, { link.value }, true));
+    BC_REQUIRE_EQUAL(out.at(link.value).time, 0x01020304u);
 }
 
-BC_AUTO_TEST_CASE(query_tx_pool__get_pooled_time__not_pooled__false)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_states__not_pooled__empty)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -145,8 +145,9 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pooled_time__not_pooled__false)
     BC_REQUIRE(!store.create(test::events_handler));
     BC_REQUIRE(query.initialize(test::genesis));
 
-    uint32_t time{};
-    BC_REQUIRE(!query.get_pooled_time(time, 0));
+    pool_states out{};
+    BC_REQUIRE(query.pool.get_pool_states(out, { 0u }, true));
+    BC_REQUIRE(out.empty());
 }
 
 // to_pool_row

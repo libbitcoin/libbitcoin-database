@@ -28,14 +28,14 @@ namespace database {
 // ----------------------------------------------------------------------------
 
 TEMPLATE
-code CLASS::get_compact_links(tx_links& out,
+bool CLASS::get_compact_links(tx_links& out,
     const std::vector<short_id>& short_ids,
     const system::siphash_key& key) const NOEXCEPT
 {
     using namespace system;
     out.assign(short_ids.size(), tx_link::terminal);
     if (short_ids.empty() || !enabled())
-        return error::success;
+        return true;
 
     // A short id duplicated within the block is ambiguous.
     std::vector<bool> ambiguous(short_ids.size());
@@ -51,7 +51,7 @@ code CLASS::get_compact_links(tx_links& out,
     std::shared_lock lock{ compact_mutex_ };
     compact_matches matches{};
     if (!get_compact_matches(matches, positions, key))
-        return error::integrity;
+        return false;
 
     for (const auto& [index, fk]: matches)
     {
@@ -75,7 +75,7 @@ code CLASS::get_compact_links(tx_links& out,
         }
     }
 
-    return error::success;
+    return true;
 }
 
 // Scan id columns, resolving tx links only after guards release. Columns are

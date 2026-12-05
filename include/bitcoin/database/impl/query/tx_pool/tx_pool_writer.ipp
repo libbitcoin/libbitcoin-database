@@ -90,7 +90,7 @@ bool CLASS::set_pool_row(const tx_link& link, const transaction& tx,
     const auto inputs = ins.size();
     auto conflicted = false;
     tx_links prevouts(inputs);
-    pool_links mates(inputs, none);
+    spends_links mates(inputs, none);
     pool_links parents(inputs, none);
 
     for (size_t at{}; at < inputs; ++at)
@@ -110,9 +110,9 @@ bool CLASS::set_pool_row(const tx_link& link, const transaction& tx,
         }
 
         prevouts.at(at) = table::prevout::merge(coinbase, parent);
-        const auto row = store_.pool.first(parent);
-        if (!row.is_terminal())
-            parents.at(at) = possible_narrow_cast<link_t>(row.value);
+        const auto fk = store_.pool.first(parent);
+        if (!fk.is_terminal())
+            parents.at(at) = possible_narrow_cast<link_t>(fk.value);
 
         bool conflict{};
         auto& mate = mates.at(at);
@@ -237,8 +237,8 @@ bool CLASS::set_pool_purged(tx_links& out, const tx_links& links,
             continue;
         }
 
-        const auto row = store_.pool.first(link);
-        if (row.is_terminal() || !purge(link, row))
+        const auto fk = store_.pool.first(link);
+        if (fk.is_terminal() || !purge(link, fk))
             return false;
     }
 
@@ -252,8 +252,8 @@ bool CLASS::set_pool_purged(tx_links& out, const tx_links& links,
             for (const auto& in: query_.to_spenders(parent, index))
             {
                 const auto child = query_.to_input_tx(in);
-                const auto row = store_.pool.first(child);
-                if (!row.is_terminal() && !purge(child, row))
+                const auto fk = store_.pool.first(child);
+                if (!fk.is_terminal() && !purge(child, fk))
                     return false;
             }
         }
@@ -283,12 +283,12 @@ bool CLASS::get_pool_stored(context& ctx, uint32_t& time, size_t& sigops,
     table::pool::record record{};
     table::pool_total total{};
     table::pool_scalar flags{}, height{}, median{};
-    const auto row = store_.pool.first(link);
-    if (!store_.pool.get(row, record) ||
-        !store_.pool.totals.get(row, total) ||
-        !store_.pool.flags.get(row, flags) ||
-        !store_.pool.heights.get(row, height) ||
-        !store_.pool.medians.get(row, median))
+    const auto fk = store_.pool.first(link);
+    if (!store_.pool.get(fk, record) ||
+        !store_.pool.totals.get(fk, total) ||
+        !store_.pool.flags.get(fk, flags) ||
+        !store_.pool.heights.get(fk, height) ||
+        !store_.pool.medians.get(fk, median))
         return false;
 
     ctx = { flags.value, height.value, median.value };

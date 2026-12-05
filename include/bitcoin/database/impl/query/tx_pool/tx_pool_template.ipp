@@ -25,9 +25,8 @@ namespace libbitcoin {
 namespace database {
 
 TEMPLATE
-code CLASS::get_pool_template(pool_template& out, pool_projection& projection,
-    const pool_totals& budget, size_t depth, uint64_t cutoff,
-    uint32_t bytes_per_sigop, size_t maximum_outcomes) const NOEXCEPT
+bool CLASS::get_pool_template(pool_template& out, pool_projection& projection,
+    const pool_totals& budget) const NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
@@ -36,22 +35,21 @@ code CLASS::get_pool_template(pool_template& out, pool_projection& projection,
     projection = {};
     out.witness_leaves.push_back(null_hash);
     if (!store_.pool.enabled())
-        return error::success;
+        return true;
 
     pool_guards guards{};
     algorithm::columns_t columns{};
     if (!get_pool_columns(columns, guards))
-        return error::integrity;
+        return false;
 
     pool_links owners{};
     algorithm::owners(owners, columns);
     columns.owners = owners;
 
     pool_links rows{};
-    set_pool_resolution(projection, columns, cutoff, bytes_per_sigop,
-        maximum_outcomes);
-    algorithm::project(rows, projection, columns, budget, depth,
-        bytes_per_sigop);
+    set_pool_resolution(projection, columns);
+    algorithm::project(rows, projection, columns, budget,
+        store_.maximum_chunk_depth(), store_.bytes_per_sigop());
 
     const std::array lanes
     {
@@ -68,7 +66,7 @@ code CLASS::get_pool_template(pool_template& out, pool_projection& projection,
     {
         const tx_link tx{ store_.pool.get_key(guards.pool, pool_link{ row }) };
         if (tx.is_terminal())
-            return error::integrity;
+            return false;
 
         hash_digest wtxid{};
         auto it = wtxid.begin();
@@ -82,11 +80,11 @@ code CLASS::get_pool_template(pool_template& out, pool_projection& projection,
         out.links.push_back(tx);
     }
 
-    return error::success;
+    return true;
 }
 
 TEMPLATE
-code CLASS::get_template_txs(template_txs& out,
+bool CLASS::get_template_txs(template_txs& out,
     const tx_links& links) const NOEXCEPT
 {
     using prevout = table::prevout::slab_get;
@@ -101,12 +99,12 @@ code CLASS::get_template_txs(template_txs& out,
         const auto fk = store_.pool.first(link);
         if (fk.is_terminal() || !store_.pool.totals.get(fk, total) ||
             !store_.pool.edges.get(fk, edge))
-            return error::integrity;
+            return false;
 
         table::spends::get_refs::parents parents(edge.inputs);
         table::spends::get_refs spent{ {}, parents };
         if (!store_.spends.get(edge.spends_fk, spent))
-            return error::integrity;
+            return false;
 
         template_tx tx{ get_pooled_wtxid(fk), total.fee, total.sigops, {} };
         for (const auto merged: parents)
@@ -124,20 +122,19 @@ code CLASS::get_template_txs(template_txs& out,
         out.push_back(std::move(tx));
     }
 
-    return error::success;
+    return true;
 }
 
 // protected
 TEMPLATE
 void CLASS::set_pool_resolution(pool_projection& projection,
-    const system::pool::algorithm::columns_t& columns, uint64_t cutoff,
-    uint32_t bytes_per_sigop, size_t maximum_outcomes) const NOEXCEPT
+    const pool_columns& columns) const NOEXCEPT
 {
     using algorithm = system::pool::algorithm;
     projection = {};
     projection.marks.resize(columns.cells.size());
-    algorithm::resolve(projection.marks, columns, maximum_outcomes, cutoff,
-        bytes_per_sigop);
+    algorithm::resolve(projection.marks, columns, store_.maximum_outcomes(),
+        store_.cutoff_rate(), store_.bytes_per_sigop());
 }
 
 } // namespace database
