@@ -70,10 +70,10 @@ settings::settings() NOEXCEPT
     state.rate = 1;
 
     // pool and spends (disabled by zero buckets)
-    pool.expected = 10'000'000;
+    pool.expected = 25'000;
     pool.size = 0;
     pool.rate = 1;
-    wtxid.expected = 10'000'000;
+    wtxid.expected = 25'000;
     wtxid.size = 0;
     wtxid.rate = 1;
     spends.size = 0;
@@ -139,6 +139,8 @@ settings::settings(chain::selection context) NOEXCEPT
             filter_bk.buckets = 950'001;
             filter_tx.buckets = 950'001;
             state.buckets = 950'001;
+            pool.expected = 250'000;
+            wtxid.expected = 250'000;
             break;
         }
 

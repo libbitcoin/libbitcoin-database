@@ -33,7 +33,21 @@ namespace database {
 TEMPLATE
 code CLASS::compact(const event_handler& handler) NOEXCEPT
 {
+    const auto top = get_pool_top();
+    if (!top.is_terminal() && top == query<CLASS>{ *this }.to_top_confirmed())
+        return error::success;
+
+    pool_links kept{};
+    return compact(kept, zero, handler);
+}
+
+TEMPLATE
+code CLASS::compact(pool_links& out, size_t ratio,
+    const event_handler& handler) NOEXCEPT
+{
     using namespace system;
+    constexpr size_t percent = 100;
+    out.clear();
     if (!pool.enabled() || is_zero(pool.count().value))
         return error::success;
 
@@ -56,9 +70,14 @@ code CLASS::compact(const event_handler& handler) NOEXCEPT
             return total + kept.inputs;
         });
 
-    if (rows == pool.count().value && inputs == spends.count().value)
+    const auto count = pool.count().value;
+    if (rows == count && inputs == spends.count().value)
         return current || writer.pool.set_pool_index() ? error::success :
             error::compact_index;
+
+    if (multiply<uint64_t>(count - rows, percent) <
+        multiply<uint64_t>(count, ratio))
+        return error::success;
 
     code ec{ error::success };
     const auto restage = [&](auto& table, table_t body, bool staged) NOEXCEPT
@@ -109,6 +128,13 @@ code CLASS::compact(const event_handler& handler) NOEXCEPT
         handler(event_t::unload_file, table_t::wtxid_body);
         ec = wtxid_body_.shrink();
         handler(event_t::load_file, table_t::wtxid_body);
+    }
+
+    if (!ec)
+    {
+        out.reserve(keep.size());
+        for (const auto& kept: keep)
+            out.push_back(kept.row);
     }
 
     return ec;

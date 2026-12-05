@@ -78,7 +78,7 @@ BC_AUTO_TEST_CASE(settings__construct__default__expected)
     BC_REQUIRE_EQUAL(configuration.scan.size, 0u);
     BC_REQUIRE_EQUAL(configuration.scan.rate, 1u);
     BC_REQUIRE_EQUAL(configuration.wtxid.buckets, 128u);
-    BC_REQUIRE_EQUAL(configuration.wtxid.expected, 10'000'000u);
+    BC_REQUIRE_EQUAL(configuration.wtxid.expected, 25'000u);
     BC_REQUIRE_EQUAL(configuration.wtxid.size, 0u);
     BC_REQUIRE_EQUAL(configuration.wtxid.rate, 1u);
 
@@ -104,7 +104,7 @@ BC_AUTO_TEST_CASE(settings__construct__default__expected)
     BC_REQUIRE_EQUAL(configuration.state.size, 1u);
     BC_REQUIRE_EQUAL(configuration.state.rate, 1u);
     BC_REQUIRE_EQUAL(configuration.pool.buckets, 128u);
-    BC_REQUIRE_EQUAL(configuration.pool.expected, 10'000'000u);
+    BC_REQUIRE_EQUAL(configuration.pool.expected, 25'000u);
     BC_REQUIRE_EQUAL(configuration.pool.size, 0u);
     BC_REQUIRE_EQUAL(configuration.pool.rate, 1u);
     BC_REQUIRE_EQUAL(configuration.spends.size, 0u);
@@ -149,6 +149,8 @@ BC_AUTO_TEST_CASE(settings__construct__mainnet__expected)
     BC_REQUIRE_EQUAL(configuration.filter_bk.buckets, 950'001u);
     BC_REQUIRE_EQUAL(configuration.filter_tx.buckets, 950'001u);
     BC_REQUIRE_EQUAL(configuration.state.buckets, 950'001u);
+    BC_REQUIRE_EQUAL(configuration.pool.expected, 250'000u);
+    BC_REQUIRE_EQUAL(configuration.wtxid.expected, 250'000u);
     BC_REQUIRE_EQUAL(configuration.interval_depth, 11u);
     BC_REQUIRE_EQUAL(configuration.turbo, true);
     BC_REQUIRE_EQUAL(configuration.memory_reserve, 0u);
@@ -311,6 +313,7 @@ BC_AUTO_TEST_CASE(settings__construct__default__pool_expected)
     BC_REQUIRE_EQUAL(configuration.maximum_outcomes, 1'024u);
     BC_REQUIRE_EQUAL(configuration.bytes_per_sigop, 20u);
     BC_REQUIRE_EQUAL(configuration.maximum_chunk_depth, 25u);
+    BC_REQUIRE_EQUAL(configuration.compact_ratio, 10u);
 }
 
 BC_AUTO_TEST_CASE(settings__cutoff_rate__configured__satoshis_per_vkb)

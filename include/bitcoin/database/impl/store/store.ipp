@@ -260,6 +260,12 @@ size_t CLASS::maximum_chunk_depth() const NOEXCEPT
 }
 
 TEMPLATE
+size_t CLASS::compact_ratio() const NOEXCEPT
+{
+    return configuration_.compact_ratio;
+}
+
+TEMPLATE
 const database::envelope& CLASS::get_envelope() const NOEXCEPT
 {
     return envelope_;
