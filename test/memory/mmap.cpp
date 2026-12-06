@@ -1293,6 +1293,168 @@ BC_AUTO_TEST_CASE(mmap__frontier__staged_truncate__discards_extents)
     BC_REQUIRE(!instance.get_fault());
 }
 
+BC_AUTO_TEST_CASE(mmap__frontier__staged_abandon__releases_frontier)
+{
+    const std::string file = TEST_PATH;
+    BC_REQUIRE(test::create(file));
+
+    map instance(file, { 1, 50 }, true, true);
+    BC_REQUIRE(!instance.open());
+    BC_REQUIRE(!instance.load());
+
+    const auto first = instance.allocate(100);
+    const auto second = instance.allocate(50);
+    instance.complete(second, 50);
+    BC_REQUIRE_EQUAL(instance.frontier(), first);
+
+    instance.abandon(first, 100);
+    BC_REQUIRE_EQUAL(instance.frontier(), instance.size());
+
+    BC_REQUIRE(!instance.unload());
+    BC_REQUIRE(!instance.close());
+    BC_REQUIRE(!instance.get_fault());
+}
+
+BC_AUTO_TEST_CASE(mmap__frontier__staged_abandon_partially_completed__releases_frontier)
+{
+    const std::string file = TEST_PATH;
+    BC_REQUIRE(test::create(file));
+
+    map instance(file, { 1, 50 }, true, true);
+    BC_REQUIRE(!instance.open());
+    BC_REQUIRE(!instance.load());
+
+    const auto first = instance.allocate(100);
+    instance.complete(first, 40);
+    BC_REQUIRE_EQUAL(instance.frontier(), first);
+
+    instance.abandon(first, 100);
+    BC_REQUIRE_EQUAL(instance.frontier(), instance.size());
+
+    BC_REQUIRE(!instance.unload());
+    BC_REQUIRE(!instance.close());
+    BC_REQUIRE(!instance.get_fault());
+}
+
+BC_AUTO_TEST_CASE(mmap__frontier__staged_abandon_unmatched__frontier_holds)
+{
+    const std::string file = TEST_PATH;
+    BC_REQUIRE(test::create(file));
+
+    map instance(file, { 1, 50 }, true, true);
+    BC_REQUIRE(!instance.open());
+    BC_REQUIRE(!instance.load());
+
+    const auto first = instance.allocate(100);
+    instance.abandon(first, 99);
+    instance.abandon(add1(first), 100);
+    BC_REQUIRE_EQUAL(instance.frontier(), first);
+
+    instance.complete(first, 100);
+    BC_REQUIRE_EQUAL(instance.frontier(), instance.size());
+
+    BC_REQUIRE(!instance.unload());
+    BC_REQUIRE(!instance.close());
+    BC_REQUIRE(!instance.get_fault());
+}
+
+BC_AUTO_TEST_CASE(mmap__frontier__staged_abandon_completed__no_effect)
+{
+    const std::string file = TEST_PATH;
+    BC_REQUIRE(test::create(file));
+
+    map instance(file, { 1, 50 }, true, true);
+    BC_REQUIRE(!instance.open());
+    BC_REQUIRE(!instance.load());
+
+    const auto first = instance.allocate(100);
+    instance.complete(first, 100);
+    const auto second = instance.allocate(50);
+    instance.abandon(first, 100);
+    BC_REQUIRE_EQUAL(instance.frontier(), second);
+
+    instance.complete(second, 50);
+    BC_REQUIRE_EQUAL(instance.frontier(), instance.size());
+
+    BC_REQUIRE(!instance.unload());
+    BC_REQUIRE(!instance.close());
+    BC_REQUIRE(!instance.get_fault());
+}
+
+BC_AUTO_TEST_CASE(mmap__flush__staged_abandoned_extent__settles_and_persists)
+{
+    const std::string file = TEST_PATH;
+    BC_REQUIRE(test::create(file));
+
+    map instance(file, { 1, 50 }, true, true);
+    BC_REQUIRE(!instance.open());
+    BC_REQUIRE(!instance.load());
+
+    const auto first = instance.allocate(100);
+    const auto second = instance.allocate(50);
+    instance.complete(second, 50);
+    instance.abandon(first, 100);
+    BC_REQUIRE(!instance.flush());
+    BC_REQUIRE_EQUAL(instance.frontier(), 150_size);
+
+    BC_REQUIRE(!instance.unload());
+    BC_REQUIRE(!instance.close());
+    BC_REQUIRE(!instance.get_fault());
+
+    map reopened(file, { 1, 50 }, true, true);
+    BC_REQUIRE(!reopened.open());
+    BC_REQUIRE(!reopened.load());
+    BC_REQUIRE_EQUAL(reopened.size(), 150_size);
+    BC_REQUIRE(!reopened.unload());
+    BC_REQUIRE(!reopened.close());
+    BC_REQUIRE(!reopened.get_fault());
+}
+
+BC_AUTO_TEST_CASE(mmap__flush__staged_orphan_extent__settles_below_frontier)
+{
+    const std::string file = TEST_PATH;
+    BC_REQUIRE(test::create(file));
+
+    map instance(file, { 1, 50 }, true, true);
+    BC_REQUIRE(!instance.open());
+    BC_REQUIRE(!instance.load());
+
+    const auto first = instance.allocate(100);
+    instance.complete(first, 100);
+    const auto second = instance.allocate(50);
+    BC_REQUIRE(!instance.flush());
+    BC_REQUIRE_EQUAL(instance.frontier(), second);
+
+    instance.abandon(second, 50);
+    BC_REQUIRE(!instance.flush());
+    BC_REQUIRE_EQUAL(instance.frontier(), instance.size());
+
+    BC_REQUIRE(!instance.unload());
+    BC_REQUIRE(!instance.close());
+    BC_REQUIRE(!instance.get_fault());
+}
+
+BC_AUTO_TEST_CASE(mmap__reload__staged_orphan_extent__frontier_holds)
+{
+    const std::string file = TEST_PATH;
+    BC_REQUIRE(test::create(file));
+
+    map instance(file, { 1, 50 }, true, true);
+    BC_REQUIRE(!instance.open());
+    BC_REQUIRE(!instance.load());
+
+    const auto first = instance.allocate(100);
+    BC_REQUIRE(!instance.reload());
+    BC_REQUIRE_EQUAL(instance.frontier(), first);
+
+    instance.abandon(first, 100);
+    BC_REQUIRE_EQUAL(instance.frontier(), instance.size());
+
+    BC_REQUIRE(!instance.unload());
+    BC_REQUIRE(!instance.close());
+    BC_REQUIRE(!instance.get_fault());
+}
+
 #endif // MANAGE_STAGING
 
 BC_AUTO_TEST_CASE(mmap__unstaged__rewrite_below_flush__expected)

@@ -99,6 +99,12 @@ Link CLASS::allocate(const Link& count) NOEXCEPT
 }
 
 TEMPLATE
+void CLASS::abandon(const Link& link, const Link& count) NOEXCEPT
+{
+    body_.abandon(link, count);
+}
+
+TEMPLATE
 bool CLASS::truncate(const Link& count) NOEXCEPT
 {
     return body_.truncate(count);

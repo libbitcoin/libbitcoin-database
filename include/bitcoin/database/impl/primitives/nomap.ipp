@@ -121,6 +121,12 @@ bool CLASS::expand(const Link& count) NOEXCEPT
 }
 
 TEMPLATE
+bool CLASS::reserve(const Link& count) NOEXCEPT
+{
+    return body_.reserve(count);
+}
+
+TEMPLATE
 bool CLASS::drop() NOEXCEPT
 {
     return body_.truncate(0) && backup();
@@ -130,6 +136,12 @@ TEMPLATE
 Link CLASS::allocate(const Link& size) NOEXCEPT
 {
     return body_.allocate(size);
+}
+
+TEMPLATE
+void CLASS::abandon(const Link& link, const Link& size) NOEXCEPT
+{
+    body_.abandon(link, size);
 }
 
 TEMPLATE

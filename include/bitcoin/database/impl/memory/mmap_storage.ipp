@@ -150,36 +150,17 @@ code CLASS::load() NOEXCEPT
     return error::load_locked;
 }
 
-// Suspend writes before calling.
 TEMPLATE
 code CLASS::reload() NOEXCEPT
 {
     std::unique_lock field_lock(field_mutex_);
 
-    if (remap_mutex_.try_lock())
-    {
-        if (!loaded_.load())
-        {
-            remap_mutex_.unlock();
-            return error::reload_unloaded;
-        }
+    if (!loaded_.load())
+        return error::reload_unloaded;
 
-#if defined(MANAGE_STAGING)
-        // Store reload transactor implies quiescent writers, so remaining
-        // extents are orphans of abandoned writes, stalling frontier (in any
-        // table, not just those that faulted). Discard to unjam settling.
-        discard_();
-#endif
-
-        // Allow resume from disk full.
-        set_disk_space(zero);
-
-        remap_mutex_.unlock();
-        return error::success;
-    }
-
-    // Locked by reader(s), as write suspension is a precondition.
-    return error::reload_locked;
+    // Allow resume from disk full.
+    set_disk_space(zero);
+    return error::success;
 }
 
 // Suspend writes before calling.
@@ -213,12 +194,12 @@ code CLASS::flush() NOEXCEPT
         if (!loaded_.load())
             return error::flush_unloaded;
 
-        // Suspend-writes contract implies remaining extents are complete or
-        // abandoned (as reload), so ring is discarded to reconcile frontier,
-        // which settling to flushed top would otherwise pass.
-        discard_();
+        {
+            std::unique_lock extent_lock(extent_mutex_);
+            maintain_();
+        }
 
-        if (!settle_all_(rows, sequence{}))
+        if (!settle_all_(std::min(rows, frontier_.load()), sequence{}))
             return error::flush_failure;
     }
 #endif

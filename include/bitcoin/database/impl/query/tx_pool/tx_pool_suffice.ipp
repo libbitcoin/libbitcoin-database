@@ -120,9 +120,6 @@ bool CLASS::set_pooled_contexts(const tx_links& links,
     for (size_t index{}; index < links.size(); ++index)
         counts.emplace(links.at(index), sigops.at(index));
 
-    // ========================================================================
-    const auto scope = query_.get_transactor();
-
     tx_links purged{};
     return set_pool_purged(purged, links, true) && set_pool_repooled(purged,
         [&](context& stored, size_t& count, const tx_link& link) NOEXCEPT
@@ -134,7 +131,6 @@ bool CLASS::set_pooled_contexts(const tx_links& links,
             stored = ctx;
             count = it->second;
         });
-    // ========================================================================
 }
 
 // Tx spending an output of block (coinbase included) may depend on its
@@ -168,9 +164,6 @@ bool CLASS::set_pool_unvalidated(size_t& out,
 
     out = spenders.size();
 
-    // ========================================================================
-    const auto scope = query_.get_transactor();
-
     tx_links purged{};
     return set_pool_purged(purged, spenders, true) && set_pool_repooled(purged,
         [&](context& stored, size_t&, const tx_link& spender) NOEXCEPT
@@ -178,7 +171,6 @@ bool CLASS::set_pool_unvalidated(size_t& out,
             if (unique.contains(spender.value))
                 stored.height = unvalidated_height;
         }) && store_.set_pool_top(query_.to_parent(link));
-    // ========================================================================
 }
 
 TEMPLATE
@@ -188,9 +180,6 @@ bool CLASS::set_pool_context(size_t& out, const context& ctx) NOEXCEPT
     out = zero;
     if (!store_.pool.enabled())
         return true;
-
-    // ========================================================================
-    const auto scope = query_.get_transactor();
 
     pool_guards guards{};
     algorithm::columns_t columns{};
@@ -203,7 +192,6 @@ bool CLASS::set_pool_context(size_t& out, const context& ctx) NOEXCEPT
     system::pool::settle(columns);
     system::pool::label(columns);
     return true;
-    // ========================================================================
 }
 
 } // namespace database

@@ -34,9 +34,6 @@ namespace database {
 TEMPLATE
 rig_link CLASS::set_rig(const rig_record& rig) NOEXCEPT
 {
-    // ========================================================================
-    const auto scope = query_.get_transactor();
-
     auto row = rig;
     row.active = false;
     row.worker_fk = worker_link::terminal;
@@ -54,15 +51,11 @@ rig_link CLASS::set_rig(const rig_record& rig) NOEXCEPT
 
     active->store(uint8_t{ 1 }, std::memory_order_release);
     return link;
-    // ========================================================================
 }
 
 TEMPLATE
 bool CLASS::set_rig(const rig_link& link, const rig_record& rig) NOEXCEPT
 {
-    // ========================================================================
-    const auto scope = query_.get_transactor();
-
     const auto ptr = store_.rig.get_memory();
     const auto active = to_cell<uint8_t, schema::rig>(ptr, link,
         table::rig::active_offset);
@@ -80,16 +73,12 @@ bool CLASS::set_rig(const rig_link& link, const rig_record& rig) NOEXCEPT
 
     active->store(uint8_t{ 1 }, std::memory_order_release);
     return true;
-    // ========================================================================
 }
 
 TEMPLATE
 bool CLASS::set_rejected(const rig_link& link) NOEXCEPT
 {
     using namespace system;
-
-    // ========================================================================
-    const auto scope = query_.get_transactor();
 
     const auto ptr = store_.rig.get_memory();
     const auto rejected = to_cell<uint32_t, schema::rig>(ptr, link,
@@ -105,15 +94,11 @@ bool CLASS::set_rejected(const rig_link& link) NOEXCEPT
         std::memory_order_release);
 
     return true;
-    // ========================================================================
 }
 
 TEMPLATE
 bool CLASS::set_inactive(const rig_link& link) NOEXCEPT
 {
-    // ========================================================================
-    const auto scope = query_.get_transactor();
-
     const auto ptr = store_.rig.get_memory();
     const auto active = to_cell<uint8_t, schema::rig>(ptr, link,
         table::rig::active_offset);
@@ -123,7 +108,6 @@ bool CLASS::set_inactive(const rig_link& link) NOEXCEPT
 
     active->store(uint8_t{}, std::memory_order_release);
     return true;
-    // ========================================================================
 }
 
 // workers
@@ -134,9 +118,6 @@ worker_link CLASS::set_worker(const rig_link& link,
     const worker_record& worker) NOEXCEPT
 {
     using namespace system;
-
-    // ========================================================================
-    const auto scope = query_.get_transactor();
 
     if (link.value >= store_.rig.count().value)
         return {};
@@ -159,7 +140,6 @@ worker_link CLASS::set_worker(const rig_link& link,
 
     head->store(native_to_little_end(out.value), std::memory_order_release);
     return out;
-    // ========================================================================
 }
 
 TEMPLATE
@@ -167,9 +147,6 @@ bool CLASS::set_worker(const worker_link& link, const rig_link& rig,
     const worker_record& worker) NOEXCEPT
 {
     using namespace system;
-
-    // ========================================================================
-    const auto scope = query_.get_transactor();
 
     auto row = worker;
     row.rig_fk = rig.value;
@@ -186,7 +163,6 @@ bool CLASS::set_worker(const worker_link& link, const rig_link& rig,
 
     head->store(native_to_little_end(link.value), std::memory_order_release);
     return true;
-    // ========================================================================
 }
 
 // shares
@@ -197,9 +173,6 @@ share_link CLASS::set_share(const worker_link& link,
     const share_record& share) NOEXCEPT
 {
     using namespace system;
-
-    // ========================================================================
-    const auto scope = query_.get_transactor();
 
     if (link.value >= store_.worker.count().value)
         return {};
@@ -221,7 +194,6 @@ share_link CLASS::set_share(const worker_link& link,
 
     head->store(native_to_little_end(out.value), std::memory_order_release);
     return out;
-    // ========================================================================
 }
 
 } // namespace database

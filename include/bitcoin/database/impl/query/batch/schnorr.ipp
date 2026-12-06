@@ -107,11 +107,14 @@ bool CLASS::set_signatures(const system::chain::schnorr_signatures& sigs,
     const auto guard = bank_table.guard();
 
     // Deinterleave the accumulator into the columns.
-    return
-        bank_table.correlate.put(fk, correlate_t{ {}, link, sigs }) &&
+    if (bank_table.correlate.put(fk, correlate_t{ {}, link, sigs }) &&
         bank_table.digest.put(fk, digest_t{ {}, sigs }) &&
         bank_table.xonly.put(fk, xonly_t{ {}, sigs }) &&
-        bank_table.signature.put(fk, signature_t{ {}, sigs });
+        bank_table.signature.put(fk, signature_t{ {}, sigs }))
+        return true;
+
+    bank_table.abandon(fk, rows);
+    return false;
     // ========================================================================
 }
 

@@ -87,6 +87,10 @@ public:
     /// Confirmed (block), confirmable or unconfirmable (pool), else unknown.
     tx_state get_tx_state(const tx_link& link) const NOEXCEPT;
 
+    /// Rate and weight of txs of block and of its ancestors, block first.
+    bool get_block_arrivals(pool_arrivals& out, const header_link& link,
+        size_t count) const NOEXCEPT;
+
     /// Async (pool strand).
     /// -----------------------------------------------------------------------
     /// With conflicts each confirmable tx is presented, rivals together.
@@ -224,8 +228,8 @@ public:
     /// Rebuild pool index heads from pool (after compaction).
     bool set_pool_index() NOEXCEPT;
 
-    /// Compact pool of coalesced chain at ratio, out old rows of kept rows.
-    code compact(bool& deferred, pool_links& out,
+    /// Compact pool of coalesced chain at ratio, out pass and old rows of kept.
+    code compact(bool& compacted, pool_links& out,
         const typename Store::event_handler& handler) NOEXCEPT;
 
 protected:

@@ -79,6 +79,10 @@ public:
     /// Increase count as specified (filled empty), must not hold accessor.
     bool expand(const Link& count) NOEXCEPT;
 
+    /// Reserve additional count rows to guard against disk full.
+    /// Not writer-writer thread safe.
+    bool reserve(const Link& count) NOEXCEPT;
+
     /// Errors.
     /// -----------------------------------------------------------------------
 

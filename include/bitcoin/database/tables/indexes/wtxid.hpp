@@ -50,7 +50,7 @@ struct wtxid
         if (allocate(add1(skipped)).is_terminal())
             return false;
 
-        abandon(end, skipped);
+        complete(end, skipped);
         return commit(record, key{ hash });
     }
 };

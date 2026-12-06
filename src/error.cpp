@@ -45,7 +45,6 @@ DEFINE_ERROR_T_MESSAGE_MAP(error)
     { load_locked, "loading locked file" },
     { load_failure, "file failed to load, disk may be full" },
     { reload_unloaded, "reloading unloaded file" },
-    { reload_locked, "reloading locked file" },
     { flush_unloaded, "flushing unloaded file" },
     { flush_failure, "file failed to flush" },
     { unload_locked, "unloading locked file" },

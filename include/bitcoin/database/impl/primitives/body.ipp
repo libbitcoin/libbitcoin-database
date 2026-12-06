@@ -168,6 +168,15 @@ void CLASS::complete(const Link& link, const Link& count) NOEXCEPT
     files_.complete(link_to_elements(link), link_to_elements(count));
 }
 
+TEMPLATE
+void CLASS::abandon(const Link& link, const Link& count) NOEXCEPT
+{
+    if (link.is_terminal())
+        return;
+
+    files_.abandon(link_to_elements(link), link_to_elements(count));
+}
+
 // Errors.
 // ----------------------------------------------------------------------------
 

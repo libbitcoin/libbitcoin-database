@@ -1234,8 +1234,9 @@ BC_AUTO_TEST_CASE(store__compact__current_unconfirmed_pooled__retained)
     BC_REQUIRE(pool(query_, parent));
     BC_REQUIRE(pool(query_, child));
     BC_REQUIRE(query_.set_pool_top(query_.to_top_confirmed()));
+    bool compacted{};
     pool_links kept{};
-    BC_REQUIRE(!instance.compact(kept, zero, test::events));
+    BC_REQUIRE(!instance.compact(compacted, kept, zero, test::events));
     BC_REQUIRE_EQUAL(pooled(query_, parent), error::success);
     BC_REQUIRE_EQUAL(pooled(query_, child), error::success);
     BC_REQUIRE_EQUAL(query_.spends_records(), two);
@@ -1258,8 +1259,9 @@ BC_AUTO_TEST_CASE(store__compact__current_confirmed_pooled__dropped)
     BC_REQUIRE(pool(query_, retained));
     BC_REQUIRE(confirm_pooled(query_, confirmed));
     BC_REQUIRE_EQUAL(query_.get_pool_top().value, query_.to_top_confirmed().value);
+    bool compacted{};
     pool_links kept{};
-    BC_REQUIRE(!instance.compact(kept, zero, test::events));
+    BC_REQUIRE(!instance.compact(compacted, kept, zero, test::events));
     BC_REQUIRE_EQUAL(pooled(query_, confirmed), error::unvalidated);
     BC_REQUIRE_EQUAL(pooled(query_, retained), error::success);
     BC_REQUIRE_EQUAL(query_.spends_records(), one);
@@ -1283,8 +1285,9 @@ BC_AUTO_TEST_CASE(store__compact__current_descendant_of_rivaled__dropped)
     BC_REQUIRE(pool(query_, rival));
     BC_REQUIRE(pool(query_, descendant));
     BC_REQUIRE(confirm_pooled(query_, confirmed));
+    bool compacted{};
     pool_links kept{};
-    BC_REQUIRE(!instance.compact(kept, zero, test::events));
+    BC_REQUIRE(!instance.compact(compacted, kept, zero, test::events));
     BC_REQUIRE_EQUAL(pooled(query_, rival), error::unvalidated);
     BC_REQUIRE_EQUAL(pooled(query_, descendant), error::unvalidated);
     BC_REQUIRE_EQUAL(query_.pool_body_size(), zero);
@@ -1305,8 +1308,9 @@ BC_AUTO_TEST_CASE(store__compact__current_untransitioned_confirmed__retained)
     BC_REQUIRE(pool(query_, confirmed));
     BC_REQUIRE(confirm(query_, confirmed));
     BC_REQUIRE(query_.set_pool_top(query_.to_top_confirmed()));
+    bool compacted{};
     pool_links kept{};
-    BC_REQUIRE(!instance.compact(kept, zero, test::events));
+    BC_REQUIRE(!instance.compact(compacted, kept, zero, test::events));
     BC_REQUIRE_EQUAL(query_.pool_records(), one);
     BC_REQUIRE(!instance.close(test::events));
 }
@@ -1328,8 +1332,9 @@ BC_AUTO_TEST_CASE(store__compact__current_child_of_unpooled_parent__retained)
     BC_REQUIRE(pool(query_, child));
     BC_REQUIRE(pool(query_, grandchild));
     BC_REQUIRE(query_.set_pool_top(query_.to_top_confirmed()));
+    bool compacted{};
     pool_links kept{};
-    BC_REQUIRE(!instance.compact(kept, zero, test::events));
+    BC_REQUIRE(!instance.compact(compacted, kept, zero, test::events));
     BC_REQUIRE_EQUAL(pooled(query_, child), error::success);
     BC_REQUIRE_EQUAL(pooled(query_, grandchild), error::success);
     BC_REQUIRE_EQUAL(query_.spends_records(), two);
@@ -1352,8 +1357,9 @@ BC_AUTO_TEST_CASE(store__compact__current_child_pooled_before_parent__retained)
     BC_REQUIRE(pool(query_, child));
     BC_REQUIRE(query_.pool.set_pooled(query_.to_tx(parent.hash(false)), parent, validated_context, 0));
     BC_REQUIRE(query_.set_pool_top(query_.to_top_confirmed()));
+    bool compacted{};
     pool_links kept{};
-    BC_REQUIRE(!instance.compact(kept, zero, test::events));
+    BC_REQUIRE(!instance.compact(compacted, kept, zero, test::events));
     BC_REQUIRE_EQUAL(pooled(query_, parent), error::success);
     BC_REQUIRE_EQUAL(pooled(query_, child), error::success);
     BC_REQUIRE_EQUAL(query_.spends_records(), two);
@@ -1378,8 +1384,9 @@ BC_AUTO_TEST_CASE(store__compact__current_child_pooled_before_rivaled_parent__dr
     BC_REQUIRE(query_.pool.set_pooled(query_.to_tx(parent.hash(false)), parent, validated_context, 0));
     BC_REQUIRE(pool(query_, confirmed));
     BC_REQUIRE(confirm_pooled(query_, confirmed));
+    bool compacted{};
     pool_links kept{};
-    BC_REQUIRE(!instance.compact(kept, zero, test::events));
+    BC_REQUIRE(!instance.compact(compacted, kept, zero, test::events));
     BC_REQUIRE_EQUAL(pooled(query_, parent), error::unvalidated);
     BC_REQUIRE_EQUAL(pooled(query_, child), error::unvalidated);
     BC_REQUIRE_EQUAL(query_.pool_body_size(), zero);

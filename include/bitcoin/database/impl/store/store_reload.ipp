@@ -46,9 +46,6 @@ code CLASS::reload(const event_handler& handler) NOEXCEPT
                 this->dirty_.store(true, std::memory_order_relaxed);
             }
 
-            // Reload all storages, as staged instances must discard extents
-            // orphaned by abandoned writes (which may span into tables that did
-            // not themselves fault). Returns any storage fault as failure.
             ec = file.reload();
         }
     };

@@ -132,4 +132,58 @@ BC_AUTO_TEST_CASE(query_tx_pool__set_pooled__missing_parent__false)
     BC_REQUIRE_EQUAL(query.get_pooled(pooled, 1, context{ bip113, 8, 9 }), error::unvalidated);
 }
 
+BC_AUTO_TEST_CASE(query_tx_pool__set_pooled__spends_full__false_unchanged_then_pooled)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    const auto& tx = test::tx_spend_one_hash;
+    tx.inputs_ptr()->front()->metadata.parent_tx = 42;
+    store.set_spends_full(true);
+    BC_REQUIRE(!query.pool.set_pooled(1, tx, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(!query.is_pooled(1));
+    BC_REQUIRE_EQUAL(query.pool_records(), zero);
+    BC_REQUIRE_EQUAL(query.spends_records(), zero);
+    BC_REQUIRE_EQUAL(query.wtxid_records(), zero);
+    BC_REQUIRE_EQUAL(store.pool_index.count(), zero);
+    BC_REQUIRE_EQUAL(store.spends_index.count(), zero);
+
+    store.set_spends_full(false);
+    BC_REQUIRE(query.pool.set_pooled(1, tx, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(query.is_pooled(1));
+    BC_REQUIRE_EQUAL(query.pool_records(), one);
+    BC_REQUIRE_EQUAL(query.spends_records(), one);
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__set_pooled__spends_index_full__false_unchanged_then_pooled)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    const auto& tx = test::tx_spend_one_hash;
+    tx.inputs_ptr()->front()->metadata.parent_tx = 42;
+    store.set_spends_index_full(true);
+    BC_REQUIRE(!query.pool.set_pooled(1, tx, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(!query.is_pooled(1));
+    BC_REQUIRE_EQUAL(query.pool_records(), zero);
+    BC_REQUIRE_EQUAL(query.spends_records(), zero);
+    BC_REQUIRE_EQUAL(query.wtxid_records(), zero);
+    BC_REQUIRE_EQUAL(store.pool_index.count(), zero);
+    BC_REQUIRE_EQUAL(store.spends_index.count(), zero);
+
+    store.set_spends_index_full(false);
+    BC_REQUIRE(query.pool.set_pooled(1, tx, context{ bip113, 8, 9 }, 0));
+    BC_REQUIRE(query.is_pooled(1));
+    BC_REQUIRE_EQUAL(query.pool_records(), one);
+    BC_REQUIRE_EQUAL(query.spends_records(), one);
+}
+
 BC_AUTO_TEST_SUITE_END()

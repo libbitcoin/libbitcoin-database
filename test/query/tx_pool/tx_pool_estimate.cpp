@@ -365,4 +365,77 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_arrivals__zero_count__empty)
     BC_REQUIRE(out.empty());
 }
 
+// get_block_arrivals
+// ----------------------------------------------------------------------------
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_block_arrivals__confirmed_block__block_first)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    const auto tx = to_spend(genesis_coinbase(), 4'999'998'500);
+    const auto weight = system::possible_narrow_cast<uint32_t>(tx.weight());
+    const auto link = archive_confirm(query, tx);
+    pool_arrivals out{};
+    BC_REQUIRE(!link.is_terminal());
+    BC_REQUIRE(query.pool.get_block_arrivals(out, link, 3));
+    BC_REQUIRE_EQUAL(out.size(), 2u);
+    BC_REQUIRE_EQUAL(out[0].size(), 1u);
+    BC_REQUIRE_EQUAL(out[0][0].rate, 6'000'000u / weight);
+    BC_REQUIRE_EQUAL(out[0][0].weight, weight);
+    BC_REQUIRE(out[1].empty());
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_block_arrivals__count_one__block_only)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    const auto tx = to_spend(genesis_coinbase(), 4'999'998'500);
+    const auto link = archive_confirm(query, tx);
+    pool_arrivals out{};
+    BC_REQUIRE(!link.is_terminal());
+    BC_REQUIRE(query.pool.get_block_arrivals(out, link, 1));
+    BC_REQUIRE_EQUAL(out.size(), 1u);
+    BC_REQUIRE_EQUAL(out[0].size(), 1u);
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_block_arrivals__zero_count__empty)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    pool_arrivals out{ {} };
+    BC_REQUIRE(query.pool.get_block_arrivals(out, query.to_header(test::genesis.hash()), 0));
+    BC_REQUIRE(out.empty());
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_block_arrivals__missing_prevout__false)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    const auto tx = to_spend(system::one_hash, 42);
+    const auto link = archive_confirm(query, tx);
+    pool_arrivals out{};
+    BC_REQUIRE(!link.is_terminal());
+    BC_REQUIRE(!query.pool.get_block_arrivals(out, link, 2));
+}
+
 BC_AUTO_TEST_SUITE_END()

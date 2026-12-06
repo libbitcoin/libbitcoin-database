@@ -61,9 +61,6 @@ bool CLASS::set_pooled(size_t& repooled, const tx_link& link,
     if (!store_.pool.enabled())
         return true;
 
-    // ========================================================================
-    const auto scope = query_.get_transactor();
-
     if (!set_pool_row(link, tx, ctx, time, sigops))
         return false;
 
@@ -74,7 +71,6 @@ bool CLASS::set_pooled(size_t& repooled, const tx_link& link,
 
     repooled = purged.size();
     return true;
-    // ========================================================================
 }
 
 // protected
@@ -128,19 +124,35 @@ bool CLASS::set_pool_row(const tx_link& link, const transaction& tx,
     const auto hash = tx.get_hash(true);
     const auto words = from_little_endians(array_cast<lane_t>(hash));
 
-    // Clean single allocation failure (e.g. disk full).
+    // Disk full is reached only here, before any allocation.
+    auto& vtx = store_.pool;
+    using spends_int = table::spends::link::integer;
+    const auto spends = possible_narrow_cast<spends_int>(inputs);
+    const auto rows = add1(vtx.count().value);
+    const auto end = store_.spends.count().value + spends;
+    if (!store_.spends.reserve(spends) || !vtx.reserve(1) ||
+        !store_.wtxid.reserve(floored_subtract(rows,
+            store_.wtxid.count().value)) ||
+        !store_.pool_index.reserve(floored_subtract(rows,
+            store_.pool_index.count().value)) ||
+        !store_.spends_index.reserve(floored_subtract(end,
+            store_.spends_index.count().value)))
+        return false;
+
     table::spends::link first{};
     const table::spends::put_refs spent{ {}, prevouts };
     if (!store_.spends.put_link(first, spent))
         return false;
 
-    auto& vtx = store_.pool;
     const auto fk = vtx.allocate(1);
     if (fk.is_terminal())
         return false;
 
     if (!store_.wtxid.put(fk, hash))
+    {
+        vtx.abandon(fk, 1);
         return false;
+    }
 
     // Column puts are unguarded, the accessor guards their rows against remap.
     using word = table::pool_word;
@@ -170,13 +182,20 @@ bool CLASS::set_pool_row(const tx_link& link, const transaction& tx,
         !vtx.flags.put(fk, scalar{ {}, ctx.flags }) ||
         !vtx.heights.put(fk, scalar{ {}, ctx.height }) ||
         !vtx.medians.put(fk, scalar{ {}, ctx.mtp }))
+    {
+        guard.reset();
+        vtx.abandon(fk, 1);
         return false;
+    }
 
     guard.reset();
 
     // Commit is deferred until the columns are set.
     if (!vtx.put(fk, link, table::pool::record{ {}, time }))
+    {
+        vtx.abandon(fk, 1);
         return false;
+    }
 
     const auto row = possible_narrow_cast<link_t>(fk.value);
     const auto start = possible_narrow_cast<link_t>(first.value);

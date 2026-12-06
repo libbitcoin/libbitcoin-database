@@ -117,6 +117,15 @@ bool CLASS::expand(const Link& count) NOEXCEPT
     return file_.expand(system::possible_narrow_cast<size_t>(count.value));
 }
 
+TEMPLATE
+bool CLASS::reserve(const Link& count) NOEXCEPT
+{
+    if (count.is_terminal())
+        return false;
+
+    return file_.reserve(system::possible_narrow_cast<size_t>(count.value));
+}
+
 // error condition
 // ----------------------------------------------------------------------------
 

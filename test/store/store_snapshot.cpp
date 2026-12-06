@@ -45,4 +45,31 @@ BC_AUTO_TEST_CASE(store__snapshot__opened__success)
     BC_REQUIRE(!instance.close(test::events));
 }
 
+static std::filesystem::path primary_head(const settings& configuration,
+    const std::string& name) NOEXCEPT
+{
+    return configuration.path / schema::dir::primary / (name + schema::ext::head);
+}
+
+BC_AUTO_TEST_CASE(store__snapshot__opened__pool_and_rig_heads_excluded)
+{
+    settings configuration{ test::database_settings() };
+    configuration.path = TEST_DIRECTORY;
+    store<database::mmap> instance{ configuration };
+    BC_REQUIRE(!instance.create(test::events));
+    BC_REQUIRE(!instance.snapshot(test::events));
+    BC_REQUIRE(!instance.close(test::events));
+    BC_REQUIRE(test::exists(primary_head(configuration, schema::archive::header)));
+    BC_REQUIRE(test::exists(primary_head(configuration, schema::caches::prevout)));
+    BC_REQUIRE(!test::exists(primary_head(configuration, schema::caches::pool)));
+    BC_REQUIRE(!test::exists(primary_head(configuration, std::string{ schema::caches::pool } + "_cells")));
+    BC_REQUIRE(!test::exists(primary_head(configuration, std::string{ schema::caches::pool } + "_children")));
+    BC_REQUIRE(!test::exists(primary_head(configuration, schema::caches::spends)));
+    BC_REQUIRE(!test::exists(primary_head(configuration, std::string{ schema::caches::spends } + "_rows")));
+    BC_REQUIRE(!test::exists(primary_head(configuration, schema::indexes::wtxid)));
+    BC_REQUIRE(!test::exists(primary_head(configuration, schema::caches::rig)));
+    BC_REQUIRE(!test::exists(primary_head(configuration, schema::caches::worker)));
+    BC_REQUIRE(!test::exists(primary_head(configuration, schema::caches::share)));
+}
+
 BC_AUTO_TEST_SUITE_END()

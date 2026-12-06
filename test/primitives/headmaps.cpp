@@ -194,6 +194,34 @@ BC_AUTO_TEST_CASE(headmaps__expand__terminal__false)
     BC_REQUIRE(!instance.expand(link3::terminal));
 }
 
+BC_AUTO_TEST_CASE(headmaps__reserve__count__capacity_raised_count_unchanged)
+{
+    head_storages head_store{ head_paths, filled };
+    table instance{ head_store };
+    BC_REQUIRE(instance.expand(1u));
+    BC_REQUIRE(instance.reserve(2u));
+    BC_REQUIRE_EQUAL(instance.count(), 1u);
+    BC_REQUIRE_EQUAL(head_store.capacity(), 3u);
+}
+
+BC_AUTO_TEST_CASE(headmaps__reserve__then_expand__filled_rows)
+{
+    head_storages head_store{ head_paths, filled };
+    table instance{ head_store };
+    BC_REQUIRE(instance.reserve(2u));
+    BC_REQUIRE(instance.expand(2u));
+    BC_REQUIRE_EQUAL(instance.count(), 2u);
+    BC_REQUIRE_EQUAL(head_store.buffers_.at(0), base16_chunk("ffffffff" "ffffffff"));
+    BC_REQUIRE_EQUAL(head_store.buffers_.at(1), base16_chunk("ffff" "ffff"));
+}
+
+BC_AUTO_TEST_CASE(headmaps__reserve__terminal__false)
+{
+    head_storages head_store{ head_paths, filled };
+    table instance{ head_store };
+    BC_REQUIRE(!instance.reserve(link3::terminal));
+}
+
 BC_AUTO_TEST_CASE(headmaps__truncate__lesser__reduced)
 {
     head_storages head_store{ head_paths, filled };

@@ -70,12 +70,6 @@ code CLASS::snapshot(const event_handler& handler, bool trim) NOEXCEPT
     flush(ec, presilent0_body_, table_t::presilent0_body);
     flush(ec, presilent1_body_, table_t::presilent1_body);
     if (!trim) flush(ec, prevout_body_, table_t::prevout_body);
-    flush(ec, pool_body_, table_t::pool_body);
-    flush(ec, spends_body_, table_t::spends_body);
-    flush(ec, wtxid_body_, table_t::wtxid_body);
-    flush(ec, rig_body_, table_t::rig_body);
-    flush(ec, worker_body_, table_t::worker_body);
-    flush(ec, share_body_, table_t::share_body);
 
     flush(ec, filter_bk_body_, table_t::filter_bk_body);
     flush(ec, filter_tx_body_, table_t::filter_tx_body);

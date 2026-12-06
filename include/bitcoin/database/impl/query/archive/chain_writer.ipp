@@ -109,7 +109,11 @@ code CLASS::set_code(tx_link& out_fk, bool& pooled,
     if (out_fk = store_.tx.allocate(txs); out_fk.is_terminal())
         return error::tx_tx_allocate;
 
-    return set_code(out_fk, tx, false, false);
+    const auto ec = set_code(out_fk, tx, false, false);
+    if (ec)
+        store_.tx.abandon(out_fk, txs);
+
+    return ec;
     // ========================================================================
 }
 
@@ -158,17 +162,28 @@ code CLASS::set_code(const tx_link& tx_fk, const transaction& tx,
         table::output::put_ref{ {}, tx_fk, tx }))
         return error::tx_output_put;
 
+    ins_link ins_start{};
+    outs_link outs_start{};
+    const auto abandon = [&](const code& ec) NOEXCEPT
+    {
+        store_.ins.abandon(ins_start, inputs);
+        store_.outs.abandon(outs_start, outputs);
+        return ec;
+    };
+
     // Allocate ins/point rows and contiguously store input links.
     // Point elements set into same rows following tx set, below.
     auto ins_fk = store_.ins.allocate(inputs);
     if (ins_fk.is_terminal())
         return error::tx_ins_put;
 
+    ins_start = ins_fk;
+
     // Ins put is unguarded, the accessor guards its rows against remap.
     auto insert = store_.ins.get_memory();
     if (!insert || !store_.ins.sequence.put(ins_fk,
         table::ins_sequence::put_ref{ {}, in_fk, tx_fk, tx }))
-        return error::tx_ins_put;
+        return abandon(error::tx_ins_put);
 
     insert.reset();
 
@@ -176,13 +191,15 @@ code CLASS::set_code(const tx_link& tx_fk, const transaction& tx,
     // Address spine elements committed into same rows, below.
     auto outs_fk = store_.outs.allocate(outputs);
     if (outs_fk.is_terminal())
-        return error::tx_outs_put;
+        return abandon(error::tx_outs_put);
+
+    outs_start = outs_fk;
 
     // Outs put is unguarded, the accessor guards its rows against remap.
     auto outsert = store_.outs.template get_memory<one>();
     if (!outsert || !store_.outs.puts.put(outs_fk,
         table::outs::put_ref{ {}, out_fk, tx }))
-        return error::tx_outs_put;
+        return abandon(error::tx_outs_put);
 
     outsert.reset();
 
@@ -199,7 +216,7 @@ code CLASS::set_code(const tx_link& tx_fk, const transaction& tx,
         prune
     }))
     {
-        return error::tx_tx_set;
+        return abandon(error::tx_tx_set);
     }
 
     // Commit points (hashmap).
@@ -209,7 +226,7 @@ code CLASS::set_code(const tx_link& tx_fk, const transaction& tx,
         for (const auto& in: *ins)
             if (!store_.ins.put(ins_fk++, in->point(),
                 table::ins_point::record{}))
-                return error::tx_null_point_put;
+                return abandon(error::tx_null_point_put);
     }
     else
     {
@@ -229,7 +246,7 @@ code CLASS::set_code(const tx_link& tx_fk, const transaction& tx,
                 bool duplicate{};
                 if (!store_.ins.put(duplicate, ptr, ins_fk++, in->point(),
                     table::ins_point::record{}))
-                    return error::tx_point_put;
+                    return abandon(error::tx_point_put);
 
                 if (duplicate)
                     twins.push_back(in->point());
@@ -240,7 +257,7 @@ code CLASS::set_code(const tx_link& tx_fk, const transaction& tx,
             for (const auto& twin: twins)
                 if (!store_.duplicate.exists(twin))
                     if (!store_.duplicate.put(twin, table::duplicate::record{}))
-                        return error::tx_duplicate_put;
+                        return abandon(error::tx_duplicate_put);
         }
         else
         {
@@ -248,7 +265,7 @@ code CLASS::set_code(const tx_link& tx_fk, const transaction& tx,
             for (const auto& in: *ins)
                 if (!store_.ins.put(ptr, ins_fk++, in->point(),
                     table::ins_point::record{}))
-                    return error::tx_point_put;
+                    return abandon(error::tx_point_put);
 
             ptr.reset();
         }
@@ -261,13 +278,13 @@ code CLASS::set_code(const tx_link& tx_fk, const transaction& tx,
         const auto ptr = store_.outs.get_memory();
         for (const auto& output: *ous)
             if (!store_.outs.commit(ptr, ad_fk++, { output->script().hash() }))
-                return error::tx_address_put;
+                return abandon(error::tx_address_put);
     }
 
     // Commit tx to search (hashmap).
     // tx.get_hash() assumes cached or is not thread safe.
     const auto committed = store_.tx.commit(tx_fk, tx.get_hash(false));
-    return committed ? error::success : error::tx_tx_commit;
+    return committed ? error::success : abandon(error::tx_tx_commit);
 }
 
 // set header
@@ -452,12 +469,14 @@ code CLASS::set_code(const block& block, const header_link& key,
     // ========================================================================
     const auto scope = get_transactor();
 
-    auto fk = store_.tx.allocate(possible_narrow_cast<count>(txs));
-    if (fk.is_terminal())
+    const auto rows = possible_narrow_cast<count>(txs);
+    const auto start = store_.tx.allocate(rows);
+    if (start.is_terminal())
         return error::tx_tx_allocate;
 
     // A coinbase is never pruned, so neither is a block of only its coinbase.
     code ec{};
+    auto fk = start;
     auto it = links.begin();
     for (const auto& tx: *block.transactions_ptr())
     {
@@ -465,7 +484,10 @@ code CLASS::set_code(const block& block, const header_link& key,
         {
             const auto pruned = prune && !tx->is_coinbase();
             if ((ec = set_code(fk, *tx, bypass, pruned)))
+            {
+                store_.tx.abandon(start, rows);
                 return ec;
+            }
 
             *it = fk++;
         }

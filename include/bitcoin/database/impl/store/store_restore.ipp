@@ -138,6 +138,37 @@ code CLASS::restore(const event_handler& handler) NOEXCEPT
         }
     };
 
+    const auto create = [&handler](code& ec, const auto& file,
+        table_t table) NOEXCEPT
+    {
+        if (!ec)
+        {
+            handler(event_t::create_file, table);
+            ec = file.create();
+        }
+    };
+
+    const auto populate = [&handler](code& ec, auto& logical,
+        table_t table) NOEXCEPT
+    {
+        if (!ec)
+        {
+            handler(event_t::create_table, table);
+            if (!logical.create())
+                ec = error::create_table;
+        }
+    };
+
+    // Pool and rig heads are not in the snapshot.
+    create(ec, pool_head_, table_t::pool_head);
+    create(ec, spends_head_, table_t::spends_head);
+    create(ec, pool_index_head_, table_t::pool_index_head);
+    create(ec, spends_index_head_, table_t::spends_index_head);
+    create(ec, wtxid_head_, table_t::wtxid_head);
+    create(ec, rig_head_, table_t::rig_head);
+    create(ec, worker_head_, table_t::worker_head);
+    create(ec, share_head_, table_t::share_head);
+
     if (!ec)
         ec = open_load(handler);
 
@@ -187,15 +218,14 @@ code CLASS::restore(const event_handler& handler) NOEXCEPT
         restore(ec, prevout, table_t::prevout_table);
         restore(ec, state, table_t::state_table);
 
-        // pool, spends, wtxid and the pool index heads are dropped.
-        dropped(ec, pool, table_t::pool_table);
-        dropped(ec, spends, table_t::spends_table);
-        dropped(ec, pool_index, table_t::pool_index_table);
-        dropped(ec, spends_index, table_t::spends_index_table);
-        dropped(ec, wtxid, table_t::wtxid_table);
-        dropped(ec, rig, table_t::rig_table);
-        dropped(ec, worker, table_t::worker_table);
-        dropped(ec, share, table_t::share_table);
+        populate(ec, pool, table_t::pool_table);
+        populate(ec, spends, table_t::spends_table);
+        populate(ec, pool_index, table_t::pool_index_table);
+        populate(ec, spends_index, table_t::spends_index_table);
+        populate(ec, wtxid, table_t::wtxid_table);
+        populate(ec, rig, table_t::rig_table);
+        populate(ec, worker, table_t::worker_table);
+        populate(ec, share, table_t::share_table);
 
         // Dropped pool has no top.
         if (!ec && !set_pool_top(header_link::terminal))

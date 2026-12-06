@@ -57,11 +57,7 @@ header_link CLASS::get_pool_top() const NOEXCEPT
 TEMPLATE
 bool CLASS::set_pool_top(const header_link& link) NOEXCEPT
 {
-    // ========================================================================
-    const auto scope = get_transactor();
-
     return store_.set_pool_top(link);
-    // ========================================================================
 }
 
 TEMPLATE

@@ -86,6 +86,36 @@ void CLASS::complete(size_t STAGING_ONLY(offset),
 #endif
 }
 
+// Abandoning writer owns the extent, so no completion of it can race this.
+TEMPLATE
+void CLASS::abandon(size_t STAGING_ONLY(offset),
+    size_t STAGING_ONLY(count)) NOEXCEPT
+{
+#if defined(MANAGE_STAGING)
+    if (!staged_ || is_zero(count))
+        return;
+
+    using namespace system;
+    std::unique_lock extent_lock(extent_mutex_);
+    const auto [head, size] = unpack_word<uint64_t>(window_.load(relaxed));
+    for (size_t index{}; index < size; ++index)
+    {
+        auto& record = ring_[(head + index) % extents];
+        if ((record.start.load(relaxed) != offset) ||
+            (record.count.load(relaxed) != count))
+            continue;
+
+        const auto state = record.state.load(std::memory_order_acquire);
+        const auto generation = shift_right<uint64_t>(state, generation_shift);
+        record.state.store(pack_extent_(generation, zero),
+            std::memory_order_release);
+        break;
+    }
+
+    maintain_();
+#endif
+}
+
 TEMPLATE
 size_t CLASS::frontier() const NOEXCEPT
 {
@@ -226,21 +256,6 @@ void CLASS::maintain_() NOEXCEPT
     window_.store(pack_word<uint64_t>(head, size), release);
     frontier_.store(is_zero(size) ? logical_.load() :
         ring_[head].start.load(relaxed));
-    check_invariants_();
-}
-
-// Discard all extents, requires quiescent writers (locked). Any extent then
-// outstanding is abandoned write (unreferenced), safe to settle as is.
-TEMPLATE
-void CLASS::discard_() NOEXCEPT
-{
-    if (!staged_)
-        return;
-
-    std::unique_lock extent_lock(extent_mutex_);
-
-    window_.store(zero, release);
-    frontier_.store(logical_.load());
     check_invariants_();
 }
 
