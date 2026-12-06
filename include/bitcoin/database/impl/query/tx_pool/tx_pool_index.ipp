@@ -387,9 +387,6 @@ bool CLASS::set_pool_block(const header_link& link, bool confirmed) NOEXCEPT
     if (!store_.pool.enabled())
         return true;
 
-    // ========================================================================
-    const auto scope = query_.get_transactor();
-
     const auto count = store_.pool.count().value;
     if (is_zero(count))
         return !confirmed || store_.set_pool_top(link);
@@ -487,7 +484,6 @@ bool CLASS::set_pool_block(const header_link& link, bool confirmed) NOEXCEPT
     }
 
     return !confirmed || store_.set_pool_top(link);
-    // ========================================================================
 }
 
 } // namespace database

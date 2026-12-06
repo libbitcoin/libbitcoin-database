@@ -61,9 +61,6 @@ bool CLASS::set_pooled(size_t& repooled, const tx_link& link,
     if (!store_.pool.enabled())
         return true;
 
-    // ========================================================================
-    const auto scope = query_.get_transactor();
-
     if (!set_pool_row(link, tx, ctx, time, sigops))
         return false;
 
@@ -74,7 +71,6 @@ bool CLASS::set_pooled(size_t& repooled, const tx_link& link,
 
     repooled = purged.size();
     return true;
-    // ========================================================================
 }
 
 // protected

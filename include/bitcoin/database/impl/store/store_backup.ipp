@@ -72,14 +72,6 @@ code CLASS::backup(const event_handler& handler, bool trim) NOEXCEPT
     backup(ec, presilent1, table_t::presilent1_table, trim);
     backup(ec, prevout, table_t::prevout_table, trim);
     backup(ec, state, table_t::state_table);
-    backup(ec, pool, table_t::pool_table);
-    backup(ec, spends, table_t::spends_table);
-    backup(ec, pool_index, table_t::pool_index_table);
-    backup(ec, spends_index, table_t::spends_index_table);
-    backup(ec, wtxid, table_t::wtxid_table);
-    backup(ec, rig, table_t::rig_table);
-    backup(ec, worker, table_t::worker_table);
-    backup(ec, share, table_t::share_table);
 
     backup(ec, filter_bk, table_t::filter_bk_table);
     backup(ec, filter_tx, table_t::filter_tx_table);

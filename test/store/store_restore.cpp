@@ -292,4 +292,36 @@ BC_AUTO_TEST_CASE(store__restore__pooled_snapshot__pool_empty)
     BC_REQUIRE(!instance.close(test::events));
 }
 
+BC_AUTO_TEST_CASE(store__restore__pooled_snapshot__repooled)
+{
+    constexpr database::context context{ system::chain::flags::bip113_rule, 8, 9 };
+    settings configuration{ test::database_settings() };
+    configuration.path = TEST_DIRECTORY;
+    store<database::mmap> instance{ configuration };
+    query<store<database::mmap>> query_{ instance };
+    BC_REQUIRE(!instance.create(test::events));
+    BC_REQUIRE(query_.initialize(test::genesis));
+    test::tx_spend_one_hash.inputs_ptr()->front()->metadata.parent_tx = 42;
+    BC_REQUIRE(query_.set(test::tx_spend_one_hash));
+
+    const auto link = query_.to_tx(test::tx_spend_one_hash.hash(false));
+    BC_REQUIRE(query_.pool.set_pooled(link, test::tx_spend_one_hash, context, 0));
+    BC_REQUIRE(!instance.snapshot(test::events));
+    BC_REQUIRE(!instance.close(test::events));
+    BC_REQUIRE(test::create(test::flush_lock_file(configuration.path)));
+    BC_REQUIRE(!instance.restore(test::events));
+    BC_REQUIRE(test::exists(configuration.path / schema::dir::heads / (std::string{ schema::caches::pool } + schema::ext::head)));
+    BC_REQUIRE(test::exists(configuration.path / schema::dir::heads / (std::string{ schema::caches::rig } + schema::ext::head)));
+
+    BC_REQUIRE(query_.pool.set_pooled(link, test::tx_spend_one_hash, context, 0));
+    BC_REQUIRE(query_.is_pooled(link));
+    BC_REQUIRE_EQUAL(query_.spends_records(), test::tx_spend_one_hash.inputs());
+    BC_REQUIRE(!instance.close(test::events));
+
+    BC_REQUIRE(!instance.open(test::events));
+    BC_REQUIRE(query_.pool.set_pooled(link, test::tx_spend_one_hash, context, 0));
+    BC_REQUIRE(query_.is_pooled(link));
+    BC_REQUIRE(!instance.close(test::events));
+}
+
 BC_AUTO_TEST_SUITE_END()
