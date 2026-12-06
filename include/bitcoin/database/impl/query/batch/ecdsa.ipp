@@ -108,11 +108,14 @@ bool CLASS::set_signatures(const system::chain::ecdsa_signatures& sigs,
     const auto guard = bank_table.guard();
 
     // Deinterleave the accumulator into the columns, expanding group bands.
-    return
-        bank_table.correlate.put(fk, correlate_t{ {}, link, sigs }) &&
+    if (bank_table.correlate.put(fk, correlate_t{ {}, link, sigs }) &&
         bank_table.digest.put(fk, digest_t{ {}, sigs }) &&
         bank_table.compressed.put(fk, compressed_t{ {}, sigs }) &&
-        bank_table.signature.put(fk, signature_t{ {}, sigs });
+        bank_table.signature.put(fk, signature_t{ {}, sigs }))
+        return true;
+
+    bank_table.abandon(fk, rows);
+    return false;
     // ========================================================================
 }
 

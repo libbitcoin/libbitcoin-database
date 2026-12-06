@@ -172,6 +172,12 @@ bool CLASS::expand(const Link& count) NOEXCEPT
     return body_.expand(count);
 }
 
+TEMPLATE
+bool CLASS::reserve(const Link& count) NOEXCEPT
+{
+    return body_.reserve(count);
+}
+
 // diagnostic counters
 // ----------------------------------------------------------------------------
 
@@ -265,9 +271,15 @@ inline Link CLASS::allocate(const Link& size) NOEXCEPT
 }
 
 TEMPLATE
-inline void CLASS::abandon(const Link& link, const Link& count) NOEXCEPT
+inline void CLASS::complete(const Link& link, const Link& count) NOEXCEPT
 {
     body_.complete(link, count);
+}
+
+TEMPLATE
+inline void CLASS::abandon(const Link& link, const Link& count) NOEXCEPT
+{
+    body_.abandon(link, count);
 }
 
 TEMPLATE

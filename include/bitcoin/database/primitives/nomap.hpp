@@ -79,11 +79,18 @@ public:
     /// Increase count as necessary to specified.
     bool expand(const Link& count) NOEXCEPT;
 
+    /// Reserve additional count records to guard against disk full.
+    /// Not writer-writer thread safe.
+    bool reserve(const Link& count) NOEXCEPT;
+
     /// Drop the table (truncate to zero and update head size).
     bool drop() NOEXCEPT;
 
     /// Allocate count records or slab bytes at returned link (follow with put).
     Link allocate(const Link& size) NOEXCEPT;
+
+    /// Abandon allocation of count records or slab bytes at link (completes it).
+    void abandon(const Link& link, const Link& size) NOEXCEPT;
 
     /// Return ptr for batch processing, holds shared lock on storage remap.
     memory get_memory() const NOEXCEPT;

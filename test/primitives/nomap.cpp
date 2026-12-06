@@ -136,6 +136,23 @@ BC_AUTO_TEST_CASE(nomap__record_put__get__expected)
     BC_REQUIRE(!instance.get_fault());
 }
 
+BC_AUTO_TEST_CASE(nomap__record_reserve__count__capacity_raised_count_unchanged)
+{
+    data_chunk head_file{};
+    data_chunk body_file{};
+    test::chunk_storage head_store{ head_file, test::terminal_fill };
+    test::chunk_storage body_store{ body_file };
+    nomap<link5, big_record::size> instance{ head_store, body_store };
+    BC_REQUIRE(instance.put(big_record{ 0xa1b2c3d4_u32 }));
+    BC_REQUIRE(instance.reserve(2));
+    BC_REQUIRE_EQUAL(instance.count(), 1u);
+    BC_REQUIRE_EQUAL(instance.capacity(), 3u * big_record::size);
+    BC_REQUIRE(instance.put(big_record{ 0xa1b2c3d4_u32 }));
+    BC_REQUIRE_EQUAL(instance.count(), 2u);
+    BC_REQUIRE_EQUAL(instance.capacity(), 3u * big_record::size);
+    BC_REQUIRE(!instance.get_fault());
+}
+
 BC_AUTO_TEST_CASE(nomap__record_count__truncate__expected)
 {
     data_chunk head_file{};

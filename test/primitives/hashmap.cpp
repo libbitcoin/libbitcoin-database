@@ -919,6 +919,31 @@ BC_AUTO_TEST_CASE(hashmap__allocate__3_records__expected)
     BC_REQUIRE(!instance.get_fault());
 }
 
+BC_AUTO_TEST_CASE(hashmap__reserve__records__capacity_raised_count_unchanged)
+{
+    test::chunk_storage head_store{ test::terminal_fill };
+    test::chunk_storage body_store{};
+    record_table instance{ head_store, body_store, 2 };
+    BC_REQUIRE(instance.create());
+    BC_REQUIRE(instance.reserve(3));
+    BC_REQUIRE_EQUAL(instance.count(), 0u);
+    BC_REQUIRE_EQUAL(body_store.buffer().size(), 3u * element_size);
+    BC_REQUIRE_EQUAL(instance.allocate(3), 0u);
+    BC_REQUIRE_EQUAL(instance.count(), 3u);
+    BC_REQUIRE_EQUAL(body_store.buffer().size(), 3u * element_size);
+    BC_REQUIRE(!instance.get_fault());
+}
+
+BC_AUTO_TEST_CASE(hashmap__reserve__terminal__false)
+{
+    test::chunk_storage head_store{ test::terminal_fill };
+    test::chunk_storage body_store{};
+    record_table instance{ head_store, body_store, 2 };
+    BC_REQUIRE(instance.create());
+    BC_REQUIRE(!instance.reserve(link5::terminal));
+    BC_REQUIRE(body_store.buffer().empty());
+}
+
 BC_AUTO_TEST_CASE(hashmap__allocate__slab__allocated)
 {
     test::chunk_storage head_store{ test::terminal_fill };

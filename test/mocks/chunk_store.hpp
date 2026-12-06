@@ -260,6 +260,16 @@ public:
         return spends_body_.buffer();
     }
 
+    void set_spends_full(bool full) NOEXCEPT
+    {
+        spends_body_.set_full(full);
+    }
+
+    void set_spends_index_full(bool full) NOEXCEPT
+    {
+        spends_index_head_.set_full(full);
+    }
+
     system::data_chunk& rig_head() NOEXCEPT
     {
         return rig_head_.buffer();

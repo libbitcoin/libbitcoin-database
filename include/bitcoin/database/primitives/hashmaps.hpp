@@ -125,6 +125,10 @@ public:
     /// Reduce count as specified (no record at or above it may be linked).
     bool truncate(const Link& count) NOEXCEPT;
 
+    /// Reserve additional count records to guard against disk full.
+    /// Not writer-writer thread safe.
+    bool reserve(const Link& count) NOEXCEPT;
+
     /// Diagnostic counters.
     /// -----------------------------------------------------------------------
 
@@ -167,6 +171,9 @@ public:
     /// Unified allocation across all columns (one lock).
     /// Allocate count records at returned link (follow with set|put).
     inline Link allocate(const Link& size) NOEXCEPT;
+
+    /// Abandon allocation of count records at link (completes it).
+    inline void abandon(const Link& link, const Link& count) NOEXCEPT;
 
     /// Column base ptr for batch processing (holds shared lock on body remap).
     template <size_t Column = zero>

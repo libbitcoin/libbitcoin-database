@@ -282,30 +282,45 @@ code CLASS::set_code(const block_view& block, const header_link& key,
     const auto scope = get_transactor();
 
     // Allocate all block rows for each table (one allocation lock each).
-    allocation fks{};
-    fks.tx_fk = store_.tx.allocate(possible_narrow_cast<count>(txs));
-    if (fks.tx_fk.is_terminal())
+    allocation start{};
+    const auto abandon = [&](const code& ec) NOEXCEPT
+    {
+        store_.tx.abandon(start.tx_fk, possible_narrow_cast<count>(txs));
+        store_.input.abandon(start.in_fk,
+            possible_narrow_cast<in_t>(input_bytes));
+        store_.output.abandon(start.out_fk,
+            possible_narrow_cast<out_t>(output_bytes));
+        store_.ins.abandon(start.ins_fk, possible_narrow_cast<ins_t>(points));
+        store_.outs.abandon(start.outs_fk,
+            possible_narrow_cast<outs_t>(outputs));
+        return ec;
+    };
+
+    start.tx_fk = store_.tx.allocate(possible_narrow_cast<count>(txs));
+    if (start.tx_fk.is_terminal())
         return error::tx_tx_allocate;
 
-    fks.in_fk = store_.input.allocate(
+    start.in_fk = store_.input.allocate(
         possible_narrow_cast<in_t>(input_bytes));
-    if (fks.in_fk.is_terminal())
-        return error::tx_input_put;
+    if (start.in_fk.is_terminal())
+        return abandon(error::tx_input_put);
 
-    fks.out_fk = store_.output.allocate(
+    start.out_fk = store_.output.allocate(
         possible_narrow_cast<out_t>(output_bytes));
-    if (fks.out_fk.is_terminal())
-        return error::tx_output_put;
+    if (start.out_fk.is_terminal())
+        return abandon(error::tx_output_put);
 
-    fks.ins_fk = store_.ins.allocate(
+    start.ins_fk = store_.ins.allocate(
         possible_narrow_cast<ins_t>(points));
-    if (fks.ins_fk.is_terminal())
-        return error::tx_ins_put;
+    if (start.ins_fk.is_terminal())
+        return abandon(error::tx_ins_put);
 
-    fks.outs_fk = store_.outs.allocate(
+    start.outs_fk = store_.outs.allocate(
         possible_narrow_cast<outs_t>(outputs));
-    if (fks.outs_fk.is_terminal())
-        return error::tx_outs_put;
+    if (start.outs_fk.is_terminal())
+        return abandon(error::tx_outs_put);
+
+    auto fks = start;
 
     // Guard all tables against remap for duration of block write.
     // No table may be allocated while any of these accessors are held.
@@ -322,7 +337,7 @@ code CLASS::set_code(const block_view& block, const header_link& key,
         !ptrs.ins ||
         !ptrs.outs ||
         !ptrs.tx)
-        return error::unloaded_file;
+        return abandon(error::unloaded_file);
 
     // Write all txs into their preallocated rows (write order preserved).
     code ec{};
@@ -334,7 +349,7 @@ code CLASS::set_code(const block_view& block, const header_link& key,
         {
             const auto pruned = prune && !tx.is_coinbase();
             if ((ec = set_code(twins, ptrs, fks, tx, bypass, pruned)))
-                return ec;
+                return abandon(ec);
 
             const auto in_bytes = tx.input_table_size(pruned);
 

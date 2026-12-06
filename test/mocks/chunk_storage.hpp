@@ -103,6 +103,13 @@ public:
         return completed_;
     }
 
+    /// test side door (refuse growth beyond current capacity).
+    void set_full(bool full) NOEXCEPT
+    {
+        std::unique_lock field_lock(field_mutex_);
+        full_ = full;
+    }
+
     // storage interface (no-op lifecycle).
     // ------------------------------------------------------------------------
 
@@ -231,6 +238,9 @@ public:
         if (count <= logical_)
             return true;
 
+        if (refused(count))
+            return false;
+
         logical_ = count;
         for (size_t column{}; column < columns; ++column)
             if (to_capacity(logical_, column) > at(column).size())
@@ -250,6 +260,9 @@ public:
             if (to_capacity(end, column) > at(column).max_size())
                 return false;
 
+        if (refused(end))
+            return false;
+
         for (size_t column{}; column < columns; ++column)
             if (to_capacity(end, column) > at(column).size())
                 at(column).resize(to_capacity(end, column), backfill());
@@ -267,6 +280,9 @@ public:
         for (size_t column{}; column < columns; ++column)
             if (to_capacity(end, column) > at(column).max_size())
                 return chunk_storages::eof;
+
+        if (refused(end))
+            return chunk_storages::eof;
 
         std::unique_lock map_lock(map_mutex_);
         const auto link = logical_;
@@ -290,6 +306,9 @@ public:
             if (to_capacity(end, column) > at(column).max_size())
                 return chunk_storages::eof;
 
+        if (refused(end))
+            return chunk_storages::eof;
+
         std::unique_lock map_lock(map_mutex_);
         const auto link = logical_;
 
@@ -305,6 +324,10 @@ public:
     {
         std::unique_lock field_lock(field_mutex_);
         completed_ += count;
+    }
+
+    void abandon(size_t, size_t) NOEXCEPT override
+    {
     }
 
     size_t frontier() const NOEXCEPT override
@@ -395,6 +418,18 @@ private:
             buffers_.at(column);
     }
 
+    bool refused(size_t rows) const NOEXCEPT
+    {
+        if (!full_)
+            return false;
+
+        for (size_t column{}; column < columns; ++column)
+            if (to_capacity(rows, column) > at(column).size())
+                return true;
+
+        return false;
+    }
+
     uint8_t backfill() const NOEXCEPT
     {
         return fill_.value_or(uint8_t{});
@@ -404,6 +439,7 @@ private:
     system::data_chunk* const alias_;
     size_t logical_{};
     size_t completed_{};
+    bool full_{};
 
     // These are thread safe.
     const paths paths_;

@@ -153,15 +153,6 @@ BC_AUTO_TEST_CASE(error_t__code__reload_unloaded__true_expected_message)
     BC_REQUIRE_EQUAL(ec.message(), "reloading unloaded file");
 }
 
-BC_AUTO_TEST_CASE(error_t__code__reload_locked__true_expected_message)
-{
-    constexpr auto value = error::reload_locked;
-    const auto ec = code(value);
-    BC_REQUIRE(ec);
-    BC_REQUIRE(ec == value);
-    BC_REQUIRE_EQUAL(ec.message(), "reloading locked file");
-}
-
 BC_AUTO_TEST_CASE(error_t__code__flush_unloaded__true_expected_message)
 {
     constexpr auto value = error::flush_unloaded;

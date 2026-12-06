@@ -115,6 +115,10 @@ public:
     /// Report element write completion of count rows/bytes at offset.
     virtual void complete(size_t offset, size_t count) NOEXCEPT = 0;
 
+    /// Report abandonment of allocation of count rows/bytes at offset, which
+    /// completes it, written or not.
+    virtual void abandon(size_t offset, size_t count) NOEXCEPT = 0;
+
     /// Rows/bytes below which all writes are complete (size() when quiescent).
     virtual size_t frontier() const NOEXCEPT = 0;
 

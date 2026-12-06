@@ -113,6 +113,10 @@ public:
     /// Increase count as necessary to specified.
     bool expand(const Link& count) NOEXCEPT;
 
+    /// Reserve additional count records to guard against disk full.
+    /// Not writer-writer thread safe.
+    bool reserve(const Link& count) NOEXCEPT;
+
     /// Diagnostic counters.
     /// -----------------------------------------------------------------------
 
@@ -156,6 +160,9 @@ public:
     inline Link allocate(const Link& size) NOEXCEPT;
 
     /// Complete count allocated records at link that are never written.
+    inline void complete(const Link& link, const Link& count) NOEXCEPT;
+
+    /// Abandon allocation of count records at link (completes it).
     inline void abandon(const Link& link, const Link& count) NOEXCEPT;
 
     /// Return ptr for batch processing, holds shared lock on storage remap.

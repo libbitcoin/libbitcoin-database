@@ -176,6 +176,9 @@ public:
     /// Report element write completion of count rows/bytes at offset.
     void complete(size_t offset, size_t count) NOEXCEPT override;
 
+    /// Report abandonment of allocation of count rows/bytes at offset.
+    void abandon(size_t offset, size_t count) NOEXCEPT override;
+
     /// Rows/bytes below which all writes are complete (size() when quiescent).
     size_t frontier() const NOEXCEPT override;
 
@@ -386,7 +389,6 @@ private:
     size_t record_(size_t count) NOEXCEPT;
     bool claim_(extent& record, size_t offset, size_t count) NOEXCEPT;
     void maintain_() NOEXCEPT;
-    void discard_() NOEXCEPT;
     void trim_(size_t count) NOEXCEPT;
 
     // staged body (settle, throttle, evict), not thread safe unless noted.

@@ -89,6 +89,9 @@ public:
     /// Report element write completion of count records at link.
     void complete(const Link& link, const Link& count) NOEXCEPT;
 
+    /// Report abandonment of allocation of count records at link.
+    void abandon(const Link& link, const Link& count) NOEXCEPT;
+
     /// Get the unified fault condition.
     code get_fault() const NOEXCEPT;
 

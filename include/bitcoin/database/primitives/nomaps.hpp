@@ -60,6 +60,7 @@ public:
     size_t body_size() const NOEXCEPT;
     Link count() const NOEXCEPT;
     Link allocate(const Link& count) NOEXCEPT;
+    void abandon(const Link& link, const Link& count) NOEXCEPT;
     bool truncate(const Link& count) NOEXCEPT;
     bool drop() NOEXCEPT;
 

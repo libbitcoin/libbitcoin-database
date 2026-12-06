@@ -131,6 +131,35 @@ BC_AUTO_TEST_CASE(hashmaps__allocate__multiple__shared_row_count)
     BC_REQUIRE(!instance.get_fault());
 }
 
+// reserve
+// ----------------------------------------------------------------------------
+
+BC_AUTO_TEST_CASE(hashmaps__reserve__multiple__capacity_raised_count_unchanged)
+{
+    test::chunk_storage head_store{ test::terminal_fill };
+    body_storages body_store{ body_paths };
+    table instance{ head_store, body_store, buckets };
+    BC_REQUIRE(instance.create());
+    BC_REQUIRE(instance.reserve(2));
+    BC_REQUIRE_EQUAL(instance.count(), 0u);
+    BC_REQUIRE_EQUAL(instance.body_size(), 0u);
+    BC_REQUIRE_EQUAL(instance.capacity(), 2u * (spine_row + satellite_size));
+    BC_REQUIRE_EQUAL(instance.allocate(2), 0u);
+    BC_REQUIRE_EQUAL(instance.count(), 2u);
+    BC_REQUIRE_EQUAL(instance.capacity(), 2u * (spine_row + satellite_size));
+    BC_REQUIRE(!instance.get_fault());
+}
+
+BC_AUTO_TEST_CASE(hashmaps__reserve__terminal__false)
+{
+    test::chunk_storage head_store{ test::terminal_fill };
+    body_storages body_store{ body_paths };
+    table instance{ head_store, body_store, buckets };
+    BC_REQUIRE(instance.create());
+    BC_REQUIRE(!instance.reserve(link5::terminal));
+    BC_REQUIRE_EQUAL(instance.capacity(), 0u);
+}
+
 // spine
 // ----------------------------------------------------------------------------
 

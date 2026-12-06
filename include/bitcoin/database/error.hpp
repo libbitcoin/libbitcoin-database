@@ -51,7 +51,6 @@ enum error_t : uint8_t
     load_locked,
     load_failure,
     reload_unloaded,
-    reload_locked,
     flush_unloaded,
     flush_failure,
     unload_locked,

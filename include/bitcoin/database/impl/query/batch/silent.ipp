@@ -629,10 +629,18 @@ code CLASS::compute_silents(const stopper& cancel, bool& used_gpu,
     const auto scope = get_transactor();
 
     const auto allocate = possible_narrow_cast<scan_link::integer>(txs);
+    const auto prefixes_count = bank_prefix.count();
     const auto fk = store_.scan.allocate(allocate);
-    const auto pk = store_.scan_prefix.allocate(bank_prefix.count());
+    const auto pk = store_.scan_prefix.allocate(prefixes_count);
+    const auto abandon = [&](const code& ec) NOEXCEPT
+    {
+        store_.scan.abandon(fk, allocate);
+        store_.scan_prefix.abandon(pk, prefixes_count);
+        return ec;
+    };
+
     if (fk.is_terminal() || pk.is_terminal())
-        return error::integrity;
+        return abandon(error::integrity);
 
     // Guard against remap (required for nomaps::put(fk)).
     auto guard = store_.scan.guard();
@@ -689,10 +697,10 @@ code CLASS::compute_silents(const stopper& cancel, bool& used_gpu,
     prefix_ptr.reset();
     scan_prefix_ptr.reset();
     if (!computed)
-        return error::query_canceled;
+        return abandon(error::query_canceled);
 
     if (failed.load())
-        return error::integrity;
+        return abandon(error::integrity);
 
     // The guard is the correlate column, published last (get_silent_frontier).
     static_assert(schema::scan_correlate::minrow == sizeof(word_t));
@@ -706,7 +714,7 @@ code CLASS::compute_silents(const stopper& cancel, bool& used_gpu,
             const auto first = from_little_endian<uint64_t>(output.first);
             const auto row = possible_narrow_cast<prefix_int>(pk.value + first);
             if (!store_.scan.outputs.put(link, outputs_record{ {}, row, zero }))
-                return error::integrity;
+                return abandon(error::integrity);
         }
 
         const tx_link correlate{ *std::next(correlates, tx) };
@@ -783,15 +791,19 @@ bool CLASS::put_scan_(const system::wallet::silent_payment::rows& rows,
         return true;
 
     const auto txs = rows.positions.size();
-    const auto pk = store_.scan_prefix.allocate(
-        possible_narrow_cast<prefix_link::integer>(rows.prefixes.size()));
+    const auto prefixes = possible_narrow_cast<prefix_link::integer>(
+        rows.prefixes.size());
+    const auto pk = store_.scan_prefix.allocate(prefixes);
     if (pk.is_terminal())
         return false;
 
-    const auto fk = store_.scan.allocate(
-        possible_narrow_cast<scan_link::integer>(txs));
+    const auto count = possible_narrow_cast<scan_link::integer>(txs);
+    const auto fk = store_.scan.allocate(count);
     if (fk.is_terminal())
+    {
+        store_.scan_prefix.abandon(pk, prefixes);
         return false;
+    }
 
     // Guard against remap (required for nomaps::put(fk)).
     using word_t = table::scan_correlate::tx::integer;
@@ -809,7 +821,10 @@ bool CLASS::put_scan_(const system::wallet::silent_payment::rows& rows,
         {
             {}, rows.outputs, pk.value
         }))
+    {
+        store_.scan.abandon(fk, count);
         return false;
+    }
 
     // The guard is the correlate column, published last (get_silent_frontier).
     static_assert(schema::scan_correlate::minrow == sizeof(word_t));
@@ -821,7 +836,7 @@ bool CLASS::put_scan_(const system::wallet::silent_payment::rows& rows,
             std::memory_order_release);
     }
 
-    store_.scan.complete(fk, possible_narrow_cast<scan_link::integer>(txs));
+    store_.scan.complete(fk, count);
     return true;
 }
 
@@ -872,21 +887,24 @@ bool CLASS::set_silents_(size_t& count, const header_link& link,
 
     // Allocate block's outputs, then its txs across all columns. Outputs
     // reached only through txs, so failure strands no unwritten tx.
-    const auto pk = bank_prefix.allocate(
-        possible_narrow_cast<prefix_link::integer>(count));
+    const auto prefixes = possible_narrow_cast<prefix_link::integer>(count);
+    const auto pk = bank_prefix.allocate(prefixes);
     if (pk.is_terminal())
         return false;
 
-    const auto fk = bank_table.allocate(
-        possible_narrow_cast<silent_link::integer>(rows.positions.size()));
+    const auto size = possible_narrow_cast<silent_link::integer>(
+        rows.positions.size());
+    const auto fk = bank_table.allocate(size);
     if (fk.is_terminal())
+    {
+        bank_prefix.abandon(pk, prefixes);
         return false;
+    }
 
     // Guard against remap (required for nomaps::put(fk)).
     const auto guard = bank_table.guard();
 
-    return
-        bank_table.correlate.put(fk, table::silent_correlate::put_rows
+    if (bank_table.correlate.put(fk, table::silent_correlate::put_rows
         {
             {}, rows.positions, links
         }) &&
@@ -905,7 +923,12 @@ bool CLASS::set_silents_(size_t& count, const header_link& link,
         bank_prefix.put(pk, table::silent_prefix::put_span
         {
             {}, rows.prefixes
-        });
+        }))
+        return true;
+
+    bank_table.abandon(fk, size);
+    bank_prefix.abandon(pk, prefixes);
+    return false;
     // ========================================================================
 }
 

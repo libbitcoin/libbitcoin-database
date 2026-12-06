@@ -178,6 +178,12 @@ bool CLASS::truncate(const Link& count) NOEXCEPT
     return body_.truncate(count);
 }
 
+TEMPLATE
+bool CLASS::reserve(const Link& count) NOEXCEPT
+{
+    return body_.reserve(count);
+}
+
 // diagnostic counters
 // ----------------------------------------------------------------------------
 
@@ -275,6 +281,12 @@ inline Link CLASS::allocate(const Link& size) NOEXCEPT
         body_.complete(link, size);
 
     return link;
+}
+
+TEMPLATE
+inline void CLASS::abandon(const Link& link, const Link& count) NOEXCEPT
+{
+    body_.abandon(link, count);
 }
 
 TEMPLATE
