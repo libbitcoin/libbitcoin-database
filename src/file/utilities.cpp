@@ -373,6 +373,22 @@ code space_ex(uint64_t& out, const path& filename) NOEXCEPT
     return ec;
 }
 
+bool capacity(uint64_t& out, const path& filename) NOEXCEPT
+{
+    return !capacity_ex(out, filename);
+}
+
+code capacity_ex(uint64_t& out, const path& filename) NOEXCEPT
+{
+    code ec{ errorno_t::no_error };
+    const auto space_ = space(system::extended_path(filename), ec);
+    if (ec)
+        return ec;
+
+    out = space_.capacity;
+    return ec;
+}
+
 // File descriptor functions required for memory mapping.
 // ----------------------------------------------------------------------------
 

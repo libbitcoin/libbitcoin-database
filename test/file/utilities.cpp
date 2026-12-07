@@ -481,4 +481,28 @@ BC_AUTO_TEST_CASE(file_utilities__space__create_directory__true)
     BC_WARN(is_nonzero(out));
 }
 
+// capacity
+
+BC_AUTO_TEST_CASE(file_utilities__capacity__file__true)
+{
+    const std::string text = "panopticon";
+    BC_REQUIRE(test::create(TEST_PATH, text));
+
+    uint64_t out{};
+    BC_REQUIRE(file::capacity(out, TEST_PATH));
+    BC_WARN(is_nonzero(out));
+}
+
+BC_AUTO_TEST_CASE(file_utilities__capacity__not_less_than_space__true)
+{
+    const std::filesystem::path directory = TEST_PATH + "/foo";
+    BC_REQUIRE(file::create_directory(directory));
+
+    uint64_t space{};
+    uint64_t capacity{};
+    BC_REQUIRE(file::space(space, directory));
+    BC_REQUIRE(file::capacity(capacity, directory));
+    BC_REQUIRE_GE(capacity, space);
+}
+
 BC_AUTO_TEST_SUITE_END()

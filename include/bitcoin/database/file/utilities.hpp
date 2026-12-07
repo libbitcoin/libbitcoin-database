@@ -100,6 +100,10 @@ BCD_API code size_ex(size_t& out, const path& filename) NOEXCEPT;
 BCD_API bool space(uint64_t& out, const path& filename) NOEXCEPT;
 BCD_API code space_ex(uint64_t& out, const path& filename) NOEXCEPT;
 
+/// Volume capacity from path.
+BCD_API bool capacity(uint64_t& out, const path& filename) NOEXCEPT;
+BCD_API code capacity_ex(uint64_t& out, const path& filename) NOEXCEPT;
+
 } // namespace file
 } // namespace database
 } // namespace libbitcoin
