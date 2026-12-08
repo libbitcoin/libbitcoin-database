@@ -174,11 +174,17 @@ struct pool_entry
 
 using pool_entries = std::vector<pool_entry>;
 
-/// Pooled txs of a conflict component, complete if within maximum members.
+/// Pooled txs of a conflict component, complete if within maximum members,
+/// with the members of its outcomes of least and greatest value to receipts,
+/// exact if every outcome is weighed, and of the outcome chosen by template.
 struct pool_component
 {
     tx_links txs{};
     bool complete{};
+    bool exact{};
+    tx_links least{};
+    tx_links most{};
+    tx_links expected{};
 };
 
 using pool_components = std::vector<pool_component>;
