@@ -110,6 +110,11 @@ public:
     bool get_pool_entries(pool_entries& out, const tx_links& links,
         bool conflicts) const NOEXCEPT;
 
+    /// Conflict component of each pooled tx or spender of receipts in one,
+    /// each once, with its outcomes to the receipts.
+    bool get_pool_components(pool_components& out,
+        const pool_receipts& receipts) const NOEXCEPT;
+
     /// Presented relatives of tx (excluding tx), none if tx is not pooled.
     bool get_confirmable_parents(tx_links& out, const tx_link& link,
         bool conflicts) const NOEXCEPT;

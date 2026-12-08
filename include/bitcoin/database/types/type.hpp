@@ -112,7 +112,16 @@ using thresholds = std::vector<threshold>;
 using compact_matches = std::vector<std::pair<size_t, pool_link::integer>>;
 using silent_match = std::tuple<size_t, hash_digest, system::ec_compressed>;
 using silent_matches = std::vector<silent_match>;
-using address_touch = std::pair<hash_digest, hashes>;
+
+/// A tx hash with the address keys of the outputs it funds or spends, and
+/// the outputs it spends.
+struct address_touch
+{
+    hash_digest hash{};
+    hashes keys{};
+    output_links spends{};
+};
+
 using address_touches = std::vector<address_touch>;
 
 } // namespace database

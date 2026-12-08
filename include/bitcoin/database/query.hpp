@@ -1049,7 +1049,8 @@ public:
     code get_confirmed_touches(touches& out, const point& prevout,
         size_t start=zero, size_t end=max_size_t) const NOEXCEPT;
 
-    /// Each tx hash with the address keys of the outputs it funds or spends.
+    /// Each tx hash with the address keys of the outputs it funds or spends,
+    /// and the outputs it spends.
     code get_address_touches(const stopper& cancel, address_touches& out,
         const tx_links& txs) const NOEXCEPT;
 

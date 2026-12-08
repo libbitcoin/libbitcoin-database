@@ -1054,11 +1054,12 @@ BC_AUTO_TEST_CASE(query_address__get_address_touches__funding_spending_tx__all_k
     const std::atomic_bool cancel{};
     BC_REQUIRE_EQUAL(query.get_address_touches(cancel, out, { query.to_tx(tx.hash(false)) }), error::success);
     BC_REQUIRE_EQUAL(out.size(), 1u);
-    BC_CHECK_EQUAL(out.front().first, tx.hash(false));
+    BC_CHECK_EQUAL(out.front().hash, tx.hash(false));
 
-    const auto& keys = out.front().second;
+    const auto& keys = out.front().keys;
     BC_CHECK_EQUAL(keys.size(), tx.outputs_ptr()->size() + tx.inputs_ptr()->size());
     BC_CHECK(std::count(keys.cbegin(), keys.cend(), test::block1a_address0) >= 2);
+    BC_CHECK(out.front().spends == query.to_prevouts(query.to_tx(tx.hash(false))));
 }
 
 BC_AUTO_TEST_CASE(query_address__get_address_touches__no_txs__empty)

@@ -231,6 +231,117 @@ bool CLASS::get_unconfirmed_totals(address_totals& out, size_t& txs,
         outcome);
 }
 
+TEMPLATE
+bool CLASS::get_pool_components(pool_components& out,
+    const pool_receipts& receipts) const NOEXCEPT
+{
+    using namespace system;
+    using algorithm = system::pool::algorithm;
+    using link_t = algorithm::link_t;
+    using mask_t = algorithm::mask_t;
+    out.clear();
+    if (!store_.pool.enabled())
+        return true;
+
+    pool_guards guards{};
+    algorithm::columns_t columns{};
+    if (!get_pool_columns(columns, guards))
+        return false;
+
+    struct weight { link_t row; uint64_t value; bool spent; };
+    std::map<link_t, std::vector<weight>> labels{};
+    const auto rows = columns.cells.size();
+    const auto add = [&](tx_link::integer tx, uint64_t value,
+        bool spent) NOEXCEPT
+    {
+        const auto fk = store_.pool.first(guards.pool, tx_link{ tx });
+        if (fk.value >= rows)
+            return;
+
+        const auto label = algorithm::from_column(columns.cells[fk.value]);
+        if (algorithm::is_labeled(label))
+            labels[label].push_back(
+            {
+                possible_narrow_cast<link_t>(fk.value), value, spent
+            });
+    };
+
+    for (const auto& receipt: receipts)
+    {
+        if (receipt.tx != tx_link::terminal)
+            add(receipt.tx, receipt.value, false);
+
+        for (const auto spender: receipt.spenders)
+            add(spender, receipt.value, true);
+    }
+
+    const auto to_txs = [&](const algorithm::component_t& component,
+        mask_t mask) NOEXCEPT
+    {
+        pool_links members{};
+        for (size_t member{}; member < component.count; ++member)
+            if (get_right(mask, member))
+                members.push_back(component.rows[member]);
+
+        return to_pool_txs(guards.pool, members);
+    };
+
+    out.reserve(labels.size());
+    std::vector<mask_t> outcomes{};
+    const algorithm::graph_t graph{ columns };
+    for (const auto& [label, weights]: labels)
+    {
+        algorithm::component_t component{};
+        const auto complete = algorithm::collect(component, graph, label);
+        const auto related = complete && algorithm::relate(component, graph);
+        const auto first = component.rows.cbegin();
+        const pool_links members(first, std::next(first, component.count));
+
+        auto& next = out.emplace_back();
+        next.txs = to_pool_txs(guards.pool, members);
+        next.complete = complete;
+        if (related &&
+            algorithm::outcomes(component) <= store_.maximum_outcomes())
+            algorithm::leaves(outcomes, component, graph,
+                store_.maximum_outcomes(), store_.cutoff_rate(),
+                store_.bytes_per_sigop());
+        else
+            outcomes.clear();
+
+        next.exact = !outcomes.empty();
+        if (next.exact)
+        {
+            algorithm::weights_t sums{};
+            for (const auto& item: weights)
+            {
+                const std::array one_row{ item.row };
+                const auto bit = right_zeros(algorithm::members(component,
+                    one_row));
+
+                if (item.spent)
+                    sums[bit] -= item.value;
+                else
+                    sums[bit] += item.value;
+            }
+
+            size_t least{};
+            size_t most{};
+            algorithm::range(least, most, outcomes, component, sums);
+            next.pessimistic = to_txs(component, outcomes.at(least));
+            next.optimistic = to_txs(component, outcomes.at(most));
+        }
+
+        mask_t chosen{};
+        algorithm::component_t choice{};
+        if (algorithm::choose(chosen, choice, graph, label,
+            store_.maximum_outcomes(), store_.cutoff_rate(),
+            store_.bytes_per_sigop()))
+            next.expected = to_txs(choice, chosen);
+    }
+
+    return true;
+}
+
 // protected
 TEMPLATE
 bool CLASS::get_unconfirmed_totals(address_totals& out, size_t& txs,

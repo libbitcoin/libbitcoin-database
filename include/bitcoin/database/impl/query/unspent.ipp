@@ -41,7 +41,7 @@ bool CLASS::is_bip30_exception(bool& out,
     if (!store_.get_envelope().forks.bip30)
         return true;
 
-    const auto& hash = first ? bip30::first.hash() : bip30::second.hash();
+    const auto& hash = first ? bip30::first_hash : bip30::second_hash;
     out = (get_header_key(link) == hash);
     return true;
 }

@@ -337,7 +337,7 @@ code CLASS::get_address_touches(const stopper& cancel, address_touches& out,
             return error::query_canceled;
 
         auto outputs = to_outputs(tx);
-        const auto prevouts = to_prevouts(tx);
+        auto prevouts = to_prevouts(tx);
         outputs.insert(outputs.cend(), prevouts.cbegin(), prevouts.cend());
 
         hashes keys{};
@@ -346,7 +346,7 @@ code CLASS::get_address_touches(const stopper& cancel, address_touches& out,
             if (const auto script = get_output_script(output))
                 keys.push_back(script->hash());
 
-        out.emplace_back(get_tx_key(tx), std::move(keys));
+        out.push_back({ get_tx_key(tx), std::move(keys), std::move(prevouts) });
     }
 
     return error::success;
