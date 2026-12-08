@@ -76,6 +76,9 @@ struct BCD_API envelope
     /// Migrate a serialized 4.0.36 envelope to 4.0.37.
     static bool migrate_4_0_36_to_4_0_37(system::data_chunk& data) NOEXCEPT;
 
+    /// Migrate a serialized 4.0.37 envelope to 4.0.38.
+    static bool migrate_4_0_37_to_4_0_38(system::data_chunk& data) NOEXCEPT;
+
     /// Rules that require witness data.
     static constexpr uint32_t witness_rules =
         system::chain::flags::bip141_rule |

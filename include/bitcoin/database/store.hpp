@@ -219,6 +219,7 @@ protected:
         const database::envelope& configured,
         const event_handler& handler) NOEXCEPT;
     code migrate_4_0_36_to_4_0_37(const event_handler& handler) NOEXCEPT;
+    code migrate_4_0_37_to_4_0_38(const event_handler& handler) NOEXCEPT;
     code recreate_pool(database::envelope& stored,
         const database::envelope& configured,
         const event_handler& handler) NOEXCEPT;

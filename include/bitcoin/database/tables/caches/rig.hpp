@@ -34,13 +34,14 @@ struct rig
     using worker = schema::worker::link;
     using no_map<schema::rig>::nomap;
 
-    /// Mining service of the rig (low two bits of flags).
+    /// Mining service of the rig (low three bits of flags).
     enum class service : uint8_t
     {
         stratum_v1,
         stratum_v2,
         stratum_sl,
-        bitcoind
+        bitcoind,
+        btcd
     };
 
     /// Transport of the rig's channel (next three bits of flags).
@@ -58,6 +59,8 @@ struct rig
     /// Byte offsets of the cells updated in place.
     static constexpr size_t worker_offset = zero;
     static constexpr size_t rejected_offset = schema::worker_;
+    static constexpr size_t connected_offset = schema::worker_ +
+        sizeof(uint32_t);
     static constexpr size_t active_offset = schema::worker_ +
         two * sizeof(uint32_t);
 
@@ -68,7 +71,7 @@ struct rig
         using client_t = system::data_array<schema::rig::client>;
         using address_t = system::data_array<schema::rig::address>;
 
-        static constexpr size_t service_bits = 2;
+        static constexpr size_t service_bits = 3;
         static constexpr size_t transport_bits = 3;
 
         static constexpr link count() NOEXCEPT

@@ -283,6 +283,11 @@ code CLASS::migrate(system::config::version& original,
                 ec = migrate_4_0_36_to_4_0_37(handler);
                 schema = { 4, 0, 37, 0 };
             }
+            else if (schema == system::config::version{ 4, 0, 37, 0 })
+            {
+                ec = migrate_4_0_37_to_4_0_38(handler);
+                schema = { 4, 0, 38, 0 };
+            }
             else
             {
                 ec = error::schema_version;
@@ -585,6 +590,86 @@ code CLASS::migrate_4_0_36_to_4_0_37(const event_handler& handler) NOEXCEPT
     populate(ec, rig, table_t::rig_table);
     populate(ec, worker, table_t::worker_table);
     populate(ec, share, table_t::share_table);
+
+    unload(ec, rig_head_, table_t::rig_head);
+    unload(ec, rig_body_, table_t::rig_body);
+    unload(ec, worker_head_, table_t::worker_head);
+    unload(ec, worker_body_, table_t::worker_body);
+    unload(ec, share_head_, table_t::share_head);
+    unload(ec, share_body_, table_t::share_body);
+
+    close(ec, rig_head_, table_t::rig_head);
+    close(ec, rig_body_, table_t::rig_body);
+    close(ec, worker_head_, table_t::worker_head);
+    close(ec, worker_body_, table_t::worker_body);
+    close(ec, share_head_, table_t::share_head);
+    close(ec, share_body_, table_t::share_body);
+    return ec;
+}
+
+// The rig, worker and share tables are emptied.
+TEMPLATE
+code CLASS::migrate_4_0_37_to_4_0_38(const event_handler& handler) NOEXCEPT
+{
+    const auto open = [&handler](code& ec, auto& file, table_t table) NOEXCEPT
+    {
+        if (!ec)
+        {
+            handler(event_t::open_file, table);
+            ec = file.open();
+        }
+    };
+
+    const auto load = [&handler](code& ec, auto& file, table_t table) NOEXCEPT
+    {
+        if (!ec)
+        {
+            handler(event_t::load_file, table);
+            ec = file.load();
+        }
+    };
+
+    const auto drop = [&handler](code& ec, auto& logical,
+        table_t table) NOEXCEPT
+    {
+        if (!ec)
+        {
+            handler(event_t::migrate_table, table);
+            if (!logical.drop())
+                ec = error::integrity;
+        }
+    };
+
+    const auto unload = [&handler](code& ec, auto& file, table_t table) NOEXCEPT
+    {
+        handler(event_t::unload_file, table);
+        if (const auto unloaded = file.unload(); !ec) ec = unloaded;
+    };
+
+    const auto close = [&handler](code& ec, auto& file, table_t table) NOEXCEPT
+    {
+        handler(event_t::close_file, table);
+        if (const auto closed = file.close(); !ec) ec = closed;
+    };
+
+    code ec{};
+    open(ec, rig_head_, table_t::rig_head);
+    open(ec, rig_body_, table_t::rig_body);
+    open(ec, worker_head_, table_t::worker_head);
+    open(ec, worker_body_, table_t::worker_body);
+    open(ec, share_head_, table_t::share_head);
+    open(ec, share_body_, table_t::share_body);
+
+    load(ec, rig_head_, table_t::rig_head);
+    load(ec, rig_body_, table_t::rig_body);
+    load(ec, worker_head_, table_t::worker_head);
+    load(ec, worker_body_, table_t::worker_body);
+    load(ec, share_head_, table_t::share_head);
+    load(ec, share_body_, table_t::share_body);
+
+    drop(ec, rig, table_t::rig_table);
+    drop(ec, worker, table_t::worker_table);
+    drop(ec, share, table_t::share_table);
 
     unload(ec, rig_head_, table_t::rig_head);
     unload(ec, rig_body_, table_t::rig_body);

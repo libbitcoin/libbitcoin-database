@@ -31,6 +31,7 @@ static_assert(schema::worker::minrow == 108u);
 static_assert(schema::share::minrow == 20u);
 static_assert(table::rig::worker_offset == 0u);
 static_assert(table::rig::rejected_offset == 4u);
+static_assert(table::rig::connected_offset == 8u);
 static_assert(table::rig::active_offset == 12u);
 static_assert(table::worker::share_offset == 4u);
 static_assert(is_zero(schema::rig::minrow % sizeof(uint32_t)));
@@ -78,7 +79,7 @@ const auto expected_rig = base16_chunk
     "08070605" // rejected
     "0c0b0a09" // connected
     "01"       // active
-    "1a"       // flags (https << 2 | stratum_sl)
+    "32"       // flags (https << 3 | stratum_sl)
     "04"       // extranonce_size
     "a1a2a3a4000000000000000000000000" // extranonce
     "62730000000000000000000000000000000000000000000000000000000000" // client
