@@ -1136,8 +1136,8 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_components__over_maximum_members__inco
     BC_REQUIRE(!out.front().complete);
     BC_REQUIRE(!out.front().exact);
     BC_REQUIRE_EQUAL(out.front().txs.size(), maximum);
-    BC_REQUIRE(out.front().least.empty());
-    BC_REQUIRE(out.front().most.empty());
+    BC_REQUIRE(out.front().pessimistic.empty());
+    BC_REQUIRE(out.front().optimistic.empty());
     BC_REQUIRE(out.front().expected.empty());
 }
 
@@ -1163,8 +1163,8 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_components__rival_receipts__least_most
     BC_REQUIRE(query.pool.get_pool_components(out, receipts));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE(out.front().exact);
-    BC_REQUIRE_EQUAL(out.front().least, tx_links{ dear_link.value });
-    BC_REQUIRE_EQUAL(out.front().most, tx_links{ cheap_link.value });
+    BC_REQUIRE_EQUAL(out.front().pessimistic, tx_links{ dear_link.value });
+    BC_REQUIRE_EQUAL(out.front().optimistic, tx_links{ cheap_link.value });
     BC_REQUIRE_EQUAL(out.front().expected, tx_links{ dear_link.value });
 }
 
@@ -1193,8 +1193,8 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_components__spent_receipt__spend_least
     BC_REQUIRE(query.pool.get_pool_components(out, receipts));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE(out.front().exact);
-    BC_REQUIRE_EQUAL(out.front().most, tx_links{ dear_link.value });
-    BC_REQUIRE_EQUAL(out.front().least, (tx_links{ cheap_link.value, child_link.value }));
+    BC_REQUIRE_EQUAL(out.front().optimistic, tx_links{ dear_link.value });
+    BC_REQUIRE_EQUAL(out.front().pessimistic, (tx_links{ cheap_link.value, child_link.value }));
 }
 
 BC_AUTO_TEST_SUITE_END()

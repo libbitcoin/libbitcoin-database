@@ -327,8 +327,8 @@ bool CLASS::get_pool_components(pool_components& out,
             size_t least{};
             size_t most{};
             algorithm::range(least, most, outcomes, component, sums);
-            next.least = to_txs(component, outcomes.at(least));
-            next.most = to_txs(component, outcomes.at(most));
+            next.pessimistic = to_txs(component, outcomes.at(least));
+            next.optimistic = to_txs(component, outcomes.at(most));
         }
 
         mask_t chosen{};

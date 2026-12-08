@@ -182,8 +182,8 @@ struct pool_component
     tx_links txs{};
     bool complete{};
     bool exact{};
-    tx_links least{};
-    tx_links most{};
+    tx_links pessimistic{};
+    tx_links optimistic{};
     tx_links expected{};
 };
 
