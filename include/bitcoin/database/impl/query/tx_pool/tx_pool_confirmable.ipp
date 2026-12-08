@@ -231,6 +231,48 @@ bool CLASS::get_unconfirmed_totals(address_totals& out, size_t& txs,
         outcome);
 }
 
+TEMPLATE
+bool CLASS::get_pool_components(pool_components& out,
+    const tx_links& links) const NOEXCEPT
+{
+    using algorithm = system::pool::algorithm;
+    using link_t = algorithm::link_t;
+    out.clear();
+    if (!store_.pool.enabled())
+        return true;
+
+    pool_guards guards{};
+    algorithm::columns_t columns{};
+    if (!get_pool_columns(columns, guards))
+        return false;
+
+    std::set<link_t> labels{};
+    const auto rows = columns.cells.size();
+    for (const tx_link link: links)
+    {
+        const auto fk = store_.pool.first(guards.pool, link);
+        if (fk.value >= rows)
+            continue;
+
+        const auto label = algorithm::from_column(columns.cells[fk.value]);
+        if (algorithm::is_labeled(label))
+            labels.insert(label);
+    }
+
+    out.reserve(labels.size());
+    const algorithm::graph_t graph{ columns };
+    for (const auto label: labels)
+    {
+        algorithm::component_t component{};
+        const auto complete = algorithm::collect(component, graph, label);
+        const auto first = component.rows.cbegin();
+        const pool_links members(first, std::next(first, component.count));
+        out.emplace_back(to_pool_txs(guards.pool, members), complete);
+    }
+
+    return true;
+}
+
 // protected
 TEMPLATE
 bool CLASS::get_unconfirmed_totals(address_totals& out, size_t& txs,

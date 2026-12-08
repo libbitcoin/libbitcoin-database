@@ -945,4 +945,186 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_children__child_of_lower_fee_ri
     BC_REQUIRE(without.empty());
 }
 
+// get_pool_components
+
+static transaction to_spend_at(const system::hash_digest& hash, uint32_t index,
+    uint64_t value) NOEXCEPT
+{
+    const input input{ point{ hash, index }, script{}, max_uint32 };
+    return { 1u, inputs{ input }, outputs{ output{ value, script{} } }, 0u };
+}
+
+static transaction to_fan(const system::hash_digest& hash) NOEXCEPT
+{
+    const input input{ point{ hash, 0 }, script{}, max_uint32 };
+    const output output{ 2'000'000'000, script{} };
+    return { 1u, inputs{ input }, outputs{ output, output }, 0u };
+}
+
+// Pool count rivals of the genesis coinbase, returning the first.
+static bool pool_rivals(tx_link& first, test::query_accessor& query,
+    size_t count) NOEXCEPT
+{
+    for (size_t rival{}; rival < count; ++rival)
+    {
+        const auto tx = to_spend(genesis_coinbase(), 4'999'990'000 - rival);
+        if (!pool_populated(query, tx))
+            return false;
+
+        if (is_zero(rival))
+            first = query.to_tx(tx.hash(false));
+    }
+
+    return true;
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_components__disabled__empty)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    const auto cheap = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto dear = to_spend(genesis_coinbase(), 4'999'990'000);
+    BC_REQUIRE(query.set(cheap));
+    BC_REQUIRE(query.set(dear));
+
+    pool_components out{ {} };
+    const auto cheap_link = query.to_tx(cheap.hash(false));
+    BC_REQUIRE(query.pool.get_pool_components(out, { cheap_link.value }));
+    BC_REQUIRE(out.empty());
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_components__parent_and_child__empty)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = to_spend(genesis_coinbase(), 2u);
+    const auto child = to_spend(parent.hash(false), 1u);
+    BC_REQUIRE(archive_pool(query, parent));
+    BC_REQUIRE(archive_pool(query, child));
+
+    pool_components out{ {} };
+    const auto parent_link = query.to_tx(parent.hash(false));
+    const auto child_link = query.to_tx(child.hash(false));
+    BC_REQUIRE(query.pool.get_pool_components(out, { parent_link.value, child_link.value }));
+    BC_REQUIRE(out.empty());
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_components__rivals__one_complete)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto cheap = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto dear = to_spend(genesis_coinbase(), 4'999'990'000);
+    BC_REQUIRE(pool_populated(query, cheap));
+    BC_REQUIRE(pool_populated(query, dear));
+
+    pool_components out{};
+    const auto cheap_link = query.to_tx(cheap.hash(false));
+    const auto dear_link = query.to_tx(dear.hash(false));
+    BC_REQUIRE(query.pool.get_pool_components(out, { cheap_link.value, dear_link.value }));
+    BC_REQUIRE_EQUAL(out.size(), 1u);
+    BC_REQUIRE(out.front().complete);
+    BC_REQUIRE_EQUAL(out.front().txs, (tx_links{ cheap_link.value, dear_link.value }));
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_components__child_of_rival__rivals_included)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto cheap = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto dear = to_spend(genesis_coinbase(), 4'999'990'000);
+    const auto child = to_spend(cheap.hash(false), 4'999'998'000);
+    BC_REQUIRE(pool_populated(query, cheap));
+    BC_REQUIRE(pool_populated(query, dear));
+    BC_REQUIRE(pool_populated(query, child));
+
+    pool_components out{};
+    const auto cheap_link = query.to_tx(cheap.hash(false));
+    const auto dear_link = query.to_tx(dear.hash(false));
+    const auto child_link = query.to_tx(child.hash(false));
+    BC_REQUIRE(query.pool.get_pool_components(out, { child_link.value }));
+    BC_REQUIRE_EQUAL(out.size(), 1u);
+    BC_REQUIRE(out.front().complete);
+    BC_REQUIRE_EQUAL(out.front().txs, (tx_links{ cheap_link.value, dear_link.value, child_link.value }));
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_components__separate_rivals__two)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto fan = to_fan(genesis_coinbase());
+    const auto first_cheap = to_spend_at(fan.hash(false), 0, 1'999'999'000);
+    const auto first_dear = to_spend_at(fan.hash(false), 0, 1'999'990'000);
+    const auto second_cheap = to_spend_at(fan.hash(false), 1, 1'999'999'000);
+    const auto second_dear = to_spend_at(fan.hash(false), 1, 1'999'990'000);
+    BC_REQUIRE(pool_populated(query, fan));
+    BC_REQUIRE(pool_populated(query, first_cheap));
+    BC_REQUIRE(pool_populated(query, first_dear));
+    BC_REQUIRE(pool_populated(query, second_cheap));
+    BC_REQUIRE(pool_populated(query, second_dear));
+
+    pool_components out{};
+    const auto fan_link = query.to_tx(fan.hash(false));
+    const auto first_cheap_link = query.to_tx(first_cheap.hash(false));
+    const auto first_dear_link = query.to_tx(first_dear.hash(false));
+    const auto second_cheap_link = query.to_tx(second_cheap.hash(false));
+    const auto second_dear_link = query.to_tx(second_dear.hash(false));
+    BC_REQUIRE(query.pool.get_pool_components(out, { fan_link.value, second_dear_link.value, first_cheap_link.value }));
+    BC_REQUIRE_EQUAL(out.size(), 2u);
+    BC_REQUIRE(out.front().complete);
+    BC_REQUIRE(out.back().complete);
+    BC_REQUIRE_EQUAL(out.front().txs, (tx_links{ first_cheap_link.value, first_dear_link.value }));
+    BC_REQUIRE_EQUAL(out.back().txs, (tx_links{ second_cheap_link.value, second_dear_link.value }));
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_components__over_maximum_members__incomplete)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    tx_link first{};
+    constexpr auto maximum = system::pool::algorithm::maximum_members;
+    BC_REQUIRE(pool_rivals(first, query, add1(maximum)));
+
+    pool_components out{};
+    BC_REQUIRE(query.pool.get_pool_components(out, { first.value }));
+    BC_REQUIRE_EQUAL(out.size(), 1u);
+    BC_REQUIRE(!out.front().complete);
+    BC_REQUIRE_EQUAL(out.front().txs.size(), maximum);
+}
+
 BC_AUTO_TEST_SUITE_END()

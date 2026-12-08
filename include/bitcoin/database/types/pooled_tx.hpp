@@ -174,6 +174,15 @@ struct pool_entry
 
 using pool_entries = std::vector<pool_entry>;
 
+/// Pooled txs of a conflict component, complete if within maximum members.
+struct pool_component
+{
+    tx_links txs{};
+    bool complete{};
+};
+
+using pool_components = std::vector<pool_component>;
+
 /// Accessors held across spans over pool columns and index heads.
 struct pool_guards
 {

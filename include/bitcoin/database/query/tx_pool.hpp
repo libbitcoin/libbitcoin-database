@@ -110,6 +110,10 @@ public:
     bool get_pool_entries(pool_entries& out, const tx_links& links,
         bool conflicts) const NOEXCEPT;
 
+    /// Conflict component of each pooled tx of links in one, each once.
+    bool get_pool_components(pool_components& out,
+        const tx_links& links) const NOEXCEPT;
+
     /// Presented relatives of tx (excluding tx), none if tx is not pooled.
     bool get_confirmable_parents(tx_links& out, const tx_link& link,
         bool conflicts) const NOEXCEPT;
