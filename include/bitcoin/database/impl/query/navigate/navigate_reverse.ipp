@@ -162,6 +162,8 @@ code CLASS::to_address_outputs(const stopper& cancel, outs_link& cursor,
 {
     out.clear();
     parents.clear();
+    if (is_zero(limit))
+        limit = max_size_t;
 
     // Limit bounds candidates, verified following iterator disposal.
     // Iterator guards aggregate, so puts is read unguarded.

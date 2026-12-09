@@ -114,7 +114,7 @@ BC_AUTO_TEST_CASE(query_address__get_history__limited__depth_limited_empty)
     const auto& hash = test::block1a_address0;
 
     // Limited returned when limit precludes reaching the address cursor (or terminal).
-    BC_CHECK_EQUAL(test::get_history(query, cancel, cursor, out, hash, 0, true), error::depth_limited);
+    BC_CHECK_EQUAL(test::get_history(query, cancel, cursor, out, hash, 1, true), error::depth_limited);
     BC_CHECK(out.empty());
 
     cursor = {};
@@ -145,7 +145,7 @@ BC_AUTO_TEST_CASE(query_address__get_history__start__excludes_prior)
     const auto& hash = test::block1a_address0;
 
     // Limited returned when limit precludes reaching the address cursor (or terminal).
-    BC_CHECK_EQUAL(test::get_history(query, cancel, cursor, out, hash, 0, true), error::depth_limited);
+    BC_CHECK_EQUAL(test::get_history(query, cancel, cursor, out, hash, 1, true), error::depth_limited);
     BC_CHECK(out.empty());
 
     cursor = 42;
@@ -436,7 +436,7 @@ BC_AUTO_TEST_CASE(query_address__get_unconfirmed_history__limited__depth_limited
     const auto& hash = test::block1a_address0;
 
     // Limited returned when limit precludes reaching the address cursor (or terminal).
-    BC_CHECK_EQUAL(test::get_unconfirmed_history(query, cancel, out, hash, 0, true), error::depth_limited);
+    BC_CHECK_EQUAL(test::get_unconfirmed_history(query, cancel, out, hash, 1, true), error::depth_limited);
     BC_CHECK(out.empty());
 
     BC_CHECK_EQUAL(test::get_unconfirmed_history(query, cancel, out, hash, 8, true), error::depth_limited);
@@ -506,7 +506,7 @@ BC_AUTO_TEST_CASE(query_address__get_confirmed_history__limited__depth_limited_e
     const auto& hash = test::block1a_address0;
 
     // Limited returned when limit precludes reaching address cursor (or terminal).
-    BC_CHECK_EQUAL(query.get_confirmed_history(cancel, cursor, out, hash, 0, true), error::depth_limited);
+    BC_CHECK_EQUAL(query.get_confirmed_history(cancel, cursor, out, hash, 1, true), error::depth_limited);
     BC_CHECK(out.empty());
 
     cursor = {};
@@ -537,7 +537,7 @@ BC_AUTO_TEST_CASE(query_address__get_confirmed_history__start__excludes_prior)
     const auto& hash = test::block1a_address0;
 
     // Limited returned when limit precludes reaching address cursor (or terminal).
-    BC_CHECK_EQUAL(query.get_confirmed_history(cancel, cursor, out, hash, 0, true), error::depth_limited);
+    BC_CHECK_EQUAL(query.get_confirmed_history(cancel, cursor, out, hash, 1, true), error::depth_limited);
     BC_CHECK(out.empty());
 
     // Only unconfirmed.

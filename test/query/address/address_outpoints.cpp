@@ -362,7 +362,7 @@ BC_AUTO_TEST_CASE(query_address__get_address_outpoints1__cancel__query_canceled_
     BC_REQUIRE(out.empty());
 }
 
-BC_AUTO_TEST_CASE(query_address__get_address_outpoints1__zero_limit__depth_limited)
+BC_AUTO_TEST_CASE(query_address__get_address_outpoints1__zero_limit__unlimited)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -373,8 +373,9 @@ BC_AUTO_TEST_CASE(query_address__get_address_outpoints1__zero_limit__depth_limit
 
     outpoints out{};
     const std::atomic_bool cancel{};
-    BC_REQUIRE_EQUAL(test::get_address_outpoints(query, cancel, out, test::genesis_address0, 0), error::depth_limited);
-    BC_REQUIRE(out.empty());
+    BC_REQUIRE(!test::get_address_outpoints(query, cancel, out, test::genesis_address0, 0));
+    BC_REQUIRE_EQUAL(out.size(), 1u);
+    BC_REQUIRE(*out.cbegin() == query.get_outpoint(query.to_output(0, 0)));
 }
 
 BC_AUTO_TEST_SUITE_END()
