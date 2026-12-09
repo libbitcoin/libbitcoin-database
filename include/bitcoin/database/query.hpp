@@ -984,6 +984,8 @@ public:
     /// Native queries (outpoints, deduped, arbitrary sort).
     code get_confirmed_unspent_outpoints(const stopper& cancel, outpoints& out,
         const hash_digest& key, size_t limit, bool turbo=false) const NOEXCEPT;
+    code get_confirmed_unspent_outpoints(const stopper& cancel, outpoints& out,
+        const output_links& links, bool turbo=false) const NOEXCEPT;
     code get_minimum_unspent_outpoints(const stopper& cancel, outpoints& out,
         const hash_digest& key, uint64_t value, size_t limit,
         bool turbo=false) const NOEXCEPT;
@@ -997,6 +999,9 @@ public:
         bool turbo=false) const NOEXCEPT;
     code get_unspent(const stopper& cancel, unspent_outputs& out,
         pending_outputs& pending, const hash_digest& key, size_t limit,
+        bool turbo=false) const NOEXCEPT;
+    code get_unspent(const stopper& cancel, unspent_outputs& out,
+        pending_outputs& pending, const output_links& outs,
         bool turbo=false) const NOEXCEPT;
     code get_unconfirmed_unspent(const stopper& cancel, unspent_outputs& out,
         pending_outputs& pending, const hash_digest& key, size_t limit,
@@ -1030,6 +1035,8 @@ public:
     /// Value of confirmed outputs not spent by a confirmed tx.
     code get_confirmed_balance(const stopper& cancel, uint64_t& out,
         const hash_digest& key, size_t limit, bool turbo=false) const NOEXCEPT;
+    code get_confirmed_balance(const stopper& cancel, uint64_t& out,
+        const output_links& links, bool turbo=false) const NOEXCEPT;
 
     /// Confirmed totals, and receipts with a confirmable tx or spender.
     code get_address_totals(const stopper& cancel, address_totals& confirmed,

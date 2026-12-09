@@ -97,6 +97,15 @@ code CLASS::get_unspent(const stopper& cancel, unspent_outputs& out,
     if (const auto ec = to_address_outputs(cancel, cursor, outs, key, limit))
         return ec;
 
+    return get_unspent(cancel, out, pending, outs, turbo);
+}
+
+// server/bitcoind
+TEMPLATE
+code CLASS::get_unspent(const stopper& cancel, unspent_outputs& out,
+    pending_outputs& pending, const output_links& outs,
+    bool turbo) const NOEXCEPT
+{
     using item = std::pair<unspent_output, pending_output>;
     return parallel_pending_transform(cancel, turbo, out, pending, outs,
         [this](const output_link& link, auto& cancel, auto& fail) NOEXCEPT

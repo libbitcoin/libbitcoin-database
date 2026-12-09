@@ -32,9 +32,23 @@ TEMPLATE
 code CLASS::get_confirmed_balance(const stopper& cancel, uint64_t& out,
     const hash_digest& key, size_t limit, bool turbo) const NOEXCEPT
 {
+    out = zero;
+    outs_link cursor{};
+    output_links links{};
+    if (const auto ec = to_address_outputs(cancel, cursor, links, key, limit))
+        return ec;
+
+    return get_confirmed_balance(cancel, out, links, turbo);
+}
+
+// server/native
+TEMPLATE
+code CLASS::get_confirmed_balance(const stopper& cancel, uint64_t& out,
+    const output_links& links, bool turbo) const NOEXCEPT
+{
     outpoints outs{};
-    if (const auto ec = get_confirmed_unspent_outpoints(cancel, outs, key,
-        limit, turbo))
+    if (const auto ec = get_confirmed_unspent_outpoints(cancel, outs, links,
+        turbo))
     {
         out = zero;
         return ec;
