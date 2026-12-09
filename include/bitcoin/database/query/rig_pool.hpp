@@ -68,21 +68,12 @@ public:
     /// Active rigs at or above first, in link order.
     rig_links to_active_rigs(const rig_link& first) const NOEXCEPT;
 
-    /// Allocated rigs not written, in link order.
-    rig_links to_unwritten_rigs() const NOEXCEPT;
-
     /// Async (single writer).
     /// -----------------------------------------------------------------------
 
-    /// Allocate a rig, written by set_rig.
-    rig_link allocate_rig() NOEXCEPT;
-
-    /// Drop the rigs at and above count, none of them written.
-    bool truncate_rigs(const rig_link& count) NOEXCEPT;
-
-    /// Write the allocated rig with its first worker and share, active.
-    bool set_rig(worker_link& worker_out, share_link& share_out,
-        const rig_link& link, const rig_record& rig,
+    /// Append rig with its first worker and share, active.
+    bool set_rig(rig_link& rig_out, worker_link& worker_out,
+        share_link& share_out, const rig_record& rig,
         const worker_record& worker, const share_record& share) NOEXCEPT;
 
     /// Append worker with its first share, as the newest of written rig.

@@ -176,18 +176,6 @@ rig_links CLASS::to_active_rigs(const rig_link& first) const NOEXCEPT
     return out;
 }
 
-TEMPLATE
-rig_links CLASS::to_unwritten_rigs() const NOEXCEPT
-{
-    rig_links out{};
-    const auto count = store_.rig.count().value;
-    for (rig_link::integer link{}; link < count; ++link)
-        if (!is_written_rig(link))
-            out.push_back(link);
-
-    return out;
-}
-
 } // namespace database
 } // namespace libbitcoin
 

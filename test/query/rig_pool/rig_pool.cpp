@@ -56,43 +56,21 @@ static share_record to_share(uint32_t time) NOEXCEPT
     return out;
 }
 
-// Allocate a rig and write it with its first worker and share.
+// Write a rig with its first worker and share.
 static rig_link to_written(auto& query, uint16_t port) NOEXCEPT
 {
+    rig_link link{};
     worker_link worker{};
     share_link share{};
-    const auto link = query.rig.allocate_rig();
-    query.rig.set_rig(worker, share, link, to_rig(port), to_worker(1),
+    query.rig.set_rig(link, worker, share, to_rig(port), to_worker(1),
         to_share(port));
 
     return link;
 }
 
-// allocate_rig
-
-BC_AUTO_TEST_CASE(query_rig_pool__allocate_rig__two__sequential_unwritten)
-{
-    settings settings{ test::database_settings() };
-    settings.path = TEST_DIRECTORY;
-    test::chunk_store store{ settings };
-    test::query_accessor query{ store };
-    BC_REQUIRE(!store.create(test::events_handler));
-
-    const auto first = query.rig.allocate_rig();
-    const auto second = query.rig.allocate_rig();
-    const rig_links unwritten{ 0, 1 };
-    BC_REQUIRE_EQUAL(first, 0u);
-    BC_REQUIRE_EQUAL(second, 1u);
-    BC_REQUIRE_EQUAL(query.rig_records(), 2u);
-    BC_REQUIRE(!query.rig.is_written_rig(first));
-    BC_REQUIRE(!query.rig.is_active_rig(first));
-    BC_REQUIRE(query.rig.to_unwritten_rigs() == unwritten);
-    BC_REQUIRE(query.rig.to_active_rigs(0).empty());
-}
-
 // set_rig
 
-BC_AUTO_TEST_CASE(query_rig_pool__set_rig__allocated__written_active_with_worker_and_share)
+BC_AUTO_TEST_CASE(query_rig_pool__set_rig__first__written_active_with_worker_and_share)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -102,21 +80,22 @@ BC_AUTO_TEST_CASE(query_rig_pool__set_rig__allocated__written_active_with_worker
 
     auto rig = to_rig(42);
     rig.rejected = 3;
+    rig_link link{};
     worker_link worker{};
     share_link share{};
-    const auto link = query.rig.allocate_rig();
-    const auto written = query.rig.set_rig(worker, share, link, rig, to_worker(7), to_share(10));
+    const auto written = query.rig.set_rig(link, worker, share, rig, to_worker(7), to_share(10));
 
     rig_record rig_out{};
     worker_record worker_out{};
     share_record share_out{};
     const worker_links workers{ 0 };
     BC_REQUIRE(written);
+    BC_REQUIRE_EQUAL(link, 0u);
     BC_REQUIRE_EQUAL(worker, 0u);
     BC_REQUIRE_EQUAL(share, 0u);
+    BC_REQUIRE_EQUAL(query.rig_records(), 1u);
     BC_REQUIRE(query.rig.is_written_rig(link));
     BC_REQUIRE(query.rig.is_active_rig(link));
-    BC_REQUIRE(query.rig.to_unwritten_rigs().empty());
     BC_REQUIRE_EQUAL(query.rig.get_rejected(link), 3u);
     BC_REQUIRE_EQUAL(query.rig.to_worker(link), worker);
     BC_REQUIRE(query.rig.to_workers(link) == workers);
@@ -150,30 +129,13 @@ BC_AUTO_TEST_CASE(query_rig_pool__set_rig__inactive_and_worker_given__overridden
     auto rig = to_rig(42);
     rig.active = false;
     rig.worker_fk = 7;
+    rig_link link{};
     worker_link worker{};
     share_link share{};
-    const auto link = query.rig.allocate_rig();
-    const auto written = query.rig.set_rig(worker, share, link, rig, to_worker(1), to_share(10));
+    const auto written = query.rig.set_rig(link, worker, share, rig, to_worker(1), to_share(10));
     BC_REQUIRE(written);
     BC_REQUIRE(query.rig.is_active_rig(link));
     BC_REQUIRE_EQUAL(query.rig.to_worker(link), worker);
-}
-
-BC_AUTO_TEST_CASE(query_rig_pool__set_rig__unallocated__false)
-{
-    settings settings{ test::database_settings() };
-    settings.path = TEST_DIRECTORY;
-    test::chunk_store store{ settings };
-    test::query_accessor query{ store };
-    BC_REQUIRE(!store.create(test::events_handler));
-
-    worker_link worker{};
-    share_link share{};
-    const auto written = query.rig.set_rig(worker, share, 0, to_rig(1), to_worker(1), to_share(10));
-    BC_REQUIRE(!written);
-    BC_REQUIRE_EQUAL(query.rig_records(), 0u);
-    BC_REQUIRE_EQUAL(query.worker_records(), 0u);
-    BC_REQUIRE_EQUAL(query.share_records(), 0u);
 }
 
 // get_rig
@@ -194,12 +156,9 @@ BC_AUTO_TEST_CASE(query_rig_pool__get_rig__unallocated__false_unwritten_no_cells
     BC_REQUIRE_EQUAL(query.rig.get_rejected(0), 0u);
     BC_REQUIRE(query.rig.to_worker(0).is_terminal());
     BC_REQUIRE(query.rig.to_workers(0).empty());
-    BC_REQUIRE(query.rig.to_unwritten_rigs().empty());
 }
 
-// truncate_rigs
-
-BC_AUTO_TEST_CASE(query_rig_pool__truncate_rigs__unwritten_frontier__dropped_and_reallocated)
+BC_AUTO_TEST_CASE(query_rig_pool__is_written_rig__allocated_unpublished__false)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -207,46 +166,10 @@ BC_AUTO_TEST_CASE(query_rig_pool__truncate_rigs__unwritten_frontier__dropped_and
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
 
-    const auto written = to_written(query, 1);
-    query.rig.allocate_rig();
-    query.rig.allocate_rig();
-    const auto truncated = query.rig.truncate_rigs(1);
-    const auto count = query.rig_records();
-    const auto unwritten = query.rig.to_unwritten_rigs();
-    const auto next = query.rig.allocate_rig();
-    BC_REQUIRE(truncated);
-    BC_REQUIRE_EQUAL(count, 1u);
-    BC_REQUIRE(unwritten.empty());
-    BC_REQUIRE_EQUAL(next, 1u);
-    BC_REQUIRE(!query.rig.is_written_rig(next));
-    BC_REQUIRE(query.rig.is_written_rig(written));
-}
-
-BC_AUTO_TEST_CASE(query_rig_pool__truncate_rigs__above_count__false)
-{
-    settings settings{ test::database_settings() };
-    settings.path = TEST_DIRECTORY;
-    test::chunk_store store{ settings };
-    test::query_accessor query{ store };
-    BC_REQUIRE(!store.create(test::events_handler));
-    BC_REQUIRE(!query.rig.truncate_rigs(1));
-}
-
-// to_unwritten_rigs
-
-BC_AUTO_TEST_CASE(query_rig_pool__to_unwritten_rigs__mixed__unwritten_in_order)
-{
-    settings settings{ test::database_settings() };
-    settings.path = TEST_DIRECTORY;
-    test::chunk_store store{ settings };
-    test::query_accessor query{ store };
-    BC_REQUIRE(!store.create(test::events_handler));
-
-    query.rig.allocate_rig();
-    to_written(query, 1);
-    query.rig.allocate_rig();
-    const rig_links expected{ 0, 2 };
-    BC_REQUIRE(query.rig.to_unwritten_rigs() == expected);
+    const auto link = store.rig.allocate(1);
+    BC_REQUIRE_EQUAL(link, 0u);
+    BC_REQUIRE(!query.rig.is_written_rig(link));
+    BC_REQUIRE(!query.rig.is_active_rig(link));
 }
 
 // set_rejected
@@ -324,7 +247,7 @@ BC_AUTO_TEST_CASE(query_rig_pool__to_active_rigs__mixed__written_active_from_fir
 
     to_written(query, 1);
     to_written(query, 2);
-    query.rig.allocate_rig();
+    store.rig.allocate(1);
     to_written(query, 4);
     to_written(query, 5);
     query.rig.set_inactive(3);
@@ -465,7 +388,6 @@ BC_AUTO_TEST_CASE(query_rig_pool__reopen__rows_written__updated_in_place)
     worker_link second{};
     share_link other{};
     const auto rig = to_written(query, 1);
-    const auto unwritten = query.rig.allocate_rig();
     const auto first = query.rig.to_worker(rig);
     const auto close1 = store.close(test::events);
     const auto open1 = store.open(test::events);
@@ -476,7 +398,6 @@ BC_AUTO_TEST_CASE(query_rig_pool__reopen__rows_written__updated_in_place)
     const auto close2 = store.close(test::events);
     const auto open2 = store.open(test::events);
 
-    const rig_links unwritten_rigs{ 1 };
     const worker_links workers{ 1, 0 };
     BC_REQUIRE(!close1);
     BC_REQUIRE(!open1);
@@ -486,11 +407,9 @@ BC_AUTO_TEST_CASE(query_rig_pool__reopen__rows_written__updated_in_place)
     BC_REQUIRE(cleared);
     BC_REQUIRE(!close2);
     BC_REQUIRE(!open2);
-    BC_REQUIRE_EQUAL(unwritten, 1u);
-    BC_REQUIRE_EQUAL(query.rig_records(), 2u);
+    BC_REQUIRE_EQUAL(query.rig_records(), 1u);
     BC_REQUIRE_EQUAL(query.worker_records(), 2u);
     BC_REQUIRE_EQUAL(query.share_records(), 3u);
-    BC_REQUIRE(query.rig.to_unwritten_rigs() == unwritten_rigs);
     BC_REQUIRE(query.rig.is_written_rig(rig));
     BC_REQUIRE(!query.rig.is_active_rig(rig));
     BC_REQUIRE_EQUAL(query.rig.get_rejected(rig), 1u);
@@ -576,7 +495,6 @@ BC_AUTO_TEST_CASE(query_rig_pool__migrate__4_0_37__tables_emptied)
     BC_REQUIRE(!instance.create(test::events));
 
     to_written(query, 1);
-    query.rig.allocate_rig();
     BC_REQUIRE(!instance.close(test::events));
 
     database::envelope configured{};
