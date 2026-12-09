@@ -81,7 +81,8 @@ namespace schema {
 /// 4.0.35.0 Pool totals weight in place of virtual size.
 /// 4.0.36.0 Bip9 bit3 version and deployment, deployments without bit.
 /// 4.0.37.0 Rig, worker and share tables.
-constexpr std::array<uint32_t, 4> version{ 4, 0, 37, 0 };
+/// 4.0.38.0 Rig rows published by connected, three service bits (emptied).
+constexpr std::array<uint32_t, 4> version{ 4, 0, 38, 0 };
 
 /// The oldest store schema migrated to version.
 constexpr std::array<uint32_t, 4> migratable{ 4, 0, 30, 0 };

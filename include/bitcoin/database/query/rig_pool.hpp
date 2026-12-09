@@ -52,6 +52,7 @@ public:
     bool get_share(share_record& out, const share_link& link) const NOEXCEPT;
 
     /// Cells of a rig updated in place.
+    bool is_written_rig(const rig_link& link) const NOEXCEPT;
     bool is_active_rig(const rig_link& link) const NOEXCEPT;
     uint32_t get_rejected(const rig_link& link) const NOEXCEPT;
 
@@ -70,15 +71,15 @@ public:
     /// Async (single writer).
     /// -----------------------------------------------------------------------
 
-    /// Append rig, or write it at link (reuse), active and without workers.
-    rig_link set_rig(const rig_record& rig) NOEXCEPT;
-    bool set_rig(const rig_link& link, const rig_record& rig) NOEXCEPT;
+    /// Append rig with its first worker and share, active.
+    bool set_rig(rig_link& rig_out, worker_link& worker_out,
+        share_link& share_out, const rig_record& rig,
+        const worker_record& worker, const share_record& share) NOEXCEPT;
 
-    /// Append worker, or write it at link (reuse), as the newest of rig.
-    worker_link set_worker(const rig_link& link,
-        const worker_record& worker) NOEXCEPT;
-    bool set_worker(const worker_link& link, const rig_link& rig,
-        const worker_record& worker) NOEXCEPT;
+    /// Append worker with its first share, as the newest of written rig.
+    bool set_worker(worker_link& worker_out, share_link& share_out,
+        const rig_link& link, const worker_record& worker,
+        const share_record& share) NOEXCEPT;
 
     /// Append share as the newest of worker.
     share_link set_share(const worker_link& link,

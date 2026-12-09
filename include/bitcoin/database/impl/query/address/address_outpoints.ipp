@@ -77,6 +77,15 @@ code CLASS::get_confirmed_unspent_outpoints(const stopper& cancel,
     if (const code ec = to_address_outputs(cancel, cursor, links, key, limit))
         return ec;
 
+    return get_confirmed_unspent_outpoints(cancel, out, links, turbo);
+}
+
+// server/native
+TEMPLATE
+code CLASS::get_confirmed_unspent_outpoints(const stopper& cancel,
+    outpoints& out, const output_links& links, bool turbo) const NOEXCEPT
+{
+    out.clear();
     return parallel_outpoint_transform(cancel, turbo, out, links,
         [this](const output_link& link, auto& cancel, auto& fail) NOEXCEPT
         {

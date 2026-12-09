@@ -79,13 +79,24 @@ bool CLASS::get_share(share_record& out,
 // ----------------------------------------------------------------------------
 
 TEMPLATE
+bool CLASS::is_written_rig(const rig_link& link) const NOEXCEPT
+{
+    const auto ptr = store_.rig.get_memory();
+    const auto cell = to_cell<uint32_t, schema::rig>(ptr, link,
+        table::rig::connected_offset);
+
+    return !is_null(cell) && !is_zero(cell->load(std::memory_order_acquire));
+}
+
+TEMPLATE
 bool CLASS::is_active_rig(const rig_link& link) const NOEXCEPT
 {
     const auto ptr = store_.rig.get_memory();
     const auto cell = to_cell<uint8_t, schema::rig>(ptr, link,
         table::rig::active_offset);
 
-    return !is_null(cell) && to_bool(cell->load(std::memory_order_acquire));
+    return is_written_rig(link) && !is_null(cell) &&
+        to_bool(cell->load(std::memory_order_acquire));
 }
 
 TEMPLATE
@@ -157,16 +168,10 @@ TEMPLATE
 rig_links CLASS::to_active_rigs(const rig_link& first) const NOEXCEPT
 {
     rig_links out{};
-    const auto ptr = store_.rig.get_memory();
     const auto count = store_.rig.count().value;
     for (auto link = first.value; link < count; ++link)
-    {
-        const auto cell = to_cell<uint8_t, schema::rig>(ptr, rig_link{ link },
-            table::rig::active_offset);
-
-        if (!is_null(cell) && to_bool(cell->load(std::memory_order_acquire)))
+        if (is_active_rig(link))
             out.push_back(link);
-    }
 
     return out;
 }
