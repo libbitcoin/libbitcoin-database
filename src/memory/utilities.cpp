@@ -601,10 +601,31 @@ bool internal_storage(const std::filesystem::path& path) NOEXCEPT
     }
 }
 
+bool storage_transfer(uint64_t& read, uint64_t& written,
+    const std::filesystem::path& path) NOEXCEPT
+{
+    const auto handle = volume_handle(volume_root(path));
+    if (handle == INVALID_HANDLE_VALUE)
+        return false;
+
+    DWORD size{};
+    DISK_PERFORMANCE performance{};
+    const auto result = ::DeviceIoControl(handle, IOCTL_DISK_PERFORMANCE,
+        nullptr, 0, &performance, sizeof(performance), &size, nullptr);
+
+    ::CloseHandle(handle);
+    if (!to_bool(result))
+        return false;
+
+    read = to_unsigned(performance.BytesRead.QuadPart);
+    written = to_unsigned(performance.BytesWritten.QuadPart);
+    return true;
+}
+
 #elif defined(HAVE_LINUX)
 
-// Block device sysfs directory for the path, empty if not determinable.
-static std::filesystem::path device(
+// Block device sysfs directory of the path's volume, empty if not determinable.
+static std::filesystem::path volume(
     const std::filesystem::path& path) NOEXCEPT
 {
     struct ::stat status{};
@@ -616,11 +637,20 @@ static std::filesystem::path device(
             std::to_string(minor(status.st_dev)));
 
     std::error_code ec{};
-    const auto disk = std::filesystem::canonical(node, ec);
-    if (ec)
+    const auto block = std::filesystem::canonical(node, ec);
+    return ec ? std::filesystem::path{} : block;
+}
+
+// Block device sysfs directory for the path, empty if not determinable.
+static std::filesystem::path device(
+    const std::filesystem::path& path) NOEXCEPT
+{
+    const auto disk = volume(path);
+    if (disk.empty())
         return {};
 
     // Partitions carry no queue, the parent disk holds device attributes.
+    std::error_code ec{};
     return std::filesystem::is_directory(disk / "queue", ec) ? disk :
         disk.parent_path();
 }
@@ -677,6 +707,31 @@ bool internal_storage(const std::filesystem::path& path) NOEXCEPT
         && disk.find("/firewire") == std::string::npos;
 }
 
+bool storage_transfer(uint64_t& read, uint64_t& written,
+    const std::filesystem::path& path) NOEXCEPT
+{
+    const auto block = volume(path);
+    if (block.empty())
+        return false;
+
+    // Fields: reads, merged, sectors read, ticks, writes, merged, sectors
+    // written. Sectors are 512 bytes regardless of the device sector size.
+    uint64_t skip{};
+    uint64_t sectors_read{};
+    uint64_t sectors_written{};
+    BC_PUSH_WARNING(NO_THROW_IN_NOEXCEPT)
+    std::ifstream stream{ block / "stat" };
+    if (!(stream >> skip >> skip >> sectors_read >> skip >> skip >> skip >>
+        sectors_written))
+        return false;
+    BC_POP_WARNING()
+
+    constexpr auto sector = 512_u64;
+    read = ceilinged_multiply(sectors_read, sector);
+    written = ceilinged_multiply(sectors_written, sector);
+    return true;
+}
+
 #else
 
 bool solid_state(const std::filesystem::path&) NOEXCEPT
@@ -687,6 +742,12 @@ bool solid_state(const std::filesystem::path&) NOEXCEPT
 bool internal_storage(const std::filesystem::path&) NOEXCEPT
 {
     return true;
+}
+
+bool storage_transfer(uint64_t&, uint64_t&,
+    const std::filesystem::path&) NOEXCEPT
+{
+    return false;
 }
 
 #endif // HAVE_WINDOWS

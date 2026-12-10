@@ -81,6 +81,11 @@ BCD_API bool solid_state(const std::filesystem::path& path) NOEXCEPT;
 /// True if the path resides on internal storage, or is not determinable.
 BCD_API bool internal_storage(const std::filesystem::path& path) NOEXCEPT;
 
+/// Bytes read from and written to the volume of the path since system start,
+/// false if not determinable.
+BCD_API bool storage_transfer(uint64_t& read, uint64_t& written,
+    const std::filesystem::path& path) NOEXCEPT;
+
 } // namespace database
 } // namespace libbitcoin
 
