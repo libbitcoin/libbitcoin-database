@@ -251,7 +251,8 @@ bool CLASS::filter_silent_matches(silent_matches& out,
 TEMPLATE
 bool CLASS::get_silent_matches(silent_matches& out, tx_links& unconfirmed,
     const stopper& cancel, const system::scan::batch::receiver& keys,
-    size_t first, size_t last, size_t start, size_t stop, bool time) NOEXCEPT
+    size_t first, size_t last, size_t start, size_t stop,
+    bool time) const NOEXCEPT
 {
     using namespace system;
     using link_t = scan::batch::tx_link_t;
