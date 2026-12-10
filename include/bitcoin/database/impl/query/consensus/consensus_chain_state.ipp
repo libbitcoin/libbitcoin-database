@@ -290,6 +290,21 @@ typename CLASS::chain_state_cptr CLASS::get_confirmed_chain_state(
     return system::to_shared<chain_state>(std::move(data), settings);
 }
 
+TEMPLATE
+bool CLASS::get_median_time(uint32_t& out, const system::settings& settings,
+    const header_link& link, size_t height) const NOEXCEPT
+{
+    // The median time past of the child height ends at the block.
+    const auto map = chain_state::get_timestamp_map(add1(height), settings);
+    chain_state::data data{};
+    data.height = height;
+    if (link.is_terminal() || !populate_timestamps(data, map, link))
+        return false;
+
+    out = chain_state::median_time_past(data, settings.forks);
+    return true;
+}
+
 // Chain state (candidate blocks).
 // ----------------------------------------------------------------------------
 

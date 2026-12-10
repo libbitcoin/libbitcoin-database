@@ -104,6 +104,55 @@ BC_AUTO_TEST_CASE(query_consensus__get_candidate_chain_state__block1__expected)
     BC_REQUIRE(state->context() == expected);
 }
 
+// get_median_time
+// ----------------------------------------------------------------------------
+
+BC_AUTO_TEST_CASE(query_consensus__get_median_time__genesis__genesis_timestamp)
+{
+    const system::settings system_settings{ system::chain::selection::mainnet };
+    database::settings database_settings{ test::database_settings() };
+    database_settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ database_settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    uint32_t time{};
+    BC_REQUIRE(query.get_median_time(time, system_settings, query.to_header(test::genesis.hash()), 0));
+    BC_REQUIRE_EQUAL(time, test::genesis.header().timestamp());
+}
+
+BC_AUTO_TEST_CASE(query_consensus__get_median_time__block2__median_of_three)
+{
+    const system::settings system_settings{ system::chain::selection::mainnet };
+    database::settings database_settings{ test::database_settings() };
+    database_settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ database_settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+    BC_REQUIRE(query.set(test::block1, test::context, {}, false, false));
+    BC_REQUIRE(query.set(test::block2, test::context, {}, false, false));
+
+    uint32_t time{};
+    BC_REQUIRE(query.get_median_time(time, system_settings, query.to_header(test::block2.hash()), 2));
+    BC_REQUIRE_EQUAL(time, test::block1.header().timestamp());
+}
+
+BC_AUTO_TEST_CASE(query_consensus__get_median_time__terminal__false)
+{
+    const system::settings system_settings{ system::chain::selection::mainnet };
+    database::settings database_settings{ test::database_settings() };
+    database_settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ database_settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    uint32_t time{};
+    BC_REQUIRE(!query.get_median_time(time, system_settings, database::header_link{}, 0));
+}
+
 // bip9 signaling
 // ----------------------------------------------------------------------------
 // Two block periods with threshold of one, signaled at height 2: started at
