@@ -26,8 +26,8 @@ namespace libbitcoin {
 namespace database {
 
 TEMPLATE
-CLASS::rig_pool(Store& store, const query<Store>& query) NOEXCEPT
-  : store_(store), query_(query)
+CLASS::rig_pool(Store& store) NOEXCEPT
+  : store_(store)
 {
 }
 
