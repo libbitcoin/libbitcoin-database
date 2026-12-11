@@ -114,7 +114,12 @@ constexpr std::array soft_forks
     },
     soft_fork{ &forks::bip360, chain::flags::bip360_rule, "bip360" },
     soft_fork{ &forks::bip_csmux, chain::flags::bip_csmux_rule, "bip_csmux" },
-    soft_fork{ &forks::bip_panic, chain::flags::bip_panic_rule, "bip_panic" }
+    soft_fork{ &forks::bip_panic, chain::flags::bip_panic_rule, "bip_panic" },
+    soft_fork
+    {
+        &forks::bip_hashcover, chain::flags::bip_hashcover_rule,
+        "bip_hashcover"
+    }
 };
 
 void envelope::get_changes(uint32_t& added, uint32_t& removed,
@@ -400,6 +405,21 @@ bool envelope::migrate_4_0_39_to_4_0_40(data_chunk& data,
     return true;
 }
 
+// bip_hashcover follows bip_panic.
+bool envelope::migrate_4_0_40_to_4_0_41(data_chunk& data,
+    const envelope& configured) NOEXCEPT
+{
+    constexpr size_t preceding = 23;
+    constexpr size_t prefix = 4 * sizeof(uint32_t) + sizeof(uint8_t);
+    if (data.size() < prefix + preceding)
+        return false;
+
+    data.insert(std::next(data.begin(), prefix + preceding),
+        to_int<uint8_t>(configured.forks.bip_hashcover));
+    set_schema(data, { 4, 0, 41, 0 });
+    return true;
+}
+
 bool envelope::migrate_step(data_chunk& data,
     const envelope& configured) NOEXCEPT
 {
@@ -436,6 +456,9 @@ bool envelope::migrate_step(data_chunk& data,
 
     if (schema == config::version{ 4, 0, 39, 0 })
         return migrate_4_0_39_to_4_0_40(data, configured);
+
+    if (schema == config::version{ 4, 0, 40, 0 })
+        return migrate_4_0_40_to_4_0_41(data, configured);
 
     return false;
 }
@@ -629,6 +652,7 @@ bool envelope::from_data(reader& source) NOEXCEPT
     forks.bip360 = to_bool(source.read_byte());
     forks.bip_csmux = to_bool(source.read_byte());
     forks.bip_panic = to_bool(source.read_byte());
+    forks.bip_hashcover = to_bool(source.read_byte());
     forks.retarget = to_bool(source.read_byte());
     forks.difficult = to_bool(source.read_byte());
     forks.time_warp_patch = to_bool(source.read_byte());
@@ -761,6 +785,7 @@ bool envelope::to_data(flipper& sink) const NOEXCEPT
     sink.write_byte(to_int<uint8_t>(forks.bip360));
     sink.write_byte(to_int<uint8_t>(forks.bip_csmux));
     sink.write_byte(to_int<uint8_t>(forks.bip_panic));
+    sink.write_byte(to_int<uint8_t>(forks.bip_hashcover));
     sink.write_byte(to_int<uint8_t>(forks.retarget));
     sink.write_byte(to_int<uint8_t>(forks.difficult));
     sink.write_byte(to_int<uint8_t>(forks.time_warp_patch));
