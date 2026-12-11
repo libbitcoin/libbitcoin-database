@@ -110,6 +110,9 @@ public:
     /// Count of body records (or bytes if slab).
     Link count() const NOEXCEPT;
 
+    /// Reduce count as specified.
+    bool truncate(const Link& count) NOEXCEPT;
+
     /// Increase count as necessary to specified.
     bool expand(const Link& count) NOEXCEPT;
 

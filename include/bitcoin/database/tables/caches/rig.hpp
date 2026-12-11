@@ -27,12 +27,11 @@ namespace libbitcoin {
 namespace database {
 namespace table {
 
-/// rig is a mining rig of a channel, the head of its chain of workers.
+/// rig is a mining rig of a channel, found by its key.
 struct rig
-  : public no_map<schema::rig>
+  : public hash_map<schema::rig>
 {
-    using worker = schema::worker::link;
-    using no_map<schema::rig>::nomap;
+    using hash_map<schema::rig>::hashmap;
 
     /// Mining service of the rig (low three bits of flags).
     enum class service : uint8_t
@@ -57,12 +56,12 @@ struct rig
     };
 
     /// Byte offsets of the cells updated in place.
-    static constexpr size_t worker_offset = zero;
-    static constexpr size_t rejected_offset = schema::worker_;
-    static constexpr size_t connected_offset = schema::worker_ +
+    static constexpr size_t rejected_offset = schema::rig::pk +
+        schema::rig::sk;
+    static constexpr size_t connected_offset = rejected_offset +
         sizeof(uint32_t);
-    static constexpr size_t active_offset = schema::worker_ +
-        two * sizeof(uint32_t);
+    static constexpr size_t active_offset = connected_offset +
+        sizeof(uint32_t);
 
     struct record
       : public schema::rig
@@ -82,7 +81,6 @@ struct rig
         inline bool from_data(reader& source) NOEXCEPT
         {
             using namespace system;
-            worker_fk = source.read_little_endian<worker::integer, worker::size>();
             rejected = source.read_little_endian<uint32_t>();
             connected = source.read_little_endian<uint32_t>();
             active = to_bool(source.read_byte());
@@ -107,7 +105,6 @@ struct rig
             const auto flags = bit_or<uint8_t>(static_cast<uint8_t>(service_),
                 shift_left(static_cast<uint8_t>(transport_), service_bits));
 
-            sink.write_little_endian<worker::integer, worker::size>(worker_fk);
             sink.write_little_endian<uint32_t>(rejected);
             sink.write_little_endian<uint32_t>(connected);
             sink.write_byte(to_int<uint8_t>(active));
@@ -123,7 +120,6 @@ struct rig
 
         inline bool operator==(const record&) const NOEXCEPT = default;
 
-        worker::integer worker_fk{ worker::terminal };
         uint32_t rejected{};
         uint32_t connected{};
         bool active{};
@@ -137,13 +133,11 @@ struct rig
     };
 };
 
-/// worker is a worker of a rig, the head of its chain of shares.
+/// worker is a worker of the rig of its rig key, found by its key.
 struct worker
-  : public no_map<schema::worker>
+  : public hash_map<schema::worker>
 {
-    using rig = schema::rig::link;
-    using share = schema::share::link;
-    using no_map<schema::worker>::nomap;
+    using hash_map<schema::worker>::hashmap;
 
     /// Kind of the worker's address (low three bits of address type).
     enum class address_kind : uint8_t
@@ -155,9 +149,6 @@ struct worker
         p2wsh,
         p2tr
     };
-
-    /// Byte offset of the cell updated in place.
-    static constexpr size_t share_offset = schema::worker_;
 
     struct record
       : public schema::worker
@@ -172,9 +163,7 @@ struct worker
 
         inline bool from_data(reader& source) NOEXCEPT
         {
-            worker_fk = source.read_little_endian<link::integer, link::size>();
-            share_fk = source.read_little_endian<share::integer, share::size>();
-            rig_fk = source.read_little_endian<rig::integer, rig::size>();
+            rid = source.read_little_endian<uint32_t>();
             kind = static_cast<address_kind>(source.read_byte());
             source.read_bytes(address_hash.data(), address_hash.size());
             source.read_bytes(name.data(), name.size());
@@ -184,9 +173,7 @@ struct worker
 
         inline bool to_data(flipper& sink) const NOEXCEPT
         {
-            sink.write_little_endian<link::integer, link::size>(worker_fk);
-            sink.write_little_endian<share::integer, share::size>(share_fk);
-            sink.write_little_endian<rig::integer, rig::size>(rig_fk);
+            sink.write_little_endian<uint32_t>(rid);
             sink.write_byte(static_cast<uint8_t>(kind));
             sink.write_bytes(address_hash);
             sink.write_bytes(name);
@@ -196,9 +183,7 @@ struct worker
 
         inline bool operator==(const record&) const NOEXCEPT = default;
 
-        link::integer worker_fk{ link::terminal };
-        share::integer share_fk{ share::terminal };
-        rig::integer rig_fk{};
+        uint32_t rid{};
         address_kind kind{};
         hash_t address_hash{};
         name_t name{};
@@ -209,7 +194,6 @@ struct worker
 struct share
   : public no_map<schema::share>
 {
-    using worker = schema::worker::link;
     using header = schema::header::link;
     using no_map<schema::share>::nomap;
 
@@ -236,8 +220,7 @@ struct share
 
         inline bool from_data(reader& source) NOEXCEPT
         {
-            share_fk = source.read_little_endian<link::integer, link::size>();
-            worker_fk = source.read_little_endian<worker::integer, worker::size>();
+            wid = source.read_little_endian<uint64_t>();
             target = source.read_little_endian<uint32_t>();
             time = source.read_little_endian<uint32_t>();
             outcome_ = source.read_byte();
@@ -248,8 +231,7 @@ struct share
 
         inline bool to_data(flipper& sink) const NOEXCEPT
         {
-            sink.write_little_endian<link::integer, link::size>(share_fk);
-            sink.write_little_endian<worker::integer, worker::size>(worker_fk);
+            sink.write_little_endian<uint64_t>(wid);
             sink.write_little_endian<uint32_t>(target);
             sink.write_little_endian<uint32_t>(time);
             sink.write_byte(outcome_);
@@ -260,8 +242,7 @@ struct share
 
         inline bool operator==(const record&) const NOEXCEPT = default;
 
-        link::integer share_fk{ link::terminal };
-        worker::integer worker_fk{};
+        uint64_t wid{};
         uint32_t target{};
         uint32_t time{};
         uint8_t outcome_{};

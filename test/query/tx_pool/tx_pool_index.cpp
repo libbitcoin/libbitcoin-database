@@ -573,7 +573,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__compact__lost_row_at_ratio__dropped_and_kept_re
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
-    settings.compact_ratio = 50;
+    settings.compactor_ratio = 50;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
@@ -619,7 +619,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__compact__lost_row_below_ratio__not_compacted)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
-    settings.compact_ratio = 51;
+    settings.compactor_ratio = 51;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
@@ -663,7 +663,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__compact__all_rows_lost__compacted_none_kept)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
-    settings.compact_ratio = 50;
+    settings.compactor_ratio = 50;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));

@@ -20,6 +20,7 @@
 #define LIBBITCOIN_DATABASE_QUERY_RIG_POOL_HPP
 
 #include <atomic>
+#include <shared_mutex>
 #include <bitcoin/database/define.hpp>
 #include <bitcoin/database/types/types.hpp>
 
@@ -29,7 +30,9 @@ namespace database {
 template <typename Store>
 class query;
 
-/// Queries of rig tables.
+/// Queries of rig tables. A rig and a worker are found by a key given by the
+/// writer, and rows associate by key: a share to its worker and a worker to
+/// its rig. Links are of rows, which compact moves.
 template <typename Store>
 class rig_pool
 {
@@ -45,6 +48,17 @@ public:
     /// Sync (thread safe).
     /// -----------------------------------------------------------------------
 
+    /// Hold rows in place for reads off the writer's thread.
+    std::shared_lock<std::shared_mutex> hold() const NOEXCEPT;
+
+    /// Row of key, terminal if none.
+    rig_link to_rig(rig_id rid) const NOEXCEPT;
+    worker_link to_worker(worker_id wid) const NOEXCEPT;
+
+    /// Key of row, zero if link is not of a row.
+    rig_id get_rig_id(const rig_link& link) const NOEXCEPT;
+    worker_id get_worker_id(const worker_link& link) const NOEXCEPT;
+
     /// Rows, false if link is not of a row.
     bool get_rig(rig_record& out, const rig_link& link) const NOEXCEPT;
     bool get_worker(worker_record& out,
@@ -56,40 +70,37 @@ public:
     bool is_active_rig(const rig_link& link) const NOEXCEPT;
     uint32_t get_rejected(const rig_link& link) const NOEXCEPT;
 
-    /// Newest worker of rig and newest share of worker, terminal if none.
-    worker_link to_worker(const rig_link& link) const NOEXCEPT;
-    share_link to_share(const worker_link& link) const NOEXCEPT;
-
-    /// Workers of rig, and up to limit shares of worker, newest first.
-    worker_links to_workers(const rig_link& link) const NOEXCEPT;
-    share_links to_shares(const worker_link& link,
-        size_t limit=max_size_t) const NOEXCEPT;
-
-    /// Active rigs at or above first, in link order.
-    rig_links to_active_rigs(const rig_link& first) const NOEXCEPT;
+    /// Active rigs, in row order.
+    rig_links to_active_rigs() const NOEXCEPT;
 
     /// Async (single writer).
     /// -----------------------------------------------------------------------
 
     /// Append rig with its first worker and share, active.
-    bool set_rig(rig_link& rig_out, worker_link& worker_out,
-        share_link& share_out, const rig_record& rig,
+    bool set_rig(share_link& share_out, rig_id rid, worker_id wid,
+        const rig_record& rig, const worker_record& worker,
+        const share_record& share) NOEXCEPT;
+
+    /// Append worker of rig with its first share.
+    bool set_worker(share_link& share_out, rig_id rid, worker_id wid,
         const worker_record& worker, const share_record& share) NOEXCEPT;
 
-    /// Append worker with its first share, as the newest of written rig.
-    bool set_worker(worker_link& worker_out, share_link& share_out,
-        const rig_link& link, const worker_record& worker,
-        const share_record& share) NOEXCEPT;
-
-    /// Append share as the newest of worker.
-    share_link set_share(const worker_link& link,
-        const share_record& share) NOEXCEPT;
+    /// Append share of worker.
+    share_link set_share(worker_id wid, const share_record& share) NOEXCEPT;
 
     /// Count a rejected share of rig.
     bool set_rejected(const rig_link& link) NOEXCEPT;
 
     /// Clear active of rig.
     bool set_inactive(const rig_link& link) NOEXCEPT;
+
+    /// Drop all rows.
+    bool clear() NOEXCEPT;
+
+    /// Drop the rows of inactive rigs and all but the newest limit shares,
+    /// skipped if rows are held.
+    code compact(bool& compacted, size_t limit,
+        const typename Store::event_handler& handler) NOEXCEPT;
 
 protected:
     /// A cell of a row, updated in place, null if link is not of a row.
@@ -98,6 +109,9 @@ protected:
         const typename Table::link& link, size_t offset) NOEXCEPT;
 
 private:
+    // Shared by reads off the writer's thread, exclusive to compact.
+    mutable std::shared_mutex compact_mutex_{};
+
     Store& store_;
     const query<Store>& query_;
 };

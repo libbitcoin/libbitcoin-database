@@ -113,7 +113,7 @@ struct BCD_API settings
     uint32_t maximum_chunk_depth{ 25 };
 
     /// Percentage of pool rows a compaction would drop that triggers it.
-    uint16_t compact_ratio{ 10 };
+    uint16_t compactor_ratio{ 10 };
 
     /// Depth of merkle tree interval caching (used at store create only).
     uint8_t interval_depth{ 11 };
@@ -157,8 +157,8 @@ struct BCD_API settings
     bucket_table state{};
     hash_table pool{};
     simple_table spends{};
-    simple_table rig{};
-    simple_table worker{};
+    bucket_table rig{};
+    bucket_table worker{};
     simple_table share{};
 
     /// Optionals.

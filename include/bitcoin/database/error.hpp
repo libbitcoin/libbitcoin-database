@@ -165,6 +165,7 @@ enum error_t : uint8_t
     compact_wtxid,
     compact_index,
     compact_count,
+    compact_rig,
 
     /// fork reconfiguration
     reconfigure_witness,

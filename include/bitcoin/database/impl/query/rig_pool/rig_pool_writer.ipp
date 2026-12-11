@@ -25,58 +25,34 @@
 namespace libbitcoin {
 namespace database {
 
-// A row is written whole and then published by the cell that reaches it: a
-// rig by its connected cell, a worker and a share by the head of their chain.
+// A rig row is written whole and then published to scans by its connected
+// cell.
 
 // rigs
 // ----------------------------------------------------------------------------
 
 TEMPLATE
-bool CLASS::set_rig(rig_link& rig_out, worker_link& worker_out,
-    share_link& share_out, const rig_record& rig, const worker_record& worker,
+bool CLASS::set_rig(share_link& share_out, rig_id rid, worker_id wid,
+    const rig_record& rig, const worker_record& worker,
     const share_record& share) NOEXCEPT
 {
     using namespace system;
     BC_ASSERT(!is_zero(rig.connected));
 
-    rig_out = store_.rig.allocate(1);
-    if (rig_out.is_terminal())
-        return false;
-
-    worker_out = store_.worker.allocate(1);
-    if (worker_out.is_terminal())
-    {
-        store_.rig.abandon(rig_out, 1);
-        return false;
-    }
-
-    auto share_row = share;
-    share_row.worker_fk = worker_out.value;
-    share_row.share_fk = share_link::terminal;
-    if (!store_.share.put_link(share_out, share_row))
-    {
-        store_.worker.abandon(worker_out, 1);
-        store_.rig.abandon(rig_out, 1);
-        return false;
-    }
-
-    auto worker_row = worker;
-    worker_row.worker_fk = worker_link::terminal;
-    worker_row.share_fk = share_out.value;
-    worker_row.rig_fk = rig_out.value;
-    if (!store_.worker.put(worker_out, worker_row))
-        return false;
-
     auto rig_row = rig;
-    rig_row.worker_fk = worker_out.value;
     rig_row.connected = 0;
     rig_row.active = true;
 
+    rig_link link{};
+    if (!store_.rig.put_link(link, to_little_endian(rid), rig_row) ||
+        !set_worker(share_out, rid, wid, worker, share))
+        return false;
+
     const auto ptr = store_.rig.get_memory();
-    const auto connected = to_cell<uint32_t, schema::rig>(ptr, rig_out,
+    const auto connected = to_cell<uint32_t, schema::rig>(ptr, link,
         table::rig::connected_offset);
 
-    if (is_null(connected) || !store_.rig.put(ptr, rig_out, rig_row))
+    if (is_null(connected))
         return false;
 
     connected->store(native_to_little_end(rig.connected),
@@ -124,77 +100,51 @@ bool CLASS::set_inactive(const rig_link& link) NOEXCEPT
 // ----------------------------------------------------------------------------
 
 TEMPLATE
-bool CLASS::set_worker(worker_link& worker_out, share_link& share_out,
-    const rig_link& link, const worker_record& worker,
-    const share_record& share) NOEXCEPT
+bool CLASS::set_worker(share_link& share_out, rig_id rid, worker_id wid,
+    const worker_record& worker, const share_record& share) NOEXCEPT
 {
-    using namespace system;
-
-    if (link.value >= store_.rig.count().value)
-        return false;
-
-    worker_out = store_.worker.allocate(1);
-    if (worker_out.is_terminal())
-        return false;
-
-    auto share_row = share;
-    share_row.worker_fk = worker_out.value;
-    share_row.share_fk = share_link::terminal;
-    if (!store_.share.put_link(share_out, share_row))
-    {
-        store_.worker.abandon(worker_out, 1);
-        return false;
-    }
-
     auto worker_row = worker;
-    worker_row.worker_fk = to_worker(link).value;
-    worker_row.share_fk = share_out.value;
-    worker_row.rig_fk = link.value;
-    if (!store_.worker.put(worker_out, worker_row))
+    worker_row.rid = rid;
+    if (!store_.worker.put(system::to_little_endian(wid), worker_row))
         return false;
 
-    const auto ptr = store_.rig.get_memory();
-    const auto head = to_cell<worker_link::integer, schema::rig>(ptr, link,
-        table::rig::worker_offset);
-
-    if (is_null(head))
-        return false;
-
-    head->store(native_to_little_end(worker_out.value),
-        std::memory_order_release);
-
-    return true;
+    share_out = set_share(wid, share);
+    return !share_out.is_terminal();
 }
 
 // shares
 // ----------------------------------------------------------------------------
 
 TEMPLATE
-share_link CLASS::set_share(const worker_link& link,
-    const share_record& share) NOEXCEPT
+share_link CLASS::set_share(worker_id wid, const share_record& share) NOEXCEPT
 {
-    using namespace system;
-
-    if (link.value >= store_.worker.count().value)
-        return {};
-
     auto row = share;
-    row.worker_fk = link.value;
-    row.share_fk = to_share(link).value;
+    row.wid = wid;
 
     share_link out{};
-    if (!store_.share.put_link(out, row))
-        return {};
+    return store_.share.put_link(out, row) ? out : share_link{};
+}
 
-    const auto ptr = store_.worker.get_memory();
-    const auto head = to_cell<share_link::integer, schema::worker>(ptr, link,
-        table::worker::share_offset);
+// tables
+// ----------------------------------------------------------------------------
 
-    if (is_null(head))
-        return {};
+TEMPLATE
+bool CLASS::clear() NOEXCEPT
+{
+    return store_.rig.drop() && store_.worker.drop() &&
+        store_.share.drop();
+}
 
-    head->store(native_to_little_end(out.value), std::memory_order_release);
-    return out;
+TEMPLATE
+code CLASS::compact(bool& compacted, size_t limit,
+    const typename Store::event_handler& handler) NOEXCEPT
+{
+    compacted = false;
+    std::unique_lock lock{ compact_mutex_, std::try_to_lock };
+    if (!lock.owns_lock())
+        return error::success;
+
+    return store_.compact_rigs(compacted, limit, handler);
 }
 
 } // namespace database

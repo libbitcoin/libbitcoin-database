@@ -159,6 +159,7 @@ DEFINE_ERROR_T_MESSAGE_MAP(error)
     { compact_wtxid, "compact_wtxid" },
     { compact_index, "compact_index" },
     { compact_count, "compact_count" },
+    { compact_rig, "compact_rig" },
 
     // fork reconfiguration
     { reconfigure_witness, "witness forks require witness" },

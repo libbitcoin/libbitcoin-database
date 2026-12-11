@@ -398,6 +398,159 @@ bool CLASS::index_pool() NOEXCEPT
     return true;
 }
 
+// A rig is kept if active, a worker if of a kept rig, and a share if of a kept
+// worker and among the newest limit of these. Rows kept move down in row order
+// over rows dropped, each rig and worker committed to its cleared head under
+// its key. Staged body is not rewritable, so share body is mapped shared for
+// move. Requires nothing reading the tables, and failure leaves them undefined.
+TEMPLATE
+code CLASS::compact_rigs(bool& compacted, size_t limit,
+    const event_handler& handler) NOEXCEPT
+{
+    using namespace system;
+    using rig_t = table::rig::link::integer;
+    using worker_t = table::worker::link::integer;
+    using share_t = table::share::link::integer;
+    compacted = false;
+
+    rig_links rigs{};
+    worker_links workers{};
+    share_links shares{};
+    std::unordered_set<rig_id> rids{};
+    std::unordered_set<worker_id> wids{};
+
+    const auto rig_end = rig.count().value;
+    for (rig_t row{}; row < rig_end; ++row)
+    {
+        table::rig::record record{};
+        if (!rig.get(row, record))
+            return error::compact_retain;
+
+        if (!record.active || is_zero(record.connected))
+            continue;
+
+        rigs.push_back(row);
+        rids.insert(from_little_endian<rig_id>(rig.get_key(row)));
+    }
+
+    const auto worker_end = worker.count().value;
+    for (worker_t row{}; row < worker_end; ++row)
+    {
+        table::worker::record record{};
+        if (!worker.get(row, record))
+            return error::compact_retain;
+
+        if (!rids.contains(record.rid))
+            continue;
+
+        workers.push_back(row);
+        wids.insert(from_little_endian<worker_id>(worker.get_key(row)));
+    }
+
+    const auto share_end = share.count().value;
+    for (share_t row{}; row < share_end; ++row)
+    {
+        table::share::record record{};
+        if (!share.get(row, record))
+            return error::compact_retain;
+
+        if (wids.contains(record.wid))
+            shares.push_back(row);
+    }
+
+    if (shares.size() > limit)
+        shares.erase(shares.begin(), std::prev(shares.end(), limit));
+
+    if (rigs.size() == rig_end && workers.size() == worker_end &&
+        shares.size() == share_end)
+        return error::success;
+
+    handler(event_t::unload_file, table_t::share_body);
+    auto ec = share.restage(false);
+    handler(event_t::load_file, table_t::share_body);
+
+    if (!ec)
+    {
+        handler(event_t::compact_table, table_t::rig_head);
+        handler(event_t::compact_table, table_t::rig_body);
+        handler(event_t::compact_table, table_t::worker_head);
+        handler(event_t::compact_table, table_t::worker_body);
+        handler(event_t::compact_table, table_t::share_body);
+
+        const auto rig_count = possible_narrow_cast<rig_t>(rigs.size());
+        const auto worker_count = possible_narrow_cast<worker_t>(
+            workers.size());
+        const auto share_count = possible_narrow_cast<share_t>(shares.size());
+
+        if (!rig.clear() || !worker.clear())
+            ec = error::compact_clear;
+        else if (!move_rigs(rigs) || !move_workers(workers) ||
+            !move_shares(shares))
+            ec = error::compact_rig;
+        else if (!rig.truncate(rig_count) || !worker.truncate(worker_count) ||
+            !share.truncate(share_count))
+            ec = error::compact_truncate;
+        else if (!rig.backup() || !worker.backup() || !share.backup())
+            ec = error::compact_count;
+    }
+
+    // Unloading reclaims disk space to logical extent.
+    handler(event_t::unload_file, table_t::share_body);
+    if (const auto restaged = share.restage(true); !ec) ec = restaged;
+    handler(event_t::load_file, table_t::share_body);
+
+    compacted = !ec;
+    return ec;
+}
+
+// protected
+TEMPLATE
+bool CLASS::move_rigs(const rig_links& rows) NOEXCEPT
+{
+    table::rig::link::integer next{};
+    for (const auto row: rows)
+    {
+        table::rig::record record{};
+        const auto key = rig.get_key(row);
+        if (!rig.get(row, record) || !rig.put(next++, key, record))
+            return false;
+    }
+
+    return true;
+}
+
+// protected
+TEMPLATE
+bool CLASS::move_workers(const worker_links& rows) NOEXCEPT
+{
+    table::worker::link::integer next{};
+    for (const auto row: rows)
+    {
+        table::worker::record record{};
+        const auto key = worker.get_key(row);
+        if (!worker.get(row, record) || !worker.put(next++, key, record))
+            return false;
+    }
+
+    return true;
+}
+
+// protected
+TEMPLATE
+bool CLASS::move_shares(const share_links& rows) NOEXCEPT
+{
+    table::share::link::integer next{};
+    const auto ptr = share.get_memory();
+    for (const auto row: rows)
+    {
+        table::share::record record{};
+        if (!share.get(row, record) || !share.put(ptr, next++, record))
+            return false;
+    }
+
+    return true;
+}
+
 } // namespace database
 } // namespace libbitcoin
 

@@ -78,6 +78,8 @@ struct BCD_API envelope
 
     /// Migrate a serialized 4.0.37 envelope to 4.0.38.
     static bool migrate_4_0_37_to_4_0_38(system::data_chunk& data) NOEXCEPT;
+    static bool migrate_4_0_38_to_4_0_39(system::data_chunk& data,
+        const envelope& configured) NOEXCEPT;
 
     /// Rules that require witness data.
     static constexpr uint32_t witness_rules =
@@ -183,6 +185,8 @@ struct BCD_API envelope
     uint32_t duplicate_buckets{};
     uint32_t pool_buckets{};
     uint32_t wtxid_buckets{};
+    uint32_t rig_buckets{};
+    uint32_t worker_buckets{};
     uint8_t header_k{};
     uint8_t ins_k{};
     uint8_t outs_k{};

@@ -86,6 +86,10 @@ public:
     code compact(bool& compacted, pool_links& out, size_t ratio,
         const event_handler& handler) NOEXCEPT;
 
+    /// Drop the rows of inactive rigs and all but the newest limit shares.
+    code compact_rigs(bool& compacted, size_t limit,
+        const event_handler& handler) NOEXCEPT;
+
     /// Snapshot the set of tables (from loaded, leaves loaded).
     code snapshot(const event_handler& handler, bool trim=false) NOEXCEPT;
 
@@ -129,7 +133,7 @@ public:
     size_t maximum_chunk_depth() const NOEXCEPT;
 
     /// Percentage of pool rows a compaction would drop that triggers it.
-    size_t compact_ratio() const NOEXCEPT;
+    size_t compactor_ratio() const NOEXCEPT;
 
     /// Settings envelope stored at store creation.
     const database::envelope& get_envelope() const NOEXCEPT;
@@ -218,8 +222,9 @@ protected:
     code migrate_4_0_34_to_4_0_35(database::envelope& stored,
         const database::envelope& configured,
         const event_handler& handler) NOEXCEPT;
-    code migrate_4_0_36_to_4_0_37(const event_handler& handler) NOEXCEPT;
-    code migrate_4_0_37_to_4_0_38(const event_handler& handler) NOEXCEPT;
+    code migrate_4_0_38_to_4_0_39(database::envelope& stored,
+        const database::envelope& configured,
+        const event_handler& handler) NOEXCEPT;
     code recreate_pool(database::envelope& stored,
         const database::envelope& configured,
         const event_handler& handler) NOEXCEPT;
@@ -264,6 +269,12 @@ protected:
     };
 
     using retentions = std::vector<retention>;
+
+    /// Move the rows kept (ascending) down to rows from zero (compact_rigs
+    /// helpers), each rig and worker committed to its head under its key.
+    bool move_rigs(const rig_links& rows) NOEXCEPT;
+    bool move_workers(const worker_links& rows) NOEXCEPT;
+    bool move_shares(const share_links& rows) NOEXCEPT;
 
     /// Retain the pool records of txs that can yet confirm (compact helpers).
     bool retain_pool(retentions& out) NOEXCEPT;
@@ -399,7 +410,8 @@ protected:
     Storage<one> wtxid_head_;
     Storage<one> wtxid_body_;
 
-    // record nomaps (rig and worker bodies map shared, rewritten in place)
+    // record hashmaps and nomap (rig and worker bodies map shared, rewritten
+    // in place)
     Storage<one> rig_head_;
     Storage<one> rig_body_;
     Storage<one> worker_head_;
