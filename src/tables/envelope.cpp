@@ -111,7 +111,10 @@ constexpr std::array soft_forks
     {
         &forks::bip54_coinbase, chain::flags::bip54_coinbase_rule,
         "bip54_coinbase"
-    }
+    },
+    soft_fork{ &forks::bip360, chain::flags::bip360_rule, "bip360" },
+    soft_fork{ &forks::bip_csmux, chain::flags::bip_csmux_rule, "bip_csmux" },
+    soft_fork{ &forks::bip_panic, chain::flags::bip_panic_rule, "bip_panic" }
 };
 
 void envelope::get_changes(uint32_t& added, uint32_t& removed,
@@ -335,6 +338,68 @@ bool envelope::migrate_4_0_38_to_4_0_39(data_chunk& data,
     return true;
 }
 
+// bip360, bip_csmux, bip_panic follow bip54_coinbase.
+// bip9_version_bit4 follows bip9_version_bit3.
+// bip9_bit4_deployment follows bip9_bit3_deployment.
+bool envelope::migrate_4_0_39_to_4_0_40(data_chunk& data,
+    const envelope& configured) NOEXCEPT
+{
+    constexpr size_t forks = 28;
+    constexpr size_t preceding = 20;
+    constexpr size_t prefix = 4 * sizeof(uint32_t) + sizeof(uint8_t);
+    constexpr size_t versions = prefix + forks + sizeof(uint64_t) +
+        14 * sizeof(uint32_t);
+    constexpr size_t fixed = versions + 2 * sizeof(uint32_t);
+    constexpr size_t sizes = 7;
+    constexpr size_t deployments = 4;
+
+    read::bytes::copy source{ data };
+    source.skip_bytes(fixed);
+    for (size_t size{}; size < sizes; ++size)
+        source.read_size();
+
+    for (size_t index{}; index < deployments; ++index)
+    {
+        source.skip_bytes(3 * sizeof(uint32_t));
+        source.read_size();
+        source.read_size();
+        source.skip_bytes(sizeof(uint8_t));
+    }
+
+    const auto end = source.get_read_position();
+    if (!source)
+        return false;
+
+    const auto& bit4 = configured.bip9_bit4_deployment;
+    data_chunk record(3 * sizeof(uint32_t) + sizeof(uint8_t) +
+        variable_size(bit4.threshold) +
+        variable_size(bit4.activation_height));
+
+    write::bytes::copy sink{ record };
+    sink.write_little_endian<uint32_t>(bit4.flags);
+    sink.write_little_endian<uint32_t>(bit4.start);
+    sink.write_little_endian<uint32_t>(bit4.timeout);
+    sink.write_variable(bit4.threshold);
+    sink.write_variable(bit4.activation_height);
+    sink.write_byte(to_int<uint8_t>(bit4.speedy));
+
+    // Inserted from back, so that preceding offsets are unchanged.
+    const auto version = to_little_endian(configured.bip9_version_bit4);
+    const data_array<3> added
+    {
+        to_int<uint8_t>(configured.forks.bip360),
+        to_int<uint8_t>(configured.forks.bip_csmux),
+        to_int<uint8_t>(configured.forks.bip_panic)
+    };
+    data.insert(std::next(data.begin(), end), record.begin(), record.end());
+    data.insert(std::next(data.begin(), versions), version.begin(),
+        version.end());
+    data.insert(std::next(data.begin(), prefix + preceding), added.begin(),
+        added.end());
+    set_schema(data, { 4, 0, 40, 0 });
+    return true;
+}
+
 bool envelope::migrate_step(data_chunk& data,
     const envelope& configured) NOEXCEPT
 {
@@ -368,6 +433,9 @@ bool envelope::migrate_step(data_chunk& data,
 
     if (schema == config::version{ 4, 0, 38, 0 })
         return migrate_4_0_38_to_4_0_39(data, configured);
+
+    if (schema == config::version{ 4, 0, 39, 0 })
+        return migrate_4_0_39_to_4_0_40(data, configured);
 
     return false;
 }
@@ -431,6 +499,7 @@ string_list envelope::apply(system::settings& bitcoin, settings& database,
     assign(bitcoin.bip9_version_bit1, bip9_version_bit1, "bip9_version_bit1");
     assign(bitcoin.bip9_version_bit2, bip9_version_bit2, "bip9_version_bit2");
     assign(bitcoin.bip9_version_bit3, bip9_version_bit3, "bip9_version_bit3");
+    assign(bitcoin.bip9_version_bit4, bip9_version_bit4, "bip9_version_bit4");
     assign(bitcoin.bip9_version_base, bip9_version_base, "bip9_version_base");
     assign(bitcoin.bip16_activation_time, bip16_activation_time, "bip16_activation_time");
     assign(bitcoin.bip34_activation_threshold, bip34_activation_threshold, "bip34_activation_threshold");
@@ -444,6 +513,7 @@ string_list envelope::apply(system::settings& bitcoin, settings& database,
     assign(bitcoin.bip9_bit1_deployment, bip9_bit1_deployment, "bip9_bit1_deployment");
     assign(bitcoin.bip9_bit2_deployment, bip9_bit2_deployment, "bip9_bit2_deployment");
     assign(bitcoin.bip9_bit3_deployment, bip9_bit3_deployment, "bip9_bit3_deployment");
+    assign(bitcoin.bip9_bit4_deployment, bip9_bit4_deployment, "bip9_bit4_deployment");
     assign(bitcoin.milestone, milestone, "milestone");
     assign(bitcoin.signet_challenge, signet_challenge, "signet_challenge");
 
@@ -493,6 +563,7 @@ envelope::envelope(const system::settings& bitcoin, const settings& database,
     bip9_version_bit1(bitcoin.bip9_version_bit1),
     bip9_version_bit2(bitcoin.bip9_version_bit2),
     bip9_version_bit3(bitcoin.bip9_version_bit3),
+    bip9_version_bit4(bitcoin.bip9_version_bit4),
     bip9_version_base(bitcoin.bip9_version_base),
     bip16_activation_time(bitcoin.bip16_activation_time),
     bip34_activation_threshold(bitcoin.bip34_activation_threshold),
@@ -506,6 +577,7 @@ envelope::envelope(const system::settings& bitcoin, const settings& database,
     bip9_bit1_deployment(bitcoin.bip9_bit1_deployment),
     bip9_bit2_deployment(bitcoin.bip9_bit2_deployment),
     bip9_bit3_deployment(bitcoin.bip9_bit3_deployment),
+    bip9_bit4_deployment(bitcoin.bip9_bit4_deployment),
     top_checkpoint(bitcoin.top_checkpoint()),
     milestone(bitcoin.milestone),
     signet_challenge(bitcoin.signet_challenge),
@@ -554,6 +626,9 @@ bool envelope::from_data(reader& source) NOEXCEPT
     forks.bip54_sigops = to_bool(source.read_byte());
     forks.bip54_txsize = to_bool(source.read_byte());
     forks.bip54_coinbase = to_bool(source.read_byte());
+    forks.bip360 = to_bool(source.read_byte());
+    forks.bip_csmux = to_bool(source.read_byte());
+    forks.bip_panic = to_bool(source.read_byte());
     forks.retarget = to_bool(source.read_byte());
     forks.difficult = to_bool(source.read_byte());
     forks.time_warp_patch = to_bool(source.read_byte());
@@ -578,6 +653,7 @@ bool envelope::from_data(reader& source) NOEXCEPT
     bip9_version_bit1 = source.read_little_endian<uint32_t>();
     bip9_version_bit2 = source.read_little_endian<uint32_t>();
     bip9_version_bit3 = source.read_little_endian<uint32_t>();
+    bip9_version_bit4 = source.read_little_endian<uint32_t>();
     bip9_version_base = source.read_little_endian<uint32_t>();
     bip16_activation_time = source.read_little_endian<uint32_t>();
     bip34_activation_threshold = source.read_size();
@@ -604,6 +680,7 @@ bool envelope::from_data(reader& source) NOEXCEPT
     bip9_bit1_deployment = read_deployment();
     bip9_bit2_deployment = read_deployment();
     bip9_bit3_deployment = read_deployment();
+    bip9_bit4_deployment = read_deployment();
 
     const auto read_checkpoint = [&]() NOEXCEPT
     {
@@ -681,6 +758,9 @@ bool envelope::to_data(flipper& sink) const NOEXCEPT
     sink.write_byte(to_int<uint8_t>(forks.bip54_sigops));
     sink.write_byte(to_int<uint8_t>(forks.bip54_txsize));
     sink.write_byte(to_int<uint8_t>(forks.bip54_coinbase));
+    sink.write_byte(to_int<uint8_t>(forks.bip360));
+    sink.write_byte(to_int<uint8_t>(forks.bip_csmux));
+    sink.write_byte(to_int<uint8_t>(forks.bip_panic));
     sink.write_byte(to_int<uint8_t>(forks.retarget));
     sink.write_byte(to_int<uint8_t>(forks.difficult));
     sink.write_byte(to_int<uint8_t>(forks.time_warp_patch));
@@ -705,6 +785,7 @@ bool envelope::to_data(flipper& sink) const NOEXCEPT
     sink.write_little_endian<uint32_t>(bip9_version_bit1);
     sink.write_little_endian<uint32_t>(bip9_version_bit2);
     sink.write_little_endian<uint32_t>(bip9_version_bit3);
+    sink.write_little_endian<uint32_t>(bip9_version_bit4);
     sink.write_little_endian<uint32_t>(bip9_version_base);
     sink.write_little_endian<uint32_t>(bip16_activation_time);
     sink.write_variable(bip34_activation_threshold);
@@ -730,6 +811,7 @@ bool envelope::to_data(flipper& sink) const NOEXCEPT
     write_deployment(bip9_bit1_deployment);
     write_deployment(bip9_bit2_deployment);
     write_deployment(bip9_bit3_deployment);
+    write_deployment(bip9_bit4_deployment);
 
     const auto write_checkpoint = [&](const chain::checkpoint& in) NOEXCEPT
     {
@@ -805,7 +887,7 @@ size_t envelope::serialized_size() const NOEXCEPT
         (13 * sizeof(uint8_t)) +
         forks_count +
         ( 1 * sizeof(uint64_t)) +
-        (19 * sizeof(uint32_t)) +
+        (20 * sizeof(uint32_t)) +
         pool_top_size +
         (activation_count * activation_size);
 
@@ -833,6 +915,7 @@ size_t envelope::serialized_size() const NOEXCEPT
         deployment_size(bip9_bit1_deployment) +
         deployment_size(bip9_bit2_deployment) +
         deployment_size(bip9_bit3_deployment) +
+        deployment_size(bip9_bit4_deployment) +
         checkpoint_size(top_checkpoint) +
         checkpoint_size(milestone) +
         signet_challenge.serialized_size(true);

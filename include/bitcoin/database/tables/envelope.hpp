@@ -80,6 +80,8 @@ struct BCD_API envelope
     static bool migrate_4_0_37_to_4_0_38(system::data_chunk& data) NOEXCEPT;
     static bool migrate_4_0_38_to_4_0_39(system::data_chunk& data,
         const envelope& configured) NOEXCEPT;
+    static bool migrate_4_0_39_to_4_0_40(system::data_chunk& data,
+        const envelope& configured) NOEXCEPT;
 
     /// Rules that require witness data.
     static constexpr uint32_t witness_rules =
@@ -87,7 +89,10 @@ struct BCD_API envelope
         system::chain::flags::bip143_rule |
         system::chain::flags::bip147_rule |
         system::chain::flags::bip341_rule |
-        system::chain::flags::bip342_rule;
+        system::chain::flags::bip342_rule |
+        system::chain::flags::bip360_rule |
+        system::chain::flags::bip_csmux_rule |
+        system::chain::flags::bip_panic_rule;
 
     /// Rules of soft forks that configured adds to and removes from stored.
     static void get_changes(uint32_t& added, uint32_t& removed,
@@ -108,7 +113,7 @@ struct BCD_API envelope
     /// Migrate a serialized readable envelope to the compiled schema.
     static bool migrate(system::data_chunk& data,
         const envelope& configured) NOEXCEPT;
-    static constexpr size_t forks_count = 28;
+    static constexpr size_t forks_count = 31;
     static constexpr auto activation_count = to_bits(sizeof(uint32_t));
     static constexpr size_t activation_size = sizeof(uint32_t) +
         schema::header::pk;
@@ -159,6 +164,7 @@ struct BCD_API envelope
     uint32_t bip9_version_bit1{};
     uint32_t bip9_version_bit2{};
     uint32_t bip9_version_bit3{};
+    uint32_t bip9_version_bit4{};
     uint32_t bip9_version_base{};
     uint32_t bip16_activation_time{};
     size_t bip34_activation_threshold{};
@@ -172,6 +178,7 @@ struct BCD_API envelope
     system::chain::chain_state::deployment bip9_bit1_deployment{};
     system::chain::chain_state::deployment bip9_bit2_deployment{};
     system::chain::chain_state::deployment bip9_bit3_deployment{};
+    system::chain::chain_state::deployment bip9_bit4_deployment{};
     system::chain::checkpoint top_checkpoint{};
     system::chain::checkpoint milestone{};
     system::chain::script signet_challenge{};

@@ -22,7 +22,7 @@ BC_AUTO_TEST_SUITE(envelope_tests)
 
 using namespace system;
 
-constexpr auto default_size = 538_size;
+constexpr auto default_size = 560_size;
 
 static data_chunk to_chunk(const envelope& instance)
 {
@@ -52,7 +52,7 @@ BC_AUTO_TEST_CASE(envelope__serialized_size__default__expected)
 BC_AUTO_TEST_CASE(envelope__to_data__default__expected_version)
 {
     const envelope instance{};
-    BC_REQUIRE_EQUAL(instance.schema, system::config::version(4, 0, 39, 0));
+    BC_REQUIRE_EQUAL(instance.schema, system::config::version(4, 0, 40, 0));
     BC_REQUIRE_EQUAL(to_chunk(instance).front(), schema::version.front());
 }
 
@@ -229,7 +229,12 @@ BC_AUTO_TEST_CASE(envelope__construct__mainnet__expected)
     BC_REQUIRE(instance.forks.bip54_sigops);
     BC_REQUIRE(instance.forks.bip54_txsize);
     BC_REQUIRE(instance.forks.bip54_coinbase);
+    BC_REQUIRE(!instance.forks.bip360);
+    BC_REQUIRE(!instance.forks.bip_csmux);
+    BC_REQUIRE(!instance.forks.bip_panic);
     BC_REQUIRE_EQUAL(instance.bip9_bit3_deployment.threshold, 0u);
+    BC_REQUIRE_EQUAL(instance.bip9_bit4_deployment.threshold, 1815u);
+    BC_REQUIRE_EQUAL(instance.bip9_version_bit4, 16u);
     BC_REQUIRE(instance.provide_filters);
     BC_REQUIRE_EQUAL(instance.interval_depth, configuration.interval_depth);
     BC_REQUIRE_EQUAL(instance.header_buckets, configuration.header.buckets);
@@ -429,6 +434,11 @@ BC_AUTO_TEST_CASE(envelope__migrate_step__4_0_31__stepwise_expected)
     configured.require_witness = true;
     configured.bip9_bit3_deployment = system::settings{ chain::selection::mainnet }.bip9_bit3_deployment;
     configured.bip9_version_bit3 = 8;
+    configured.bip9_bit4_deployment = system::settings{ chain::selection::mainnet }.bip9_bit4_deployment;
+    configured.bip9_version_bit4 = 16;
+    configured.forks.bip360 = true;
+    configured.forks.bip_csmux = false;
+    configured.forks.bip_panic = false;
     auto data = test::envelope_4_0_31;
     BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 31, 0));
 
@@ -472,6 +482,11 @@ BC_AUTO_TEST_CASE(envelope__migrate_step__4_0_31__stepwise_expected)
     BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 39, 0));
     BC_REQUIRE_EQUAL(data.size(), test::envelope_4_0_31.size() + 4u - 4u * 19u - 4u * 4u + 4u + 8u);
 
+    // 4.0.39 -> 4.0.40 (three forks, one version and one 21 byte deployment added)
+    BC_REQUIRE(envelope::migrate_step(data, configured));
+    BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 40, 0));
+    BC_REQUIRE_EQUAL(data.size(), test::envelope_4_0_31.size() + 4u - 4u * 19u - 4u * 4u + 4u + 8u + 3u + 4u + 21u);
+
     // compiled
     BC_REQUIRE(envelope::get_schema(data) == envelope::compiled);
     BC_REQUIRE(!envelope::migrate_step(data, configured));
@@ -487,7 +502,14 @@ BC_AUTO_TEST_CASE(envelope__migrate_step__4_0_31__stepwise_expected)
     BC_REQUIRE(out.bip9_bit3_deployment == configured.bip9_bit3_deployment);
     BC_REQUIRE_EQUAL(out.bip9_version_bit2, 4u);
     BC_REQUIRE_EQUAL(out.bip9_version_bit3, 8u);
+    BC_REQUIRE_EQUAL(out.bip9_version_bit4, 16u);
     BC_REQUIRE_EQUAL(out.bip9_version_base, 0x20000000u);
+    BC_REQUIRE(out.bip9_bit4_deployment == configured.bip9_bit4_deployment);
+    BC_REQUIRE(out.forks.bip360);
+    BC_REQUIRE(!out.forks.bip_csmux);
+    BC_REQUIRE(!out.forks.bip_panic);
+    BC_REQUIRE(out.forks.bip54_coinbase);
+    BC_REQUIRE(out.forks.retarget);
 }
 
 BC_AUTO_TEST_CASE(envelope__migrate_4_0_30_to_4_0_31__schema_only)
@@ -545,6 +567,12 @@ BC_AUTO_TEST_CASE(envelope__migrate_4_0_35_to_4_0_36__short__false)
 {
     data_chunk data(100);
     BC_REQUIRE(!envelope::migrate_4_0_35_to_4_0_36(data, envelope{}));
+}
+
+BC_AUTO_TEST_CASE(envelope__migrate_4_0_39_to_4_0_40__short__false)
+{
+    data_chunk data(100);
+    BC_REQUIRE(!envelope::migrate_4_0_39_to_4_0_40(data, envelope{}));
 }
 
 BC_AUTO_TEST_CASE(envelope__migrate__4_0_30__compiled)
