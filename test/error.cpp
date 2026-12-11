@@ -908,6 +908,15 @@ BC_AUTO_TEST_CASE(error_t__code__compact_count__true_expected_message)
     BC_REQUIRE_EQUAL(ec.message(), "compact_count");
 }
 
+BC_AUTO_TEST_CASE(error_t__code__compact_rig__true_expected_message)
+{
+    constexpr auto value = error::compact_rig;
+    const auto ec = code(value);
+    BC_REQUIRE(ec);
+    BC_REQUIRE(ec == value);
+    BC_REQUIRE_EQUAL(ec.message(), "compact_rig");
+}
+
 BC_AUTO_TEST_CASE(error_t__code__reconfigure_witness__true_expected_message)
 {
     constexpr auto value = error::reconfigure_witness;

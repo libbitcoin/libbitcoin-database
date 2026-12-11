@@ -25,58 +25,34 @@
 namespace libbitcoin {
 namespace database {
 
-// A row is written whole and then published by the cell that reaches it: a
-// rig by its connected cell, a worker and a share by the head of their chain.
+// A rig row is written whole and then published to scans by its connected
+// cell.
 
 // rigs
 // ----------------------------------------------------------------------------
 
 TEMPLATE
-bool CLASS::set_rig(rig_link& rig_out, worker_link& worker_out,
-    share_link& share_out, const rig_record& rig, const worker_record& worker,
+bool CLASS::set_rig(share_link& share_out, rig_id rid, worker_id wid,
+    const rig_record& rig, const worker_record& worker,
     const share_record& share) NOEXCEPT
 {
     using namespace system;
     BC_ASSERT(!is_zero(rig.connected));
 
-    rig_out = store_.rig.allocate(1);
-    if (rig_out.is_terminal())
-        return false;
-
-    worker_out = store_.worker.allocate(1);
-    if (worker_out.is_terminal())
-    {
-        store_.rig.abandon(rig_out, 1);
-        return false;
-    }
-
-    auto share_row = share;
-    share_row.worker_fk = worker_out.value;
-    share_row.share_fk = share_link::terminal;
-    if (!store_.share.put_link(share_out, share_row))
-    {
-        store_.worker.abandon(worker_out, 1);
-        store_.rig.abandon(rig_out, 1);
-        return false;
-    }
-
-    auto worker_row = worker;
-    worker_row.worker_fk = worker_link::terminal;
-    worker_row.share_fk = share_out.value;
-    worker_row.rig_fk = rig_out.value;
-    if (!store_.worker.put(worker_out, worker_row))
-        return false;
-
     auto rig_row = rig;
-    rig_row.worker_fk = worker_out.value;
     rig_row.connected = 0;
     rig_row.active = true;
 
+    rig_link link{};
+    if (!store_.rig.put_link(link, to_little_endian(rid), rig_row) ||
+        !set_worker(share_out, rid, wid, worker, share))
+        return false;
+
     const auto ptr = store_.rig.get_memory();
-    const auto connected = to_cell<uint32_t, schema::rig>(ptr, rig_out,
+    const auto connected = to_cell<uint32_t, schema::rig>(ptr, link,
         table::rig::connected_offset);
 
-    if (is_null(connected) || !store_.rig.put(ptr, rig_out, rig_row))
+    if (is_null(connected))
         return false;
 
     connected->store(native_to_little_end(rig.connected),
@@ -124,184 +100,51 @@ bool CLASS::set_inactive(const rig_link& link) NOEXCEPT
 // ----------------------------------------------------------------------------
 
 TEMPLATE
-bool CLASS::set_worker(worker_link& worker_out, share_link& share_out,
-    const rig_link& link, const worker_record& worker,
-    const share_record& share) NOEXCEPT
+bool CLASS::set_worker(share_link& share_out, rig_id rid, worker_id wid,
+    const worker_record& worker, const share_record& share) NOEXCEPT
 {
-    using namespace system;
-
-    if (link.value >= store_.rig.count().value)
-        return false;
-
-    worker_out = store_.worker.allocate(1);
-    if (worker_out.is_terminal())
-        return false;
-
-    auto share_row = share;
-    share_row.worker_fk = worker_out.value;
-    share_row.share_fk = share_link::terminal;
-    if (!store_.share.put_link(share_out, share_row))
-    {
-        store_.worker.abandon(worker_out, 1);
-        return false;
-    }
-
     auto worker_row = worker;
-    worker_row.worker_fk = to_worker(link).value;
-    worker_row.share_fk = share_out.value;
-    worker_row.rig_fk = link.value;
-    if (!store_.worker.put(worker_out, worker_row))
+    worker_row.rid = rid;
+    if (!store_.worker.put(system::to_little_endian(wid), worker_row))
         return false;
 
-    const auto ptr = store_.rig.get_memory();
-    const auto head = to_cell<worker_link::integer, schema::rig>(ptr, link,
-        table::rig::worker_offset);
-
-    if (is_null(head))
-        return false;
-
-    head->store(native_to_little_end(worker_out.value),
-        std::memory_order_release);
-
-    return true;
+    share_out = set_share(wid, share);
+    return !share_out.is_terminal();
 }
 
 // shares
 // ----------------------------------------------------------------------------
 
 TEMPLATE
-share_link CLASS::set_share(const worker_link& link,
-    const share_record& share) NOEXCEPT
+share_link CLASS::set_share(worker_id wid, const share_record& share) NOEXCEPT
 {
-    using namespace system;
-
-    if (link.value >= store_.worker.count().value)
-        return {};
-
     auto row = share;
-    row.worker_fk = link.value;
-    row.share_fk = to_share(link).value;
+    row.wid = wid;
 
     share_link out{};
-    if (!store_.share.put_link(out, row))
-        return {};
-
-    const auto ptr = store_.worker.get_memory();
-    const auto head = to_cell<share_link::integer, schema::worker>(ptr, link,
-        table::worker::share_offset);
-
-    if (is_null(head))
-        return {};
-
-    head->store(native_to_little_end(out.value), std::memory_order_release);
-    return out;
+    return store_.share.put_link(out, row) ? out : share_link{};
 }
 
-// compact
+// tables
 // ----------------------------------------------------------------------------
 
-// private
 TEMPLATE
-share_link::integer CLASS::to_kept(const share_integers& kept,
-    share_link::integer link) NOEXCEPT
+bool CLASS::clear() NOEXCEPT
 {
-    using namespace system;
-    const auto it = std::lower_bound(kept.begin(), kept.end(), link);
-    if (it == kept.end() || *it != link)
-        return share_link::terminal;
-
-    return possible_narrow_sign_cast<share_link::integer>(
-        std::distance(kept.begin(), it));
-}
-
-// private
-// Shares are in order of time, so those kept move down in their order.
-TEMPLATE
-bool CLASS::compact_shares(bool& compacted, const worker_links& workers,
-    size_t limit) NOEXCEPT
-{
-    using namespace system;
-    using integer = share_link::integer;
-
-    share_record row{};
-    share_integers kept{};
-    const auto count = store_.share.count().value;
-    for (integer link{}; link < count; ++link)
-        if (get_share(row, link) && std::binary_search(workers.begin(),
-            workers.end(), row.worker_fk))
-            kept.push_back(link);
-
-    if (kept.size() > limit)
-        kept.erase(kept.begin(), std::prev(kept.end(), limit));
-
-    if (kept.size() == count)
-        return true;
-
-    {
-        const auto ptr = store_.share.get_memory();
-        for (size_t position{}; position < kept.size(); ++position)
-        {
-            if (!get_share(row, kept.at(position)))
-                return false;
-
-            row.share_fk = to_kept(kept, row.share_fk);
-            if (!store_.share.put(ptr, possible_narrow_cast<integer>(position),
-                row))
-                return false;
-        }
-    }
-
-    {
-        const auto ptr = store_.worker.get_memory();
-        for (const auto worker: workers)
-        {
-            const auto head = to_cell<integer, schema::worker>(ptr, worker,
-                table::worker::share_offset);
-
-            if (is_null(head))
-                return false;
-
-            head->store(native_to_little_end(to_kept(kept,
-                native_from_little_end(head->load(
-                    std::memory_order_acquire)))), std::memory_order_release);
-        }
-    }
-
-    compacted = true;
-    return store_.share.truncate(possible_narrow_cast<integer>(kept.size()));
+    return store_.rig.drop() && store_.worker.drop() &&
+        store_.share.drop();
 }
 
 TEMPLATE
-bool CLASS::compact(bool& compacted, size_t limit) NOEXCEPT
+code CLASS::compact(bool& compacted, size_t limit,
+    const typename Store::event_handler& handler) NOEXCEPT
 {
     compacted = false;
     std::unique_lock lock{ compact_mutex_, std::try_to_lock };
-    if (!lock)
-        return true;
+    if (!lock.owns_lock())
+        return error::success;
 
-    const auto rigs = to_active_rigs(0);
-    if (rigs.empty())
-    {
-        compacted = !is_zero(store_.rig.count().value);
-        return store_.share.truncate(0) && store_.worker.truncate(0) &&
-            store_.rig.truncate(0);
-    }
-
-    worker_links workers{};
-    for (const auto rig: rigs)
-        for (const auto worker: to_workers(rig))
-            workers.push_back(worker);
-
-    std::sort(workers.begin(), workers.end());
-    if (!compact_shares(compacted, workers, limit))
-        return false;
-
-    // Rows of inactive rigs above those of all active rigs.
-    const auto rig_count = add1(rigs.back());
-    const auto worker_count = add1(workers.back());
-    compacted |= rig_count < store_.rig.count().value;
-    return store_.worker.truncate(worker_count) &&
-        store_.rig.truncate(rig_count);
+    return store_.compact_rigs(compacted, limit, handler);
 }
 
 } // namespace database

@@ -109,8 +109,10 @@ BC_AUTO_TEST_CASE(settings__construct__default__expected)
     BC_REQUIRE_EQUAL(configuration.pool.rate, 1u);
     BC_REQUIRE_EQUAL(configuration.spends.size, 0u);
     BC_REQUIRE_EQUAL(configuration.spends.rate, 1u);
+    BC_REQUIRE_EQUAL(configuration.rig.buckets, 4'096u);
     BC_REQUIRE_EQUAL(configuration.rig.size, 0u);
     BC_REQUIRE_EQUAL(configuration.rig.rate, 1u);
+    BC_REQUIRE_EQUAL(configuration.worker.buckets, 16'384u);
     BC_REQUIRE_EQUAL(configuration.worker.size, 0u);
     BC_REQUIRE_EQUAL(configuration.worker.rate, 1u);
     BC_REQUIRE_EQUAL(configuration.share.size, 0u);
@@ -313,7 +315,7 @@ BC_AUTO_TEST_CASE(settings__construct__default__pool_expected)
     BC_REQUIRE_EQUAL(configuration.maximum_outcomes, 1'024u);
     BC_REQUIRE_EQUAL(configuration.bytes_per_sigop, 20u);
     BC_REQUIRE_EQUAL(configuration.maximum_chunk_depth, 25u);
-    BC_REQUIRE_EQUAL(configuration.compact_ratio, 10u);
+    BC_REQUIRE_EQUAL(configuration.compactor_ratio, 10u);
 }
 
 BC_AUTO_TEST_CASE(settings__cutoff_rate__configured__satoshis_per_vkb)

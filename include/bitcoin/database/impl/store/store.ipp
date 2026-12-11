@@ -190,8 +190,8 @@ CLASS::store(const settings& config) NOEXCEPT
     pool_index(pool_index_head_),
     spends_index(spends_index_head_),
     wtxid(wtxid_head_, wtxid_body_, config.wtxid.buckets, config.wtxid.expected_()),
-    rig(rig_head_, rig_body_),
-    worker(worker_head_, worker_body_),
+    rig(rig_head_, rig_body_, config.rig.buckets),
+    worker(worker_head_, worker_body_, config.worker.buckets),
     share(share_head_, share_body_),
 
     filter_bk(filter_bk_head_, filter_bk_body_, config.filter_bk.buckets),
@@ -260,9 +260,9 @@ size_t CLASS::maximum_chunk_depth() const NOEXCEPT
 }
 
 TEMPLATE
-size_t CLASS::compact_ratio() const NOEXCEPT
+size_t CLASS::compactor_ratio() const NOEXCEPT
 {
-    return configuration_.compact_ratio;
+    return configuration_.compactor_ratio;
 }
 
 TEMPLATE

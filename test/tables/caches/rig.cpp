@@ -26,22 +26,22 @@ using service = table::rig::service;
 using transport = table::rig::transport;
 using address_kind = table::worker::address_kind;
 
-static_assert(schema::rig::minrow == 80u);
-static_assert(schema::worker::minrow == 108u);
+static_assert(schema::rig::minrow == 84u);
+static_assert(schema::worker::minrow == 112u);
 static_assert(schema::share::minrow == 20u);
-static_assert(table::rig::worker_offset == 0u);
-static_assert(table::rig::rejected_offset == 4u);
-static_assert(table::rig::connected_offset == 8u);
-static_assert(table::rig::active_offset == 12u);
-static_assert(table::worker::share_offset == 4u);
+static_assert(table::rig::rejected_offset == 8u);
+static_assert(table::rig::connected_offset == 12u);
+static_assert(table::rig::active_offset == 16u);
 static_assert(is_zero(schema::rig::minrow % sizeof(uint32_t)));
 static_assert(is_zero(schema::worker::minrow % sizeof(uint32_t)));
 static_assert(is_zero(schema::share::minrow % sizeof(uint32_t)));
 
+constexpr table::rig::key rig_key{ 0x11, 0x12, 0x13, 0x14 };
+constexpr table::worker::key worker_key{ 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28 };
+
 const table::rig::record rig1
 {
     {},
-    0x01020304,
     0x05060708,
     0x090a0b0c,
     true,
@@ -56,8 +56,6 @@ const table::rig::record rig1
 const table::worker::record worker1
 {
     {},
-    0x01020304,
-    0x05060708,
     0x090a0b0c,
     address_kind::p2tr,
     { 0xc1, 0xc2 },
@@ -66,8 +64,7 @@ const table::worker::record worker1
 const table::share::record share1
 {
     {},
-    0x01020304,
-    0x05060708,
+    0x0102030405060708,
     0x1d00ffff,
     0x090a0b0c,
     table::share::outcome::block | table::share::outcome::pool_paid,
@@ -75,7 +72,8 @@ const table::share::record share1
 };
 const auto expected_rig = base16_chunk
 (
-    "04030201" // worker_fk
+    "ffffffff" // next
+    "11121314" // key
     "08070605" // rejected
     "0c0b0a09" // connected
     "01"       // active
@@ -88,17 +86,16 @@ const auto expected_rig = base16_chunk
 );
 const auto expected_worker = base16_chunk
 (
-    "04030201" // worker_fk
-    "08070605" // share_fk
-    "0c0b0a09" // rig_fk
+    "ffffffff" // next
+    "2122232425262728" // key
+    "0c0b0a09" // rid
     "05"       // address kind
     "c1c2000000000000000000000000000000000000000000000000000000000000" // address_hash
     "773100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" // name
 );
 const auto expected_share = base16_chunk
 (
-    "04030201" // share_fk
-    "08070605" // worker_fk
+    "0807060504030201" // wid
     "ffff001d" // target
     "0c0b0a09" // time
     "05"       // outcome
@@ -107,69 +104,63 @@ const auto expected_share = base16_chunk
 
 BC_AUTO_TEST_CASE(rig__put__one__expected)
 {
-    test::chunk_storage head_store{};
+    test::chunk_storage head_store{ test::terminal_fill };
     test::chunk_storage body_store{};
-    table::rig instance{ head_store, body_store };
+    table::rig instance{ head_store, body_store, 20 };
     BC_REQUIRE(instance.create());
 
     table::rig::link link{};
-    BC_REQUIRE(instance.put_link(link, rig1));
+    BC_REQUIRE(instance.put_link(link, rig_key, rig1));
     BC_REQUIRE_EQUAL(link, 0u);
     BC_REQUIRE_EQUAL(body_store.buffer(), expected_rig);
     BC_REQUIRE_EQUAL(body_store.buffer().at(table::rig::active_offset), 0x01u);
+    BC_REQUIRE_EQUAL(instance.first(rig_key), 0u);
+    BC_REQUIRE(instance.get_key(0) == rig_key);
 }
 
 BC_AUTO_TEST_CASE(rig__get__one__expected)
 {
-    auto head = base16_chunk("00000000");
     auto body = expected_rig;
-    test::chunk_storage head_store{ head };
+    test::chunk_storage head_store{ test::terminal_fill };
     test::chunk_storage body_store{ body };
-    table::rig instance{ head_store, body_store };
+    table::rig instance{ head_store, body_store, 20 };
 
     table::rig::record out{};
     BC_REQUIRE(instance.get(0u, out));
     BC_REQUIRE(out == rig1);
 }
 
-BC_AUTO_TEST_CASE(rig__get__default__terminal_worker_inactive)
+BC_AUTO_TEST_CASE(rig__get__default__inactive)
 {
     const table::rig::record instance{};
-    BC_REQUIRE_EQUAL(instance.worker_fk, table::rig::worker::terminal);
     BC_REQUIRE(!instance.active);
 }
 
 BC_AUTO_TEST_CASE(worker__put__one__expected)
 {
-    test::chunk_storage head_store{};
+    test::chunk_storage head_store{ test::terminal_fill };
     test::chunk_storage body_store{};
-    table::worker instance{ head_store, body_store };
+    table::worker instance{ head_store, body_store, 20 };
     BC_REQUIRE(instance.create());
 
     table::worker::link link{};
-    BC_REQUIRE(instance.put_link(link, worker1));
+    BC_REQUIRE(instance.put_link(link, worker_key, worker1));
     BC_REQUIRE_EQUAL(link, 0u);
     BC_REQUIRE_EQUAL(body_store.buffer(), expected_worker);
+    BC_REQUIRE_EQUAL(instance.first(worker_key), 0u);
+    BC_REQUIRE(instance.get_key(0) == worker_key);
 }
 
 BC_AUTO_TEST_CASE(worker__get__one__expected)
 {
-    auto head = base16_chunk("00000000");
     auto body = expected_worker;
-    test::chunk_storage head_store{ head };
+    test::chunk_storage head_store{ test::terminal_fill };
     test::chunk_storage body_store{ body };
-    table::worker instance{ head_store, body_store };
+    table::worker instance{ head_store, body_store, 20 };
 
     table::worker::record out{};
     BC_REQUIRE(instance.get(0u, out));
     BC_REQUIRE(out == worker1);
-}
-
-BC_AUTO_TEST_CASE(worker__get__default__terminal_links)
-{
-    const table::worker::record instance{};
-    BC_REQUIRE_EQUAL(instance.worker_fk, table::worker::link::terminal);
-    BC_REQUIRE_EQUAL(instance.share_fk, table::worker::share::terminal);
 }
 
 BC_AUTO_TEST_CASE(share__put__one__expected)
@@ -196,12 +187,6 @@ BC_AUTO_TEST_CASE(share__get__one__expected)
     table::share::record out{};
     BC_REQUIRE(instance.get(0u, out));
     BC_REQUIRE(out == share1);
-}
-
-BC_AUTO_TEST_CASE(share__get__default__terminal_next)
-{
-    const table::share::record instance{};
-    BC_REQUIRE_EQUAL(instance.share_fk, table::share::link::terminal);
 }
 
 BC_AUTO_TEST_SUITE_END()

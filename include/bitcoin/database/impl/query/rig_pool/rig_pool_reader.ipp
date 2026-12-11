@@ -52,6 +52,40 @@ std::atomic<Integer>* CLASS::to_cell(const memory& ptr,
     return pointer_cast<std::atomic<Integer>>(ptr.offset(start));
 }
 
+TEMPLATE
+std::shared_lock<std::shared_mutex> CLASS::hold() const NOEXCEPT
+{
+    return std::shared_lock{ compact_mutex_ };
+}
+
+// keys
+// ----------------------------------------------------------------------------
+
+TEMPLATE
+rig_link CLASS::to_rig(rig_id rid) const NOEXCEPT
+{
+    return store_.rig.first(system::to_little_endian(rid));
+}
+
+TEMPLATE
+worker_link CLASS::to_worker(worker_id wid) const NOEXCEPT
+{
+    return store_.worker.first(system::to_little_endian(wid));
+}
+
+TEMPLATE
+rig_id CLASS::get_rig_id(const rig_link& link) const NOEXCEPT
+{
+    return system::from_little_endian<rig_id>(store_.rig.get_key(link));
+}
+
+TEMPLATE
+worker_id CLASS::get_worker_id(const worker_link& link) const NOEXCEPT
+{
+    return system::from_little_endian<worker_id>(
+        store_.worker.get_key(link));
+}
+
 // rows
 // ----------------------------------------------------------------------------
 
@@ -111,75 +145,19 @@ uint32_t CLASS::get_rejected(const rig_link& link) const NOEXCEPT
         cell->load(std::memory_order_acquire));
 }
 
-TEMPLATE
-worker_link CLASS::to_worker(const rig_link& link) const NOEXCEPT
-{
-    using namespace system;
-    const auto ptr = store_.rig.get_memory();
-    const auto cell = to_cell<worker_link::integer, schema::rig>(ptr, link,
-        table::rig::worker_offset);
-
-    return is_null(cell) ? worker_link{} : worker_link{ native_from_little_end(
-        cell->load(std::memory_order_acquire)) };
-}
-
-TEMPLATE
-share_link CLASS::to_share(const worker_link& link) const NOEXCEPT
-{
-    using namespace system;
-    const auto ptr = store_.worker.get_memory();
-    const auto cell = to_cell<share_link::integer, schema::worker>(ptr, link,
-        table::worker::share_offset);
-
-    return is_null(cell) ? share_link{} : share_link{ native_from_little_end(
-        cell->load(std::memory_order_acquire)) };
-}
-
-// chains
+// scans
 // ----------------------------------------------------------------------------
 
 TEMPLATE
-worker_links CLASS::to_workers(const rig_link& link) const NOEXCEPT
-{
-    worker_links out{};
-    worker_record worker{};
-    for (auto next = to_worker(link); get_worker(worker, next);
-        next = worker_link{ worker.worker_fk })
-        out.push_back(next.value);
-
-    return out;
-}
-
-TEMPLATE
-share_links CLASS::to_shares(const worker_link& link,
-    size_t limit) const NOEXCEPT
-{
-    share_links out{};
-    share_record share{};
-    for (auto next = to_share(link);
-        out.size() < limit && get_share(share, next);
-        next = share_link{ share.share_fk })
-        out.push_back(next.value);
-
-    return out;
-}
-
-TEMPLATE
-rig_links CLASS::to_active_rigs(const rig_link& first) const NOEXCEPT
+rig_links CLASS::to_active_rigs() const NOEXCEPT
 {
     rig_links out{};
     const auto count = store_.rig.count().value;
-    for (auto link = first.value; link < count; ++link)
+    for (rig_link::integer link{}; link < count; ++link)
         if (is_active_rig(link))
             out.push_back(link);
 
     return out;
-}
-
-TEMPLATE
-std::shared_lock<std::shared_mutex> CLASS::hold() const NOEXCEPT
-{
-    return std::shared_lock{ compact_mutex_ };
 }
 
 } // namespace database

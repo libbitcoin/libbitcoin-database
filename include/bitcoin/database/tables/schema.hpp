@@ -82,7 +82,8 @@ namespace schema {
 /// 4.0.36.0 Bip9 bit3 version and deployment, deployments without bit.
 /// 4.0.37.0 Rig, worker and share tables.
 /// 4.0.38.0 Rig rows published by connected, three service bits (emptied).
-constexpr std::array<uint32_t, 4> version{ 4, 0, 38, 0 };
+/// 4.0.39.0 Rig and worker hashmaps of sequential keys (recreated).
+constexpr std::array<uint32_t, 4> version{ 4, 0, 39, 0 };
 
 /// The oldest store schema migrated to version.
 constexpr std::array<uint32_t, 4> migratable{ 4, 0, 30, 0 };
@@ -585,16 +586,17 @@ struct spends_index
 };
 static_assert(is_same_type<spends::link, pool::link>);
 
-// record nomap
+// record hashmap (sk:4), of keys in sequence.
 struct rig
 {
+    static constexpr size_t sk = sizeof(uint32_t);
     static constexpr size_t pk = schema::rig_;
     using link = linkage<pk, to_bits(pk)>;
+    using key = system::data_array<sk>;
     static constexpr size_t extranonce = 16;
     static constexpr size_t client = 31;
     static constexpr size_t address = 16;
     static constexpr size_t minsize =
-        schema::worker_ +       // worker_fk (head)
         sizeof(uint32_t) +      // rejected
         sizeof(uint32_t) +      // connected
         one +                   // active
@@ -604,34 +606,38 @@ struct rig
         client +
         address +
         sizeof(uint16_t);       // port
-    static constexpr size_t minrow = minsize;
+    static constexpr size_t minrow = pk + sk + minsize;
     static constexpr size_t size = minsize;
-    static constexpr auto suffix = "rig"_t;
-    static_assert(minsize == 80u);
-    static_assert(minrow == 80u);
+    static constexpr size_t cell = link::size;
+    static constexpr link count() NOEXCEPT { return 1; }
+    static_assert(minsize == 76u);
+    static_assert(minrow == 84u);
     static_assert(link::size == 4u);
+    static_assert(cell == 4u);
     bool operator==(const rig&) const NOEXCEPT = default;
 };
 
-// record nomap
+// record hashmap (sk:8), of keys in sequence.
 struct worker
 {
+    static constexpr size_t sk = sizeof(uint64_t);
     static constexpr size_t pk = schema::worker_;
     using link = linkage<pk, to_bits(pk)>;
+    using key = system::data_array<sk>;
     static constexpr size_t name = 63;
     static constexpr size_t minsize =
-        pk +                    // worker_fk (next)
-        schema::share_ +        // share_fk (head)
-        schema::rig_ +          // rig_fk
+        schema::rig::sk +       // rig key
         one +                   // address type
         schema::hash +          // address hash
         name;
-    static constexpr size_t minrow = minsize;
+    static constexpr size_t minrow = pk + sk + minsize;
     static constexpr size_t size = minsize;
-    static constexpr auto suffix = "worker"_t;
-    static_assert(minsize == 108u);
-    static_assert(minrow == 108u);
+    static constexpr size_t cell = link::size;
+    static constexpr link count() NOEXCEPT { return 1; }
+    static_assert(minsize == 100u);
+    static_assert(minrow == 112u);
     static_assert(link::size == 4u);
+    static_assert(cell == 4u);
     bool operator==(const worker&) const NOEXCEPT = default;
 };
 
@@ -641,8 +647,7 @@ struct share
     static constexpr size_t pk = schema::share_;
     using link = linkage<pk, to_bits(pk)>;
     static constexpr size_t minsize =
-        pk +                    // share_fk (next)
-        schema::worker_ +       // worker_fk
+        schema::worker::sk +    // worker key
         sizeof(uint32_t) +      // target
         sizeof(uint32_t) +      // time
         one +                   // outcome

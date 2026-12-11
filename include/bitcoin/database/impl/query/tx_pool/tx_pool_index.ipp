@@ -37,7 +37,7 @@ code CLASS::compact(bool& compacted, pool_links& out,
     if (!lock.owns_lock())
         return error::success;
 
-    return store_.compact(compacted, out, store_.compact_ratio(), handler);
+    return store_.compact(compacted, out, store_.compactor_ratio(), handler);
 }
 
 // Pool index rebuilt from compacted pool. Retained rows are confirmable, so

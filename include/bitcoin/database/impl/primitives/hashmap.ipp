@@ -167,6 +167,12 @@ Link CLASS::count() const NOEXCEPT
 }
 
 TEMPLATE
+bool CLASS::truncate(const Link& count) NOEXCEPT
+{
+    return body_.truncate(count);
+}
+
+TEMPLATE
 bool CLASS::expand(const Link& count) NOEXCEPT
 {
     return body_.expand(count);

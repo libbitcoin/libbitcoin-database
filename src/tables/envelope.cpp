@@ -312,6 +312,29 @@ bool envelope::migrate_4_0_37_to_4_0_38(data_chunk& data) NOEXCEPT
     return true;
 }
 
+// rig and worker buckets follow wtxid_buckets.
+bool envelope::migrate_4_0_38_to_4_0_39(data_chunk& data,
+    const envelope& configured) NOEXCEPT
+{
+    constexpr size_t link = 3;
+    constexpr size_t network = 2 * sizeof(uint8_t);
+    constexpr size_t node = sizeof(uint8_t) + sizeof(uint32_t);
+    constexpr size_t state = sizeof(uint8_t) + 2 * sizeof(uint32_t) + link;
+    constexpr size_t activations = 32 * (sizeof(uint32_t) + link);
+    constexpr auto tail = network + node + state + activations;
+    constexpr size_t ks = 7 * sizeof(uint8_t);
+    if (data.size() < tail + ks)
+        return false;
+
+    const auto rig = to_little_endian(configured.rig_buckets);
+    const auto worker = to_little_endian(configured.worker_buckets);
+    auto at = std::prev(data.end(), tail + ks);
+    at = data.insert(at, worker.begin(), worker.end());
+    data.insert(at, rig.begin(), rig.end());
+    set_schema(data, { 4, 0, 39, 0 });
+    return true;
+}
+
 bool envelope::migrate_step(data_chunk& data,
     const envelope& configured) NOEXCEPT
 {
@@ -343,6 +366,9 @@ bool envelope::migrate_step(data_chunk& data,
     if (schema == config::version{ 4, 0, 37, 0 })
         return migrate_4_0_37_to_4_0_38(data);
 
+    if (schema == config::version{ 4, 0, 38, 0 })
+        return migrate_4_0_38_to_4_0_39(data, configured);
+
     return false;
 }
 
@@ -370,6 +396,8 @@ void envelope::set(const settings& database) NOEXCEPT
     duplicate_buckets = database.duplicate.buckets;
     pool_buckets = database.pool.buckets;
     wtxid_buckets = database.wtxid.buckets;
+    rig_buckets = database.rig.buckets;
+    worker_buckets = database.worker.buckets;
 }
 
 string_list envelope::apply(system::settings& bitcoin, settings& database,
@@ -430,6 +458,8 @@ string_list envelope::apply(system::settings& bitcoin, settings& database,
     assign(database.duplicate.buckets, duplicate_buckets, "duplicate_buckets");
     assign(database.pool.buckets, pool_buckets, "pool_buckets");
     assign(database.wtxid.buckets, wtxid_buckets, "wtxid_buckets");
+    assign(database.rig.buckets, rig_buckets, "rig_buckets");
+    assign(database.worker.buckets, worker_buckets, "worker_buckets");
 
     if (!provide_filters)
     {
@@ -593,6 +623,8 @@ bool envelope::from_data(reader& source) NOEXCEPT
     duplicate_buckets = source.read_little_endian<uint32_t>();
     pool_buckets = source.read_little_endian<uint32_t>();
     wtxid_buckets = source.read_little_endian<uint32_t>();
+    rig_buckets = source.read_little_endian<uint32_t>();
+    worker_buckets = source.read_little_endian<uint32_t>();
     header_k = source.read_byte();
     ins_k = source.read_byte();
     outs_k = source.read_byte();
@@ -717,6 +749,8 @@ bool envelope::to_data(flipper& sink) const NOEXCEPT
     sink.write_little_endian<uint32_t>(duplicate_buckets);
     sink.write_little_endian<uint32_t>(pool_buckets);
     sink.write_little_endian<uint32_t>(wtxid_buckets);
+    sink.write_little_endian<uint32_t>(rig_buckets);
+    sink.write_little_endian<uint32_t>(worker_buckets);
     sink.write_byte(header_k);
     sink.write_byte(ins_k);
     sink.write_byte(outs_k);
@@ -767,7 +801,7 @@ size_t envelope::serialized_size() const NOEXCEPT
 {
     constexpr auto fixed =
         ( 4 * sizeof(uint32_t)) +
-        ( 7 * sizeof(uint32_t)) +
+        ( 9 * sizeof(uint32_t)) +
         (13 * sizeof(uint8_t)) +
         forks_count +
         ( 1 * sizeof(uint64_t)) +

@@ -22,7 +22,7 @@ BC_AUTO_TEST_SUITE(envelope_tests)
 
 using namespace system;
 
-constexpr auto default_size = 530_size;
+constexpr auto default_size = 538_size;
 
 static data_chunk to_chunk(const envelope& instance)
 {
@@ -52,7 +52,7 @@ BC_AUTO_TEST_CASE(envelope__serialized_size__default__expected)
 BC_AUTO_TEST_CASE(envelope__to_data__default__expected_version)
 {
     const envelope instance{};
-    BC_REQUIRE_EQUAL(instance.schema, system::config::version(4, 0, 38, 0));
+    BC_REQUIRE_EQUAL(instance.schema, system::config::version(4, 0, 39, 0));
     BC_REQUIRE_EQUAL(to_chunk(instance).front(), schema::version.front());
 }
 
@@ -191,6 +191,8 @@ BC_AUTO_TEST_CASE(envelope__set__default_settings__expected)
     BC_REQUIRE_EQUAL(instance.duplicate_buckets, configuration.duplicate.buckets);
     BC_REQUIRE_EQUAL(instance.pool_buckets, configuration.pool.buckets);
     BC_REQUIRE_EQUAL(instance.wtxid_buckets, configuration.wtxid.buckets);
+    BC_REQUIRE_EQUAL(instance.rig_buckets, configuration.rig.buckets);
+    BC_REQUIRE_EQUAL(instance.worker_buckets, configuration.worker.buckets);
 }
 
 BC_AUTO_TEST_CASE(envelope__set__unbucketed_filters__provide_filters_unchanged)
@@ -464,6 +466,11 @@ BC_AUTO_TEST_CASE(envelope__migrate_step__4_0_31__stepwise_expected)
     BC_REQUIRE(envelope::migrate_step(data, configured));
     BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 38, 0));
     BC_REQUIRE_EQUAL(data.size(), test::envelope_4_0_31.size() + 4u - 4u * 19u - 4u * 4u + 4u);
+
+    // 4.0.38 -> 4.0.39 (two bucket counts added)
+    BC_REQUIRE(envelope::migrate_step(data, configured));
+    BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 39, 0));
+    BC_REQUIRE_EQUAL(data.size(), test::envelope_4_0_31.size() + 4u - 4u * 19u - 4u * 4u + 4u + 8u);
 
     // compiled
     BC_REQUIRE(envelope::get_schema(data) == envelope::compiled);

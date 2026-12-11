@@ -80,8 +80,10 @@ settings::settings() NOEXCEPT
     spends.rate = 1;
 
     // rig, worker and share
+    rig.buckets = 4'096;
     rig.size = 0;
     rig.rate = 1;
+    worker.buckets = 16'384;
     worker.size = 0;
     worker.rate = 1;
     share.size = 0;
