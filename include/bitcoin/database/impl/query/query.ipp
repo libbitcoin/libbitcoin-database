@@ -68,7 +68,7 @@ TEMPLATE
 CLASS::query(Store& store) NOEXCEPT
   : store_(store),
     pool(store, *this),
-    rig(store, *this)
+    rig(store)
 {
 }
 

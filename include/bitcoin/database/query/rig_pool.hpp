@@ -27,9 +27,6 @@
 namespace libbitcoin {
 namespace database {
 
-template <typename Store>
-class query;
-
 /// Queries of rig tables. A rig and a worker are found by a key given by the
 /// writer, and rows associate by key: a share to its worker and a worker to
 /// its rig. Links are of rows, which compact moves.
@@ -43,7 +40,7 @@ public:
     using worker_record = table::worker::record;
     using share_record = table::share::record;
 
-    rig_pool(Store& store, const query<Store>& query) NOEXCEPT;
+    rig_pool(Store& store) NOEXCEPT;
 
     /// Sync (thread safe).
     /// -----------------------------------------------------------------------
@@ -113,7 +110,6 @@ private:
     mutable std::shared_mutex compact_mutex_{};
 
     Store& store_;
-    const query<Store>& query_;
 };
 
 } // namespace database
