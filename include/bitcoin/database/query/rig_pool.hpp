@@ -20,6 +20,7 @@
 #define LIBBITCOIN_DATABASE_QUERY_RIG_POOL_HPP
 
 #include <atomic>
+#include <shared_mutex>
 #include <bitcoin/database/define.hpp>
 #include <bitcoin/database/types/types.hpp>
 
@@ -68,6 +69,9 @@ public:
     /// Active rigs at or above first, in link order.
     rig_links to_active_rigs(const rig_link& first) const NOEXCEPT;
 
+    /// Hold rows in place for reads off the writer's thread.
+    std::shared_lock<std::shared_mutex> hold() const NOEXCEPT;
+
     /// Async (single writer).
     /// -----------------------------------------------------------------------
 
@@ -91,6 +95,11 @@ public:
     /// Clear active of rig.
     bool set_inactive(const rig_link& link) NOEXCEPT;
 
+    /// Drop the rows of inactive rigs and all but the newest limit shares,
+    /// skipped if rows are held. Rig and worker links are unchanged, share
+    /// links are not. False on store failure.
+    bool compact(bool& compacted, size_t limit) NOEXCEPT;
+
 protected:
     /// A cell of a row, updated in place, null if link is not of a row.
     template <typename Integer, typename Table>
@@ -98,6 +107,18 @@ protected:
         const typename Table::link& link, size_t offset) NOEXCEPT;
 
 private:
+    using share_integers = std::vector<share_link::integer>;
+
+    // The link of a kept share (ascending), terminal if not kept.
+    static share_link::integer to_kept(const share_integers& kept,
+        share_link::integer link) NOEXCEPT;
+
+    bool compact_shares(bool& compacted, const worker_links& workers,
+        size_t limit) NOEXCEPT;
+
+    // Shared by reads off the writer's thread, exclusive to compact.
+    mutable std::shared_mutex compact_mutex_{};
+
     Store& store_;
     const query<Store>& query_;
 };

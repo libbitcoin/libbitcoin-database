@@ -197,6 +197,113 @@ share_link CLASS::set_share(const worker_link& link,
     return out;
 }
 
+// compact
+// ----------------------------------------------------------------------------
+
+// private
+TEMPLATE
+share_link::integer CLASS::to_kept(const share_integers& kept,
+    share_link::integer link) NOEXCEPT
+{
+    using namespace system;
+    const auto it = std::lower_bound(kept.begin(), kept.end(), link);
+    if (it == kept.end() || *it != link)
+        return share_link::terminal;
+
+    return possible_narrow_sign_cast<share_link::integer>(
+        std::distance(kept.begin(), it));
+}
+
+// private
+// Shares are in order of time, so those kept move down in their order.
+TEMPLATE
+bool CLASS::compact_shares(bool& compacted, const worker_links& workers,
+    size_t limit) NOEXCEPT
+{
+    using namespace system;
+    using integer = share_link::integer;
+
+    share_record row{};
+    share_integers kept{};
+    const auto count = store_.share.count().value;
+    for (integer link{}; link < count; ++link)
+        if (get_share(row, link) && std::binary_search(workers.begin(),
+            workers.end(), row.worker_fk))
+            kept.push_back(link);
+
+    if (kept.size() > limit)
+        kept.erase(kept.begin(), std::prev(kept.end(), limit));
+
+    if (kept.size() == count)
+        return true;
+
+    {
+        const auto ptr = store_.share.get_memory();
+        for (size_t position{}; position < kept.size(); ++position)
+        {
+            if (!get_share(row, kept.at(position)))
+                return false;
+
+            row.share_fk = to_kept(kept, row.share_fk);
+            if (!store_.share.put(ptr, possible_narrow_cast<integer>(position),
+                row))
+                return false;
+        }
+    }
+
+    {
+        const auto ptr = store_.worker.get_memory();
+        for (const auto worker: workers)
+        {
+            const auto head = to_cell<integer, schema::worker>(ptr, worker,
+                table::worker::share_offset);
+
+            if (is_null(head))
+                return false;
+
+            head->store(native_to_little_end(to_kept(kept,
+                native_from_little_end(head->load(
+                    std::memory_order_acquire)))), std::memory_order_release);
+        }
+    }
+
+    compacted = true;
+    return store_.share.truncate(possible_narrow_cast<integer>(kept.size()));
+}
+
+TEMPLATE
+bool CLASS::compact(bool& compacted, size_t limit) NOEXCEPT
+{
+    compacted = false;
+    std::unique_lock lock{ compact_mutex_, std::try_to_lock };
+    if (!lock)
+        return true;
+
+    const auto rigs = to_active_rigs(0);
+    if (rigs.empty())
+    {
+        compacted = !is_zero(store_.rig.count().value);
+        return store_.share.truncate(0) && store_.worker.truncate(0) &&
+            store_.rig.truncate(0);
+    }
+
+    worker_links workers{};
+    for (const auto rig: rigs)
+        for (const auto worker: to_workers(rig))
+            workers.push_back(worker);
+
+    std::sort(workers.begin(), workers.end());
+    if (!compact_shares(compacted, workers, limit))
+        return false;
+
+    // Rows of inactive rigs above those of all active rigs.
+    const auto rig_count = add1(rigs.back());
+    const auto worker_count = add1(workers.back());
+    compacted |= rig_count < store_.rig.count().value;
+    return store_.worker.truncate(worker_count) &&
+        store_.rig.truncate(rig_count);
+}
+
 } // namespace database
 } // namespace libbitcoin
 

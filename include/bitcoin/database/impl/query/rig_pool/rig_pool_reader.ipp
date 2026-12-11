@@ -176,6 +176,12 @@ rig_links CLASS::to_active_rigs(const rig_link& first) const NOEXCEPT
     return out;
 }
 
+TEMPLATE
+std::shared_lock<std::shared_mutex> CLASS::hold() const NOEXCEPT
+{
+    return std::shared_lock{ compact_mutex_ };
+}
+
 } // namespace database
 } // namespace libbitcoin
 

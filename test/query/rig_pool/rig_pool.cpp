@@ -375,6 +375,171 @@ BC_AUTO_TEST_CASE(query_rig_pool__set_share__unallocated_worker__terminal)
 
 // mapped store
 
+// compact
+
+BC_AUTO_TEST_CASE(query_rig_pool__compact__no_rig_active__tables_emptied)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+
+    bool compacted{};
+    const auto first = to_written(query, 1);
+    const auto second = to_written(query, 2);
+    BC_REQUIRE(query.rig.set_inactive(first));
+    BC_REQUIRE(query.rig.set_inactive(second));
+    BC_REQUIRE(query.rig.compact(compacted, 10));
+    BC_REQUIRE(compacted);
+    BC_REQUIRE_EQUAL(store.rig.count(), 0u);
+    BC_REQUIRE_EQUAL(store.worker.count(), 0u);
+    BC_REQUIRE_EQUAL(store.share.count(), 0u);
+}
+
+BC_AUTO_TEST_CASE(query_rig_pool__compact__empty__not_compacted)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+
+    bool compacted{ true };
+    BC_REQUIRE(query.rig.compact(compacted, 10));
+    BC_REQUIRE(!compacted);
+}
+
+BC_AUTO_TEST_CASE(query_rig_pool__compact__all_active_within_limit__not_compacted)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+
+    bool compacted{ true };
+    to_written(query, 1);
+    to_written(query, 2);
+    BC_REQUIRE(query.rig.compact(compacted, 2));
+    BC_REQUIRE(!compacted);
+    BC_REQUIRE_EQUAL(store.rig.count(), 2u);
+    BC_REQUIRE_EQUAL(store.worker.count(), 2u);
+    BC_REQUIRE_EQUAL(store.share.count(), 2u);
+}
+
+BC_AUTO_TEST_CASE(query_rig_pool__compact__inactive_below_active__shares_dropped_links_kept)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+
+    bool compacted{};
+    share_record share{};
+    const auto first = to_written(query, 1);
+    const auto second = to_written(query, 2);
+    BC_REQUIRE(!query.rig.set_share(0, to_share(3)).is_terminal());
+    BC_REQUIRE(!query.rig.set_share(1, to_share(4)).is_terminal());
+    BC_REQUIRE(query.rig.set_inactive(first));
+    BC_REQUIRE(query.rig.compact(compacted, 10));
+    BC_REQUIRE(compacted);
+    BC_REQUIRE_EQUAL(store.rig.count(), 2u);
+    BC_REQUIRE_EQUAL(store.worker.count(), 2u);
+    BC_REQUIRE_EQUAL(store.share.count(), 2u);
+    BC_REQUIRE(query.rig.is_active_rig(second));
+    BC_REQUIRE((query.rig.to_shares(1) == share_links{ 1, 0 }));
+    BC_REQUIRE(query.rig.get_share(share, 1));
+    BC_REQUIRE_EQUAL(share.time, 4u);
+    BC_REQUIRE_EQUAL(share.share_fk, 0u);
+    BC_REQUIRE(query.rig.get_share(share, 0));
+    BC_REQUIRE_EQUAL(share.time, 2u);
+    BC_REQUIRE_EQUAL(share.share_fk, no_share);
+}
+
+BC_AUTO_TEST_CASE(query_rig_pool__compact__inactive_above_active__rows_truncated)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+
+    bool compacted{};
+    const auto first = to_written(query, 1);
+    const auto second = to_written(query, 2);
+    BC_REQUIRE(query.rig.set_inactive(second));
+    BC_REQUIRE(query.rig.compact(compacted, 10));
+    BC_REQUIRE(compacted);
+    BC_REQUIRE_EQUAL(store.rig.count(), 1u);
+    BC_REQUIRE_EQUAL(store.worker.count(), 1u);
+    BC_REQUIRE_EQUAL(store.share.count(), 1u);
+    BC_REQUIRE(query.rig.is_active_rig(first));
+    BC_REQUIRE((query.rig.to_shares(0) == share_links{ 0 }));
+}
+
+BC_AUTO_TEST_CASE(query_rig_pool__compact__above_limit__oldest_dropped)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+
+    bool compacted{};
+    share_record share{};
+    to_written(query, 1);
+    to_written(query, 2);
+    BC_REQUIRE(!query.rig.set_share(0, to_share(3)).is_terminal());
+    BC_REQUIRE(!query.rig.set_share(0, to_share(4)).is_terminal());
+    BC_REQUIRE(query.rig.compact(compacted, 2));
+    BC_REQUIRE(compacted);
+    BC_REQUIRE_EQUAL(store.share.count(), 2u);
+    BC_REQUIRE((query.rig.to_shares(0) == share_links{ 1, 0 }));
+    BC_REQUIRE(query.rig.to_shares(1).empty());
+    BC_REQUIRE(query.rig.to_share(1).is_terminal());
+    BC_REQUIRE(query.rig.get_share(share, 0));
+    BC_REQUIRE_EQUAL(share.time, 3u);
+    BC_REQUIRE_EQUAL(share.share_fk, no_share);
+}
+
+BC_AUTO_TEST_CASE(query_rig_pool__compact__zero_limit__no_shares_rigs_kept)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+
+    bool compacted{};
+    const auto first = to_written(query, 1);
+    BC_REQUIRE(query.rig.compact(compacted, 0));
+    BC_REQUIRE(compacted);
+    BC_REQUIRE_EQUAL(store.share.count(), 0u);
+    BC_REQUIRE(query.rig.is_active_rig(first));
+    BC_REQUIRE(query.rig.to_share(0).is_terminal());
+    BC_REQUIRE(!query.rig.set_share(0, to_share(5)).is_terminal());
+    BC_REQUIRE((query.rig.to_shares(0) == share_links{ 0 }));
+}
+
+BC_AUTO_TEST_CASE(query_rig_pool__compact__rows_held__skipped)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+
+    bool compacted{ true };
+    const auto first = to_written(query, 1);
+    BC_REQUIRE(query.rig.set_inactive(first));
+    const auto held = query.rig.hold();
+    BC_REQUIRE(query.rig.compact(compacted, 10));
+    BC_REQUIRE(!compacted);
+    BC_REQUIRE_EQUAL(store.rig.count(), 1u);
+}
+
 BC_AUTO_TEST_CASE(query_rig_pool__reopen__rows_written__updated_in_place)
 {
     settings settings{ test::database_settings() };
