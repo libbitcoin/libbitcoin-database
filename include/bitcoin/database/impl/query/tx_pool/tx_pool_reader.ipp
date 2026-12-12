@@ -427,7 +427,7 @@ hash_digest CLASS::get_pooled_wtxid_(const pool_link& link) const NOEXCEPT
         return {};
 
     using lane_t = schema::pool::witness_lane;
-    using lanes_t = std_array<lane_t, schema::pool::witness_lanes>;
+    using lanes_t = std::array<lane_t, schema::pool::witness_lanes>;
     const auto words = to_little_endians(lanes_t
     {
         id0.word, id1.word, id2.word, id3.word

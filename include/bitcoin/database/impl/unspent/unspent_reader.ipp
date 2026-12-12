@@ -118,7 +118,7 @@ code CLASS::fill(unspent_coins& out, output_links& puts, size_t offset,
     if (const auto ec = read_blocks(blocks, parents))
         return ec;
 
-    std_vector<size_t> heights{};
+    std::vector<size_t> heights{};
     if (const auto ec = read_heights(heights, blocks))
         return ec;
 
@@ -261,7 +261,7 @@ code CLASS::read_blocks(header_links& out,
 }
 
 TEMPLATE
-code CLASS::read_heights(std_vector<size_t>& out,
+code CLASS::read_heights(std::vector<size_t>& out,
     const header_links& blocks) const NOEXCEPT
 {
     size_t height{};
@@ -291,7 +291,8 @@ code CLASS::read_heights(std_vector<size_t>& out,
 // exceptions), store at originals.
 TEMPLATE
 code CLASS::confirm(unspent_coins& out, size_t offset,
-    const header_links& blocks, const std_vector<size_t>& heights) const NOEXCEPT
+    const header_links& blocks,
+    const std::vector<size_t>& heights) const NOEXCEPT
 {
     header_link block{};
     const auto fork = store_.get_envelope().forks.bip30;

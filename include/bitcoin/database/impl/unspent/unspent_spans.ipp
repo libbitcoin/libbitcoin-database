@@ -45,7 +45,7 @@ template <typename Span>
 code CLASS::for_each(const difference_set& set, const Span& span) const NOEXCEPT
 {
     using namespace system;
-    std_vector<size_t> bounds{};
+    std::vector<size_t> bounds{};
     if (const auto ec = this->bounds(bounds, set))
         return ec;
 
@@ -53,13 +53,13 @@ code CLASS::for_each(const difference_set& set, const Span& span) const NOEXCEPT
     // (unspent density rises with height, contiguous lanes are unbalanced).
     const auto cuts = sub1(bounds.size());
     const auto width = cores();
-    std_vector<size_t> index{};
+    std::vector<size_t> index{};
     index.reserve(cuts);
     for (size_t lane{}; lane < width; ++lane)
         for (auto at = lane; at < cuts; at += width)
             index.push_back(at);
 
-    std_vector<code> faults(cuts);
+    std::vector<code> faults(cuts);
     std::atomic_bool fail{};
     const auto parallel = poolstl::execution::par_if(turbo_);
 
@@ -111,7 +111,7 @@ bool CLASS::to_tx_base(size_t& out, size_t element) const NOEXCEPT
 
 // Bounds are snapped to tx boundaries, as tx count is by distinct tx.
 TEMPLATE
-code CLASS::bounds(std_vector<size_t>& out,
+code CLASS::bounds(std::vector<size_t>& out,
     const difference_set& set) const NOEXCEPT
 {
     BC_ASSERT(out.empty());
