@@ -325,4 +325,11 @@ BC_AUTO_TEST_CASE(settings__cutoff_rate__configured__satoshis_per_vkb)
     BC_REQUIRE_EQUAL(configuration.cutoff_rate_(), 10'000u);
 }
 
+BC_AUTO_TEST_CASE(settings__cutoff_rate__0_00001__1000)
+{
+    settings configuration{};
+    configuration.cutoff_rate = 0.00001;
+    BC_REQUIRE_EQUAL(configuration.cutoff_rate_(), 1'000u);
+}
+
 BC_AUTO_TEST_SUITE_END()
