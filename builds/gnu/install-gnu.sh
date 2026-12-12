@@ -214,6 +214,7 @@ main()
     fi
 
 
+    ARCHITECTURE=$(uname -m)
     OS=$(uname -s)
 
     # defaults and sanitization: script static options
@@ -422,7 +423,11 @@ main()
 
     # HARDWARE_OPTIMIZED
     if [[ "${HARDWARE_OPTIMIZED}" == "yes" ]]; then
-        ARCHTUNE="-march=native -mtune=native"
+        if [[ ${OS} == Darwin ]] && [[ ${ARCHITECTURE} == arm64 ]]; then
+            ARCHTUNE="-mcpu=native -mtune=native"
+        else
+            ARCHTUNE="-march=native -mtune=native"
+        fi
     fi
 
     if [[ "${HARDWARE_SHA2}" == "yes" ]]; then
