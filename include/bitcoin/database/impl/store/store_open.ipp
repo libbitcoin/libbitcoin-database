@@ -288,7 +288,7 @@ code CLASS::migrate(system::config::version& original,
             }
             else if (schema == system::config::version{ 4, 0, 38, 0 })
             {
-                ec = migrate_4_0_38_to_4_0_39(stored, configured, handler);
+                ec = recreate_rig_tables(stored, configured, handler);
                 schema = { 4, 0, 39, 0 };
             }
             else if (schema == system::config::version{ 4, 0, 39, 0 })
@@ -298,6 +298,11 @@ code CLASS::migrate(system::config::version& original,
             else if (schema == system::config::version{ 4, 0, 40, 0 })
             {
                 schema = { 4, 0, 41, 0 };
+            }
+            else if (schema == system::config::version{ 4, 0, 41, 0 })
+            {
+                ec = recreate_rig_tables(stored, configured, handler);
+                schema = { 4, 0, 42, 0 };
             }
             else
             {
@@ -524,7 +529,7 @@ code CLASS::recreate_pool(database::envelope& stored,
 // The rig, worker and share tables are discarded and created empty at
 // configured sizing.
 TEMPLATE
-code CLASS::migrate_4_0_38_to_4_0_39(database::envelope& stored,
+code CLASS::recreate_rig_tables(database::envelope& stored,
     const database::envelope& configured,
     const event_handler& handler) NOEXCEPT
 {

@@ -139,17 +139,6 @@ struct worker
 {
     using hash_map<schema::worker>::hashmap;
 
-    /// Kind of the worker's address (low three bits of address type).
-    enum class address_kind : uint8_t
-    {
-        none,
-        p2pkh,
-        p2sh,
-        p2wpkh,
-        p2wsh,
-        p2tr
-    };
-
     struct record
       : public schema::worker
     {
@@ -164,8 +153,7 @@ struct worker
         inline bool from_data(reader& source) NOEXCEPT
         {
             rid = source.read_little_endian<uint32_t>();
-            kind = static_cast<address_kind>(source.read_byte());
-            source.read_bytes(address_hash.data(), address_hash.size());
+            source.read_bytes(payout.data(), payout.size());
             source.read_bytes(name.data(), name.size());
             BC_ASSERT(!source || source.get_read_position() == minrow);
             return source;
@@ -174,8 +162,7 @@ struct worker
         inline bool to_data(flipper& sink) const NOEXCEPT
         {
             sink.write_little_endian<uint32_t>(rid);
-            sink.write_byte(static_cast<uint8_t>(kind));
-            sink.write_bytes(address_hash);
+            sink.write_bytes(payout);
             sink.write_bytes(name);
             BC_ASSERT(!sink || sink.get_write_position() == minrow);
             return sink;
@@ -184,8 +171,7 @@ struct worker
         inline bool operator==(const record&) const NOEXCEPT = default;
 
         uint32_t rid{};
-        address_kind kind{};
-        hash_t address_hash{};
+        hash_t payout{};
         name_t name{};
     };
 };

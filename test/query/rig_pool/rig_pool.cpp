@@ -41,7 +41,6 @@ static rig_record to_rig(uint16_t port) NOEXCEPT
 static worker_record to_worker(uint8_t name) NOEXCEPT
 {
     worker_record out{};
-    out.kind = table::worker::address_kind::p2wpkh;
     out.name.front() = name;
     return out;
 }

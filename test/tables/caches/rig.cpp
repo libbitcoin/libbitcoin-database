@@ -24,7 +24,6 @@ BC_AUTO_TEST_SUITE(rig_tests)
 using namespace system;
 using service = table::rig::service;
 using transport = table::rig::transport;
-using address_kind = table::worker::address_kind;
 
 static_assert(schema::rig::minrow == 84u);
 static_assert(schema::worker::minrow == 112u);
@@ -57,7 +56,6 @@ const table::worker::record worker1
 {
     {},
     0x090a0b0c,
-    address_kind::p2tr,
     { 0xc1, 0xc2 },
     { 'w', '1' }
 };
@@ -89,9 +87,8 @@ const auto expected_worker = base16_chunk
     "ffffffff" // next
     "2122232425262728" // key
     "0c0b0a09" // rid
-    "05"       // address kind
-    "c1c2000000000000000000000000000000000000000000000000000000000000" // address_hash
-    "773100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" // name
+    "c1c2000000000000000000000000000000000000000000000000000000000000" // payout
+    "77310000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000" // name
 );
 const auto expected_share = base16_chunk
 (
