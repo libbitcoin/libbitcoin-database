@@ -204,10 +204,46 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_continuation__later_row__left_out)
 
     BC_REQUIRE(pooled_parent);
     BC_REQUIRE(pooled_child);
-    BC_REQUIRE_EQUAL(projection.marks.size(), 2u);
-    BC_REQUIRE(projection.marks[1] == system::pool::algorithm::mark::excluded);
+    BC_REQUIRE_EQUAL(projection.marks.size(), 1u);
     BC_REQUIRE_EQUAL(projection.blocks.size(), 1u);
     BC_REQUIRE(projection.exhausted);
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_continuation__exhausted__unread)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    pool_projection projection{};
+    projection.marks.resize(42);
+    projection.exhausted = true;
+    BC_REQUIRE(query.pool.get_pool_continuation(projection, 1, block_limit));
+    BC_REQUIRE_EQUAL(projection.marks.size(), 42u);
+    BC_REQUIRE(projection.blocks.empty());
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_continuation__covered__unread)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    pool_projection projection{};
+    projection.marks.resize(42);
+    projection.blocks.resize(2);
+    BC_REQUIRE(query.pool.get_pool_continuation(projection, 2, block_limit));
+    BC_REQUIRE_EQUAL(projection.marks.size(), 42u);
+    BC_REQUIRE_EQUAL(projection.blocks.size(), 2u);
+    BC_REQUIRE(!projection.exhausted);
 }
 
 BC_AUTO_TEST_CASE(query_tx_pool__get_pool_continuation__marks_over_rows__integrity)
