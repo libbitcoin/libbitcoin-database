@@ -291,6 +291,10 @@ code CLASS::migrate(system::config::version& original,
                 ec = migrate_4_0_38_to_4_0_39(stored, configured, handler);
                 schema = { 4, 0, 39, 0 };
             }
+            else if (schema == system::config::version{ 4, 0, 39, 0 })
+            {
+                schema = { 4, 0, 40, 0 };
+            }
             else
             {
                 ec = error::schema_version;

@@ -83,7 +83,8 @@ namespace schema {
 /// 4.0.37.0 Rig, worker and share tables.
 /// 4.0.38.0 Rig rows published by connected, three service bits (emptied).
 /// 4.0.39.0 Rig and worker hashmaps of sequential keys (recreated).
-constexpr std::array<uint32_t, 4> version{ 4, 0, 39, 0 };
+/// 4.0.40.0 Bit4 forks, bip9 bit4 version and deployment in envelope.
+constexpr std::array<uint32_t, 4> version{ 4, 0, 40, 0 };
 
 /// The oldest store schema migrated to version.
 constexpr std::array<uint32_t, 4> migratable{ 4, 0, 30, 0 };

@@ -219,7 +219,7 @@ BC_AUTO_TEST_CASE(store__migrate__4_0_30__compiled)
     BC_REQUIRE(!test::exists(obsolete));
     BC_REQUIRE_GT(test::size(instance.pool_head_file()), pool_head);
     BC_REQUIRE_GT(test::size(instance.wtxid_head_file()), wtxid_head);
-    BC_REQUIRE_EQUAL(test::size(instance.envelope_head_file()), image.size() + 4u - 80u);
+    BC_REQUIRE_EQUAL(test::size(instance.envelope_head_file()), image.size() + 4u - 58u);
     BC_REQUIRE(!test::exists(instance.fault_lock_file()));
     BC_REQUIRE(!instance.open(test::events));
     BC_REQUIRE(!instance.close(test::events));
@@ -248,7 +248,7 @@ BC_AUTO_TEST_CASE(store__migrate__4_0_31__compiled)
     system::config::version original{};
     BC_REQUIRE(!instance.migrate(original, configured, test::events));
     BC_REQUIRE(original == system::config::version(4, 0, 31, 0));
-    BC_REQUIRE_EQUAL(test::size(instance.envelope_head_file()), image.size() + 4u - 80u);
+    BC_REQUIRE_EQUAL(test::size(instance.envelope_head_file()), image.size() + 4u - 58u);
     BC_REQUIRE(!test::exists(instance.fault_lock_file()));
     BC_REQUIRE(!test::exists(instance.flush_lock_file()));
     BC_REQUIRE(!instance.open(test::events));
@@ -284,7 +284,7 @@ BC_AUTO_TEST_CASE(store__migrate__4_0_33__pool_top_terminal_activation_kept)
     system::config::version original{};
     BC_REQUIRE(!instance.migrate(original, configured, test::events));
     BC_REQUIRE(original == system::config::version(4, 0, 33, 0));
-    BC_REQUIRE_EQUAL(test::size(instance.envelope_head_file()), image.size() + 3u - 80u);
+    BC_REQUIRE_EQUAL(test::size(instance.envelope_head_file()), image.size() + 3u - 58u);
     BC_REQUIRE(!test::exists(instance.fault_lock_file()));
     BC_REQUIRE(!instance.open(test::events));
     BC_REQUIRE_EQUAL(instance.get_pool_top().value, schema::header::link::terminal);
@@ -319,7 +319,7 @@ BC_AUTO_TEST_CASE(store__migrate__4_0_34__pool_top_terminal)
     system::config::version original{};
     BC_REQUIRE(!instance.migrate(original, configured, test::events));
     BC_REQUIRE(original == system::config::version(4, 0, 34, 0));
-    BC_REQUIRE_EQUAL(test::size(instance.envelope_head_file()), image.size() - 80u);
+    BC_REQUIRE_EQUAL(test::size(instance.envelope_head_file()), image.size() - 58u);
     BC_REQUIRE(!test::exists(instance.fault_lock_file()));
     BC_REQUIRE(!instance.open(test::events));
     BC_REQUIRE_EQUAL(instance.get_pool_top().value, schema::header::link::terminal);
