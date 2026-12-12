@@ -59,7 +59,8 @@ bool CLASS::get_pool_continuation(pool_projection& projection, size_t count,
     const pool_totals& budget) const NOEXCEPT
 {
     using algorithm = system::pool::algorithm;
-    if (!store_.pool.enabled())
+    if (!store_.pool.enabled() || projection.exhausted ||
+        projection.blocks.size() >= count)
         return true;
 
     pool_guards guards{};
