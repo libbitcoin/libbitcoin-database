@@ -222,7 +222,7 @@ protected:
     code migrate_4_0_34_to_4_0_35(database::envelope& stored,
         const database::envelope& configured,
         const event_handler& handler) NOEXCEPT;
-    code migrate_4_0_38_to_4_0_39(database::envelope& stored,
+    code recreate_rig_tables(database::envelope& stored,
         const database::envelope& configured,
         const event_handler& handler) NOEXCEPT;
     code recreate_pool(database::envelope& stored,

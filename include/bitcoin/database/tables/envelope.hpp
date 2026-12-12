@@ -84,6 +84,7 @@ struct BCD_API envelope
         const envelope& configured) NOEXCEPT;
     static bool migrate_4_0_40_to_4_0_41(system::data_chunk& data,
         const envelope& configured) NOEXCEPT;
+    static bool migrate_4_0_41_to_4_0_42(system::data_chunk& data) NOEXCEPT;
 
     /// Rules that require witness data.
     static constexpr uint32_t witness_rules =

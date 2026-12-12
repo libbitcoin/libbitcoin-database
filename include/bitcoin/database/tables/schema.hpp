@@ -85,7 +85,8 @@ namespace schema {
 /// 4.0.39.0 Rig and worker hashmaps of sequential keys (recreated).
 /// 4.0.40.0 Bit4 forks, bip9 bit4 version and deployment in envelope.
 /// 4.0.41.0 Hashcover fork in envelope.
-constexpr std::array<uint32_t, 4> version{ 4, 0, 41, 0 };
+/// 4.0.42.0 Worker payout by script hash (recreated).
+constexpr std::array<uint32_t, 4> version{ 4, 0, 42, 0 };
 
 /// The oldest store schema migrated to version.
 constexpr std::array<uint32_t, 4> migratable{ 4, 0, 30, 0 };
@@ -626,11 +627,10 @@ struct worker
     static constexpr size_t pk = schema::worker_;
     using link = linkage<pk, to_bits(pk)>;
     using key = system::data_array<sk>;
-    static constexpr size_t name = 63;
+    static constexpr size_t name = 64;
     static constexpr size_t minsize =
         schema::rig::sk +       // rig key
-        one +                   // address type
-        schema::hash +          // address hash
+        schema::hash +          // payout script hash
         name;
     static constexpr size_t minrow = pk + sk + minsize;
     static constexpr size_t size = minsize;
