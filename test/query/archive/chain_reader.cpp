@@ -424,4 +424,59 @@ BC_AUTO_TEST_CASE(query_chain_reader__get_spenders__unspent_or_not_found__expect
     BC_CHECK(query.get_spenders(query.to_output(3, 1), true)->empty());
 }
 
+BC_AUTO_TEST_CASE(query_chain_reader__get_input__pruned__emptied)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_CHECK(!store.create(test::events_handler));
+    BC_CHECK(query.initialize(test::genesis));
+    BC_CHECK(query.set(test::block1a.header(), test::context, {}, false));
+    BC_CHECK(query.set(test::block1a, false, false, true));
+
+    const auto& expected = *test::block1a.transactions_ptr()->front()->inputs_ptr()->at(1);
+    const auto link = query.to_point(query.to_tx(test::block1a.transactions_ptr()->front()->hash(false)), 1u);
+    const auto input = query.get_input(link, true);
+    BC_REQUIRE(input);
+    BC_CHECK(input->point() == expected.point());
+    BC_CHECK_EQUAL(input->sequence(), expected.sequence());
+    BC_CHECK(input->script().ops().empty());
+    BC_CHECK(input->witness().stack().empty());
+}
+
+BC_AUTO_TEST_CASE(query_chain_reader__get_input_script__pruned__empty)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_CHECK(!store.create(test::events_handler));
+    BC_CHECK(query.initialize(test::genesis));
+    BC_CHECK(query.set(test::block1a.header(), test::context, {}, false));
+    BC_CHECK(query.set(test::block1a, false, false, true));
+
+    const auto link = query.to_point(query.to_tx(test::block1a.transactions_ptr()->front()->hash(false)), 1u);
+    const auto script = query.get_input_script(link);
+    BC_REQUIRE(script);
+    BC_CHECK(script->ops().empty());
+}
+
+BC_AUTO_TEST_CASE(query_chain_reader__get_witness__pruned__empty)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_CHECK(!store.create(test::events_handler));
+    BC_CHECK(query.initialize(test::genesis));
+    BC_CHECK(query.set(test::block1a.header(), test::context, {}, false));
+    BC_CHECK(query.set(test::block1a, false, false, true));
+
+    const auto link = query.to_point(query.to_tx(test::block1a.transactions_ptr()->front()->hash(false)), 1u);
+    const auto witness = query.get_witness(link);
+    BC_REQUIRE(witness);
+    BC_CHECK(witness->stack().empty());
+}
+
 BC_AUTO_TEST_SUITE_END()

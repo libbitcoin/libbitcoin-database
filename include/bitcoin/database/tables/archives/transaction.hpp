@@ -147,8 +147,11 @@ struct transaction
     {
         inline bool from_data(reader& source) NOEXCEPT
         {
-            light      = to_light(source.read_little_endian<bytes::integer, bytes::size>());
-            heavy      = to_heavy(source.read_little_endian<bytes::integer, bytes::size>());
+            const auto merged = source.read_little_endian<bytes::integer, bytes::size>();
+            const auto merged_heavy = source.read_little_endian<bytes::integer, bytes::size>();
+            light      = to_light(merged);
+            pruned     = is_pruned(merged_heavy);
+            heavy      = to_heavy(merged_heavy);
             locktime   = source.read_little_endian<uint32_t>();
             version    = source.read_little_endian<uint32_t>();
             ins_count  = source.read_little_endian<ix::integer, ix::size>();
@@ -167,6 +170,7 @@ struct transaction
         ix::integer outs_count{};
         ins::integer point_fk{};
         outs::integer outs_fk{};
+        bool pruned{};
     };
 
     struct put_ref
