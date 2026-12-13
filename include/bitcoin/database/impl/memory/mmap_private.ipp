@@ -344,7 +344,7 @@ void CLASS::worker_start_() NOEXCEPT
     if (head_shared_)
         return;
 
-    limit_ = system_memory() / throttle_factor;
+    limit_ = system::limit<size_t>(system_memory() / throttle_factor);
 #else
     // Managed heads steer residency and bounded bodies release cache; other
     // bodies and shared head are cache manager's to place.
