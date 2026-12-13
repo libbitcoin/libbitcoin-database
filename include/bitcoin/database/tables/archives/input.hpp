@@ -174,13 +174,13 @@ struct input
         inline link count() const NOEXCEPT
         {
             const auto& ins = *tx_.inputs_ptr();
-            const auto size = std::accumulate(ins.cbegin(), ins.cend(), zero,
+            const auto size_ = std::accumulate(ins.cbegin(), ins.cend(), zero,
                 [&](size_t total, const auto& in) NOEXCEPT
                 {
                     return total + row_size(*in, prune_);
                 });
 
-            return system::possible_narrow_cast<link::integer>(size);
+            return system::possible_narrow_cast<link::integer>(size_);
         }
 
         inline bool to_data(flipper& sink) const NOEXCEPT
