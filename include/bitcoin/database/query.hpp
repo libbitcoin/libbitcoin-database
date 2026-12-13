@@ -285,6 +285,8 @@ public:
     size_t prevout_buckets() const NOEXCEPT;
     size_t pool_buckets() const NOEXCEPT;
     size_t wtxid_buckets() const NOEXCEPT;
+    size_t rig_buckets() const NOEXCEPT;
+    size_t worker_buckets() const NOEXCEPT;
     size_t filter_bk_buckets() const NOEXCEPT;
     size_t filter_tx_buckets() const NOEXCEPT;
 
