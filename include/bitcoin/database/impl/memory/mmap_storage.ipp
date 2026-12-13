@@ -359,18 +359,26 @@ bool CLASS::truncate(size_t count) NOEXCEPT
     auto fresh = count;
 
 #if defined(MANAGE_STAGING)
-    // Truncation below settle boundary reverts settled rows to anonymous
-    // memory, as append-only bodies may re-append after reorganization.
-    if (staged_ && loaded_.load() && (count < settled_.load()))
+    if (staged_ && loaded_.load())
     {
         std::unique_lock remap_lock(remap_mutex_);
 
-        fresh = settled_.load();
-        if (!unsettle_all_(count, sequence{}))
-            return false;
-    }
+        // Truncation below settle boundary reverts settled rows to anonymous
+        // memory, as append-only bodies may re-append after reorganization.
+        if (count < settled_.load())
+        {
+            fresh = settled_.load();
+            if (!unsettle_all_(count, sequence{}))
+                return false;
+        }
 
-    trim_(count);
+        trim_(count);
+        ++truncations_;
+    }
+    else
+    {
+        trim_(count);
+    }
 #endif
 
     // Released rows filled (or zeroed), so allocation reads fill until written.

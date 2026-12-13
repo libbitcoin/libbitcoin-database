@@ -525,6 +525,7 @@ private:
     std::unique_ptr<dirty_bitmaps> dirty_{};
     std::unique_ptr<dirty_bitmaps> intent_{};
     std::unique_ptr<dirty_bitmaps> released_{};
+    size_t truncations_{};
     size_t words_{};
 
     // Sweep scratch (candidate/released word snapshots), protected by

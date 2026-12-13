@@ -301,6 +301,7 @@ bool CLASS::settle_next_(size_t chunk) NOEXCEPT
 {
     size_t from{};
     size_t target{};
+    size_t truncations{};
 
     {
         std::shared_lock map_lock(remap_mutex_);
@@ -308,6 +309,7 @@ bool CLASS::settle_next_(size_t chunk) NOEXCEPT
         if (!loaded_.load() || fault_.load())
             return false;
 
+        truncations = truncations_;
         from = settled_.load();
         target = std::min(frontier_.load(),
             system::ceilinged_add(from, chunk));
@@ -327,8 +329,9 @@ bool CLASS::settle_next_(size_t chunk) NOEXCEPT
     if (!loaded_.load())
         return false;
 
-    // A raced settle boundary (flush) invalidates only this conversion.
-    if (settled_.load() != from)
+    // A raced settle boundary (flush) or truncation invalidates only this
+    // conversion.
+    if ((settled_.load() != from) || (truncations_ != truncations))
         return true;
 
     return settle_all_(target, sequence{});
