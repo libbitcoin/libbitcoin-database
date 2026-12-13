@@ -287,7 +287,7 @@ code CLASS::get_confirmed_touches(const stopper& cancel, touches& out,
             if (!push_confirmed_touch(txs, parent, start, end, true))
                 fail = true;
 
-            for (const auto& input: to_spenders(parent, output))
+            for (const auto& input: to_output_spenders(parent, output))
             {
                 const auto spender = to_input_tx(input);
                 if (!push_confirmed_touch(txs, spender, start, end, false))

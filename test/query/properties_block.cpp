@@ -209,9 +209,9 @@ BC_AUTO_TEST_CASE(query_properties_block__get_wtxids__genesis__coinbase_witness_
     BC_REQUIRE(query.get_wtxids(1).empty());
 }
 
-// is_pruned
+// is_pruned_block
 
-BC_AUTO_TEST_CASE(query_properties_block__is_pruned__pruned__true)
+BC_AUTO_TEST_CASE(query_properties_block__is_pruned_block__pruned__true)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -221,10 +221,10 @@ BC_AUTO_TEST_CASE(query_properties_block__is_pruned__pruned__true)
     BC_CHECK(query.initialize(test::genesis));
     BC_CHECK(query.set(test::block1a.header(), test::context, {}, false));
     BC_CHECK(query.set(test::block1a, false, false, true));
-    BC_CHECK(query.is_pruned(header_link{ 1 }));
+    BC_CHECK(query.is_pruned_block(header_link{ 1 }));
 }
 
-BC_AUTO_TEST_CASE(query_properties_block__is_pruned__pruned_coinbase_only__false)
+BC_AUTO_TEST_CASE(query_properties_block__is_pruned_block__pruned_coinbase_only__false)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -234,11 +234,11 @@ BC_AUTO_TEST_CASE(query_properties_block__is_pruned__pruned_coinbase_only__false
     BC_CHECK(query.initialize(test::genesis));
     BC_CHECK(query.set(test::block1.header(), test::context, {}, false));
     BC_CHECK(query.set(test::block1, false, false, true));
-    BC_CHECK(!query.is_pruned(header_link{ 1 }));
+    BC_CHECK(!query.is_pruned_block(header_link{ 1 }));
     BC_CHECK(query.get_block(1, true));
 }
 
-BC_AUTO_TEST_CASE(query_properties_block__is_pruned__pruned_coinbase_and_spend__true)
+BC_AUTO_TEST_CASE(query_properties_block__is_pruned_block__pruned_coinbase_and_spend__true)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -250,10 +250,10 @@ BC_AUTO_TEST_CASE(query_properties_block__is_pruned__pruned_coinbase_and_spend__
     BC_CHECK(query.set(test::block1a, false, false, false));
     BC_CHECK(query.set(test::block_coinbase_spend_1a.header(), test::context, {}, false));
     BC_CHECK(query.set(test::block_coinbase_spend_1a, false, false, true));
-    BC_CHECK(query.is_pruned(query.to_header(test::block_coinbase_spend_1a.hash())));
+    BC_CHECK(query.is_pruned_block(query.to_header(test::block_coinbase_spend_1a.hash())));
 }
 
-BC_AUTO_TEST_CASE(query_properties_block__is_pruned__unpruned__false)
+BC_AUTO_TEST_CASE(query_properties_block__is_pruned_block__unpruned__false)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -263,10 +263,10 @@ BC_AUTO_TEST_CASE(query_properties_block__is_pruned__unpruned__false)
     BC_CHECK(query.initialize(test::genesis));
     BC_CHECK(query.set(test::block1.header(), test::context, {}, false));
     BC_CHECK(query.set(test::block1, false, false, false));
-    BC_CHECK(!query.is_pruned(header_link{ 1 }));
+    BC_CHECK(!query.is_pruned_block(header_link{ 1 }));
 }
 
-BC_AUTO_TEST_CASE(query_properties_block__is_pruned__genesis__false)
+BC_AUTO_TEST_CASE(query_properties_block__is_pruned_block__genesis__false)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -276,10 +276,10 @@ BC_AUTO_TEST_CASE(query_properties_block__is_pruned__genesis__false)
     BC_CHECK(query.initialize(test::genesis));
     BC_CHECK(query.set(test::block1.header(), test::context, {}, false));
     BC_CHECK(query.set(test::block1, false, false, true));
-    BC_CHECK(!query.is_pruned(header_link{ 0 }));
+    BC_CHECK(!query.is_pruned_block(header_link{ 0 }));
 }
 
-BC_AUTO_TEST_CASE(query_properties_block__is_pruned__unassociated__false)
+BC_AUTO_TEST_CASE(query_properties_block__is_pruned_block__unassociated__false)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -288,7 +288,7 @@ BC_AUTO_TEST_CASE(query_properties_block__is_pruned__unassociated__false)
     BC_CHECK(!store.create(test::events_handler));
     BC_CHECK(query.initialize(test::genesis));
     BC_CHECK(query.set(test::block1.header(), test::context, {}, false));
-    BC_CHECK(!query.is_pruned(header_link{ 1 }));
+    BC_CHECK(!query.is_pruned_block(header_link{ 1 }));
 }
 
 // is_block_segregated

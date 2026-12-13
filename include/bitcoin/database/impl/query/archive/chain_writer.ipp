@@ -535,7 +535,7 @@ code CLASS::set_code(const header_link& key, const tx_links& links,
 
     // ========================================================================
     const auto scope = get_transactor();
-    const auto pruned = is_pruned(tx_link{ links.front() });
+    const auto pruned = is_pruned_tx(tx_link{ links.front() });
     return set_txs(key, tx_links{ links }, light, heavy, std::move(interval),
         strong, pruned);
     // ========================================================================

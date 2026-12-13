@@ -414,7 +414,7 @@ public:
         uint32_t output_index) const NOEXCEPT;
     ins_links to_spenders(const tx_link& output_tx,
         uint32_t output_index) const NOEXCEPT;
-    ins_links to_spenders(const tx_link& output_tx,
+    ins_links to_output_spenders(const tx_link& output_tx,
         const output_link& link) const NOEXCEPT;
 
     /// tx to puts (forward navigation)
@@ -476,8 +476,8 @@ public:
     inline bool is_block(const hash_digest& key) const NOEXCEPT;
     inline bool is_tx(const hash_digest& key) const NOEXCEPT;
     inline bool is_coinbase(const tx_link& link) const NOEXCEPT;
-    inline bool is_pruned(const tx_link& link) const NOEXCEPT;
-    inline bool is_pruned(const header_link& link) const NOEXCEPT;
+    inline bool is_pruned_tx(const tx_link& link) const NOEXCEPT;
+    inline bool is_pruned_block(const header_link& link) const NOEXCEPT;
     inline bool is_pruned_input(const ins_link& link) const NOEXCEPT;
     inline bool is_tx_segregated(const tx_link& link) const NOEXCEPT;
     inline bool is_block_segregated(const header_link& link) const NOEXCEPT;
@@ -1322,7 +1322,7 @@ protected:
     /// Archive reading.
     /// -----------------------------------------------------------------------
 
-    input::cptr get_input(const ins_link& link, bool witness,
+    input::cptr get_input_(const ins_link& link, bool witness,
         bool pruned) const NOEXCEPT;
 
     /// Wire reading (all accessors held across txs read).

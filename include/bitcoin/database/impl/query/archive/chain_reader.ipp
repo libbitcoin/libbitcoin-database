@@ -40,9 +40,9 @@ typename CLASS::inputs_ptr CLASS::get_inputs(
     const auto inputs = to_shared<chain::input_cptrs>();
     inputs->reserve(fks.size());
 
-    const auto pruned = is_pruned(link);
+    const auto pruned = is_pruned_tx(link);
     for (const auto& fk: fks)
-        if (!push_bool(*inputs, get_input(fk, witness, pruned)))
+        if (!push_bool(*inputs, get_input_(fk, witness, pruned)))
             return {};
 
     return inputs;
@@ -169,7 +169,7 @@ typename CLASS::transaction::cptr CLASS::get_transaction(const tx_link& link,
 
     // Points are allocated contiguously.
     for (auto fk = tx.point_fk; fk < (tx.point_fk + tx.ins_count); ++fk)
-        if (!push_bool(*inputs, get_input(ins_link{ fk }, witness, false)))
+        if (!push_bool(*inputs, get_input_(ins_link{ fk }, witness, false)))
             return {};
 
     for (const auto& fk: outs.out_fks)
@@ -278,12 +278,12 @@ TEMPLATE
 typename CLASS::input::cptr CLASS::get_input(const ins_link& link,
     bool witness) const NOEXCEPT
 {
-    return get_input(link, witness, is_pruned_input(link));
+    return get_input_(link, witness, is_pruned_input(link));
 }
 
 // protected
 TEMPLATE
-typename CLASS::input::cptr CLASS::get_input(const ins_link& link,
+typename CLASS::input::cptr CLASS::get_input_(const ins_link& link,
     bool witness, bool pruned) const NOEXCEPT
 {
     using namespace system;
