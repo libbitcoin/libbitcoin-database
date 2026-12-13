@@ -182,7 +182,7 @@ code CLASS::set_code(const tx_link& tx_fk, const transaction& tx,
     // Ins put is unguarded, the accessor guards its rows against remap.
     auto insert = store_.ins.get_memory();
     if (!insert || !store_.ins.sequence.put(ins_fk,
-        table::ins_sequence::put_ref{ {}, in_fk, tx_fk, tx }))
+        table::ins_sequence::put_ref{ {}, in_fk, tx_fk, tx, prune }))
         return abandon(error::tx_ins_put);
 
     insert.reset();

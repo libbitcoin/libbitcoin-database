@@ -40,8 +40,9 @@ typename CLASS::inputs_ptr CLASS::get_inputs(
     const auto inputs = to_shared<chain::input_cptrs>();
     inputs->reserve(fks.size());
 
+    const auto pruned = is_pruned(link);
     for (const auto& fk: fks)
-        if (!push_bool(*inputs, get_input(fk, witness)))
+        if (!push_bool(*inputs, get_input(fk, witness, pruned)))
             return {};
 
     return inputs;
@@ -153,7 +154,7 @@ typename CLASS::transaction::cptr CLASS::get_transaction(const tx_link& link,
 {
     using namespace system;
     table::transaction::only_with_sk tx{};
-    if (!store_.tx.get(link, tx))
+    if (!store_.tx.get(link, tx) || tx.pruned)
         return {};
 
     table::outs::record outs{};
@@ -168,7 +169,7 @@ typename CLASS::transaction::cptr CLASS::get_transaction(const tx_link& link,
 
     // Points are allocated contiguously.
     for (auto fk = tx.point_fk; fk < (tx.point_fk + tx.ins_count); ++fk)
-        if (!push_bool(*inputs, get_input(fk, witness)))
+        if (!push_bool(*inputs, get_input(ins_link{ fk }, witness, false)))
             return {};
 
     for (const auto& fk: outs.out_fks)
@@ -183,7 +184,6 @@ typename CLASS::transaction::cptr CLASS::get_transaction(const tx_link& link,
         tx.locktime
     );
 
-    // A pruned tx (emptied input scripts) is short of its archived size.
     if (ptr->serialized_size(witness) != (witness ? tx.heavy : tx.light))
         return {};
 
@@ -229,6 +229,10 @@ TEMPLATE
 typename CLASS::witness::cptr CLASS::get_witness(
     const ins_link& link) const NOEXCEPT
 {
+    // A pruned input is stored with an empty witness stack.
+    if (is_pruned_input(link))
+        return system::to_shared<witness>(system::data_stack{});
+
     table::input::get_witness in{};
     table::ins_sequence::get_input ins{};
     if (!store_.ins.sequence.get(link, ins) ||
@@ -244,6 +248,10 @@ TEMPLATE
 typename CLASS::script::cptr CLASS::get_input_script(
     const ins_link& link) const NOEXCEPT
 {
+    // A pruned input is stored with an empty script.
+    if (is_pruned_input(link))
+        return system::to_shared<script>(system::chain::operations{});
+
     table::input::get_script in{};
     table::ins_sequence::get_input ins{};
     if (!store_.ins.sequence.get(link, ins) ||
@@ -270,14 +278,31 @@ TEMPLATE
 typename CLASS::input::cptr CLASS::get_input(const ins_link& link,
     bool witness) const NOEXCEPT
 {
+    return get_input(link, witness, is_pruned_input(link));
+}
+
+// protected
+TEMPLATE
+typename CLASS::input::cptr CLASS::get_input(const ins_link& link,
+    bool witness, bool pruned) const NOEXCEPT
+{
     using namespace system;
-    table::input::get_ptrs in{ {}, witness };
     table::ins_sequence::get_input ins{};
     table::ins_point::record point{};
-    if (!store_.ins.sequence.get(link, ins) ||
-        !store_.ins.get(link, point) ||
-        !store_.input.get(ins.input_fk, in))
+    if (!store_.ins.sequence.get(link, ins) || !store_.ins.get(link, point))
         return {};
+
+    // A pruned input is stored with an empty script and witness stack.
+    table::input::get_ptrs in{ {}, witness };
+    if (pruned)
+    {
+        in.script = to_shared<chain::script>(chain::operations{});
+        in.witness = to_shared<chain::witness>(data_stack{});
+    }
+    else if (!store_.input.get(ins.input_fk, in))
+    {
+        return {};
+    }
 
     const auto ptr = to_shared<input>
     (

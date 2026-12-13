@@ -45,6 +45,10 @@ bool CLASS::is_witness_match(const tx_link& link,
     if (!tx.is_segregated())
         return true;
 
+    // The witnesses of a pruned tx are not stored.
+    if (record.pruned)
+        return false;
+
     // Point links are contiguous (computed).
     auto fk = record.point_fk;
     table::input::match_stack match{};
@@ -73,6 +77,10 @@ bool CLASS::is_witness_match(const tx_link& link,
 
     if (!tx.is_segregated())
         return true;
+
+    // The witnesses of a pruned tx are not stored.
+    if (record.pruned)
+        return false;
 
     const auto witnesses = tx.witnesses();
     table::input::match_witness match
@@ -122,8 +130,9 @@ TEMPLATE
 bool CLASS::get_wire_input(bytewriter& sink,
     const ins_link& link) const NOEXCEPT
 {
+    const auto pruned = is_pruned_input(link);
     const auto ins = store_.ins.get_memory();
-    return get_wire_input(sink, ins, store_.input.get_memory(), link);
+    return get_wire_input(sink, ins, store_.input.get_memory(), link, pruned);
 }
 
 TEMPLATE
@@ -137,8 +146,9 @@ TEMPLATE
 bool CLASS::get_wire_witness(bytewriter& sink,
     const ins_link& link) const NOEXCEPT
 {
+    const auto pruned = is_pruned_input(link);
     const auto guard = store_.ins.get_memory();
-    return get_wire_witness(sink, store_.input.get_memory(), link);
+    return get_wire_witness(sink, store_.input.get_memory(), link, pruned);
 }
 
 TEMPLATE
@@ -165,7 +175,7 @@ wire_accessors CLASS::get_wire_accessors() const NOEXCEPT
 // protected
 TEMPLATE
 bool CLASS::get_wire_input(bytewriter& sink, const memory& ins,
-    const memory& input, const ins_link& link) const NOEXCEPT
+    const memory& input, const ins_link& link, bool pruned) const NOEXCEPT
 {
     table::ins_point::wire_point point{ {}, sink };
     if (!store_.ins.get(ins, link, point))
@@ -173,9 +183,14 @@ bool CLASS::get_wire_input(bytewriter& sink, const memory& ins,
 
     // The ins accessor guards its sequence column.
     table::ins_sequence::get_input in{};
+    if (!store_.ins.sequence.get_raw(link, in))
+        return false;
+
+    // A pruned input is stored with an empty script.
     table::input::wire_script script{ {}, sink };
-    if (!store_.ins.sequence.get_raw(link, in) ||
-        !store_.input.get(input, in.input_fk, script))
+    if (pruned)
+        sink.write_variable(zero);
+    else if (!store_.input.get(input, in.input_fk, script))
         return false;
 
     sink.write_4_bytes_little_endian(in.sequence);
@@ -194,13 +209,22 @@ bool CLASS::get_wire_output(bytewriter& sink, const memory& output,
 // protected
 TEMPLATE
 bool CLASS::get_wire_witness(bytewriter& sink, const memory& input,
-    const ins_link& link) const NOEXCEPT
+    const ins_link& link, bool pruned) const NOEXCEPT
 {
     // Caller holds an ins accessor, guarding its sequence column.
     table::ins_sequence::get_input in{};
+    if (!store_.ins.sequence.get_raw(link, in))
+        return false;
+
+    // A pruned input is stored with an empty witness stack.
+    if (pruned)
+    {
+        sink.write_variable(zero);
+        return true;
+    }
+
     table::input::wire_witness wire{ {}, sink };
-    return store_.ins.sequence.get_raw(link, in)
-        && store_.input.get(input, in.input_fk, wire);
+    return store_.input.get(input, in.input_fk, wire);
 }
 
 // protected
@@ -209,7 +233,7 @@ bool CLASS::get_wire_tx(bytewriter& sink, const wire_accessors& ptrs,
     const tx_link& link, bool witness) const NOEXCEPT
 {
     table::transaction::record tx{};
-    if (!store_.tx.get(ptrs.tx, link, tx))
+    if (!store_.tx.get(ptrs.tx, link, tx) || tx.pruned)
         return false;
 
     // Point and put links are contiguous (computed).
@@ -231,7 +255,7 @@ bool CLASS::get_wire_tx(bytewriter& sink, const wire_accessors& ptrs,
 
     sink.write_variable(ins_count);
     for (auto fk = ins_begin; fk < ins_final; ++fk)
-        if (!get_wire_input(sink, ptrs.ins, ptrs.input, fk))
+        if (!get_wire_input(sink, ptrs.ins, ptrs.input, fk, false))
             return false;
 
     const auto outs_begin = tx.outs_fk;
@@ -248,13 +272,12 @@ bool CLASS::get_wire_tx(bytewriter& sink, const wire_accessors& ptrs,
     if (witnessed)
     {
         for (auto fk = ins_begin; fk < ins_final; ++fk)
-            if (!get_wire_witness(sink, ptrs.input, fk))
+            if (!get_wire_witness(sink, ptrs.input, fk, false))
                 return false;
     }
 
     sink.write_4_bytes_little_endian(tx.locktime);
 
-    // A pruned tx (emptied input scripts) is short of its archived size.
     const auto size = witnessed ? tx.heavy : tx.light;
     return sink.get_write_position() - start == scale * size;
 }

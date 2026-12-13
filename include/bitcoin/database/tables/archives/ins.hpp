@@ -22,6 +22,7 @@
 #include <bitcoin/database/define.hpp>
 #include <bitcoin/database/memory/memory.hpp>
 #include <bitcoin/database/primitives/primitives.hpp>
+#include <bitcoin/database/tables/archives/input.hpp>
 #include <bitcoin/database/tables/schema.hpp>
 
 namespace libbitcoin {
@@ -181,10 +182,6 @@ struct ins_sequence
 
         inline bool to_data(flipper& sink) const NOEXCEPT
         {
-            using namespace system;
-            constexpr auto sequence_ins_size = sizeof(uint32_t) +
-                chain::point::serialized_size();
-
             auto in_fk = input_fk;
             const auto& ins = *tx_.inputs_ptr();
             std::ranges::for_each(ins, [&](const auto& in) NOEXCEPT
@@ -192,10 +189,7 @@ struct ins_sequence
                 sink.write_little_endian<uint32_t>(in->sequence());
                 sink.write_little_endian<in::integer, in::size>(in_fk);
                 sink.write_little_endian<tx::integer, tx::size>(parent_fk);
-
-                // Calculate next corresponding input fk from serialized size.
-                // (script + witness + sequence + point) - (sequence + point)
-                in_fk += (in->serialized_size(true) - sequence_ins_size);
+                in_fk += table::input::row_size(*in, prune_);
             });
 
             BC_ASSERT(!sink || sink.get_write_position() == count() * minrow);
@@ -205,6 +199,7 @@ struct ins_sequence
         const in::integer input_fk{};
         const tx::integer parent_fk{};
         const system::chain::transaction& tx_{};
+        const bool prune_{};
     };
 
     struct put_view
@@ -239,7 +234,8 @@ struct ins_sequence
                     sink.write_little_endian<tx::integer, tx::size>(parent_fk);
 
                     // Advance by size stored in input table for this input.
-                    in_fk += variable_size(bytes) + bytes +
+                    in_fk += prune_ ? table::input::pruned_size :
+                        variable_size(bytes) + bytes +
                         tx_.read_witness_size(wsource);
                 }
             }
@@ -257,7 +253,8 @@ struct ins_sequence
                     sink.write_little_endian<tx::integer, tx::size>(parent_fk);
 
                     // Advance by size stored in input table for this input.
-                    in_fk += variable_size(bytes) + bytes + variable_size(zero);
+                    in_fk += prune_ ? table::input::pruned_size :
+                        variable_size(bytes) + bytes + variable_size(zero);
                 }
             }
 
@@ -269,6 +266,7 @@ struct ins_sequence
         const in::integer input_fk{};
         const tx::integer parent_fk{};
         const system::chain::view::transaction& tx_;
+        const bool prune_{};
     };
 
     struct wire_sequence

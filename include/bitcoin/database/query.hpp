@@ -1317,16 +1317,22 @@ protected:
         const allocation& fks, const transaction_view& tx, bool bypass,
         bool prune) NOEXCEPT;
 
+    /// Archive reading.
+    /// -----------------------------------------------------------------------
+
+    input::cptr get_input(const ins_link& link, bool witness,
+        bool pruned) const NOEXCEPT;
+
     /// Wire reading (all accessors held across txs read).
     /// -----------------------------------------------------------------------
 
     wire_accessors get_wire_accessors() const NOEXCEPT;
     bool get_wire_input(bytewriter& sink, const memory& ins,
-        const memory& input, const ins_link& link) const NOEXCEPT;
+        const memory& input, const ins_link& link, bool pruned) const NOEXCEPT;
     bool get_wire_output(bytewriter& sink, const memory& output,
         const output_link& link) const NOEXCEPT;
     bool get_wire_witness(bytewriter& sink, const memory& input,
-        const ins_link& link) const NOEXCEPT;
+        const ins_link& link, bool pruned) const NOEXCEPT;
     bool get_wire_tx(bytewriter& sink, const wire_accessors& ptrs,
         const tx_link& link, bool witness) const NOEXCEPT;
     bool get_wire_block(bytewriter& sink, const wire_accessors& ptrs,

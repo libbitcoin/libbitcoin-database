@@ -38,6 +38,22 @@ struct input
 {
     using no_map<schema::input>::nomap;
 
+    /// Size of the row of a pruned input, an empty script and witness stack.
+    static constexpr size_t pruned_size = two;
+
+    /// Size of the row of an input, its script and witness stack.
+    static inline size_t row_size(const system::chain::input& in,
+        bool prune) NOEXCEPT
+    {
+        using namespace system;
+        constexpr auto sequence_point = sizeof(uint32_t) +
+            chain::point::serialized_size();
+
+        // Includes zero stack size write for non-segregated inputs.
+        return prune ? pruned_size :
+            in.serialized_size(true) - sequence_point;
+    }
+
     struct slab
       : public schema::input
     {
@@ -157,27 +173,14 @@ struct input
     {
         inline link count() const NOEXCEPT
         {
-            using namespace system;
-            constexpr auto sequence_ins_size = sizeof(uint32_t) +
-                chain::point::serialized_size();
-
             const auto& ins = *tx_.inputs_ptr();
-            if (prune_)
-            {
-                // pruned: (zero ins, zero wits) * inputs.
-                return possible_narrow_cast<link::integer>(two * ins.size());
-            }
-
-            const auto other = ins.size() * sequence_ins_size;
-            const auto inputs = std::accumulate(ins.cbegin(), ins.cend(), zero,
-                [](size_t total, const auto& in) NOEXCEPT
+            const auto size = std::accumulate(ins.cbegin(), ins.cend(), zero,
+                [&](size_t total, const auto& in) NOEXCEPT
                 {
-                    // Includes zero stack size write for non-segregated inputs.
-                    return total + in->serialized_size(true);
+                    return total + row_size(*in, prune_);
                 });
 
-            // (script + witness + sequence + point) - (sequence + point)
-            return possible_narrow_cast<link::integer>(inputs - other);
+            return system::possible_narrow_cast<link::integer>(size);
         }
 
         inline bool to_data(flipper& sink) const NOEXCEPT

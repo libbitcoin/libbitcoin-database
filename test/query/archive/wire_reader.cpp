@@ -388,4 +388,66 @@ BC_AUTO_TEST_CASE(query_wire_reader__get_wire_block__turbo_missized_target__fals
     BC_CHECK(!store.close(test::events_handler));
 }
 
+BC_AUTO_TEST_CASE(query_wire_reader__is_witness_match__pruned__false)
+{
+    using namespace system;
+    database::settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::store_t store{ settings };
+    test::query_t query{ store };
+    BC_CHECK(!store.create(test::events_handler));
+    BC_CHECK(query.initialize(test::genesis));
+    BC_CHECK(query.set(test::block1a.header(), database::context{ 0, 1, 0 }, {}, false));
+    BC_CHECK(query.set(test::block1a, false, false, true));
+
+    const auto& tx = *test::block1a.transactions_ptr()->front();
+    BC_REQUIRE(tx.is_segregated());
+    BC_CHECK(!query.is_witness_match(1, tx));
+    BC_CHECK(!store.close(test::events_handler));
+}
+
+BC_AUTO_TEST_CASE(query_wire_reader__get_wire_input__pruned__empty_script)
+{
+    using namespace system;
+    database::settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::store_t store{ settings };
+    test::query_t query{ store };
+    BC_CHECK(!store.create(test::events_handler));
+    BC_CHECK(query.initialize(test::genesis));
+    BC_CHECK(query.set(test::block1a.header(), database::context{ 0, 1, 0 }, {}, false));
+    BC_CHECK(query.set(test::block1a, false, false, true));
+
+    const auto& input = *test::block1a.transactions_ptr()->front()->inputs_ptr()->at(1);
+    const auto expected = chain::input{ input.point(), chain::script{}, input.sequence() }.to_data();
+    data_chunk out(expected.size());
+    stream::out::fast sink{ out };
+    write::bytes::fast writer{ sink };
+    BC_CHECK(query.get_wire_input(writer, query.to_point(1, 1u)));
+    BC_CHECK(writer);
+    BC_CHECK_EQUAL(out, expected);
+    BC_CHECK(!store.close(test::events_handler));
+}
+
+BC_AUTO_TEST_CASE(query_wire_reader__get_wire_witness__pruned__empty_stack)
+{
+    using namespace system;
+    database::settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::store_t store{ settings };
+    test::query_t query{ store };
+    BC_CHECK(!store.create(test::events_handler));
+    BC_CHECK(query.initialize(test::genesis));
+    BC_CHECK(query.set(test::block1a.header(), database::context{ 0, 1, 0 }, {}, false));
+    BC_CHECK(query.set(test::block1a, false, false, true));
+
+    data_chunk out(one);
+    stream::out::fast sink{ out };
+    write::bytes::fast writer{ sink };
+    BC_CHECK(query.get_wire_witness(writer, query.to_point(1, 1u)));
+    BC_CHECK(writer);
+    BC_CHECK_EQUAL(out, data_chunk{ 0x00 });
+    BC_CHECK(!store.close(test::events_handler));
+}
+
 BC_AUTO_TEST_SUITE_END()

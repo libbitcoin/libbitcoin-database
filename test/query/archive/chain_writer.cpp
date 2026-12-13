@@ -1170,4 +1170,30 @@ BC_AUTO_TEST_CASE(query_chain_writer__set_links__unstorable_heavy__txs_size)
     BC_REQUIRE(!query.is_associated(key));
 }
 
+BC_AUTO_TEST_CASE(query_chain_writer__set_block__pruned_multiple_inputs__inputs_emptied)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_CHECK(!store.create(test::events_handler));
+    BC_CHECK(query.initialize(test::genesis));
+    BC_CHECK(query.set(test::block1a.header(), test::context, {}, false));
+    BC_CHECK(query.set(test::block1a, false, false, true));
+    BC_CHECK(query.set(test::block2a, test::context, {}, false, false));
+
+    const auto& expected = *test::block1a.transactions_ptr()->front()->inputs_ptr();
+    const auto inputs = query.get_inputs(1, true);
+    BC_REQUIRE(inputs);
+    BC_REQUIRE_EQUAL(inputs->size(), expected.size());
+    for (size_t index{}; index < expected.size(); ++index)
+    {
+        const auto& input = *inputs->at(index);
+        BC_CHECK(input.point() == expected.at(index)->point());
+        BC_CHECK_EQUAL(input.sequence(), expected.at(index)->sequence());
+        BC_CHECK(input.script().ops().empty());
+        BC_CHECK(input.witness().stack().empty());
+    }
+}
+
 BC_AUTO_TEST_SUITE_END()
