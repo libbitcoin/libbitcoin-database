@@ -237,7 +237,7 @@ BC_AUTO_TEST_CASE(query_chain_reader__get_input_sequence__pruned__expected)
     uint32_t sequence{};
     const auto& tx = *test::block1a.transactions_ptr()->front();
     const auto link = query.to_tx(tx.hash(false));
-    BC_CHECK(query.is_pruned(link));
+    BC_CHECK(query.is_pruned_tx(link));
     BC_CHECK(query.get_input_sequence(sequence, query.to_point(link, 0u)));
     BC_CHECK_EQUAL(sequence, tx.inputs_ptr()->front()->sequence());
     BC_CHECK(query.get_point(query.to_point(link, 0u)) == tx.inputs_ptr()->front()->point());

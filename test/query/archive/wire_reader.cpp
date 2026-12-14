@@ -406,6 +406,28 @@ BC_AUTO_TEST_CASE(query_wire_reader__is_witness_match__pruned__false)
     BC_CHECK(!store.close(test::events_handler));
 }
 
+BC_AUTO_TEST_CASE(query_wire_reader__is_witness_match__pruned_non_segregated__false)
+{
+    using namespace system;
+    database::settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::store_t store{ settings };
+    test::query_t query{ store };
+    BC_CHECK(!store.create(test::events_handler));
+    BC_CHECK(query.initialize(test::genesis));
+    BC_CHECK(query.set(test::block1a.header(), database::context{ 0, 1, 0 }, {}, false));
+    BC_CHECK(query.set(test::block1a, false, false, false));
+    BC_CHECK(query.set(test::block_coinbase_spend_1a.header(), database::context{ 0, 2, 0 }, {}, false));
+    BC_CHECK(query.set(test::block_coinbase_spend_1a, false, false, true));
+
+    const auto& tx = *test::block_coinbase_spend_1a.transactions_ptr()->back();
+    const auto link = query.to_transaction(query.to_header(test::block_coinbase_spend_1a.hash()), 1);
+    BC_REQUIRE(!tx.is_segregated());
+    BC_REQUIRE(query.is_pruned_tx(link));
+    BC_CHECK(!query.is_witness_match(link, tx));
+    BC_CHECK(!store.close(test::events_handler));
+}
+
 BC_AUTO_TEST_CASE(query_wire_reader__get_wire_input__pruned__empty_script)
 {
     using namespace system;

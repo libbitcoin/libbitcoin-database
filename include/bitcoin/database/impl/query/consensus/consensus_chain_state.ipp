@@ -112,19 +112,22 @@ bool CLASS::populate_retarget(chain_state::data& data,
 
 TEMPLATE
 bool CLASS::populate_signal(chain_state::data::signal& signal,
-    const chain_state::map::signal& map, size_t height,
-    const header_links& branch) const NOEXCEPT
+    const chain_state::map::signal& map, size_t height, header_links& branch,
+    bool walk) const NOEXCEPT
 {
     if (map.high == chain_state::map::unrequested)
         return true;
 
-    // Branch links are above the candidate chain, by descending height.
-    const auto fork = height - branch.size();
+    // Branch links by descending height, walked by parent or else above the
+    // candidate chain.
     const auto to_link = [&](size_t at) NOEXCEPT
     {
         BC_PUSH_WARNING(NO_THROW_IN_NOEXCEPT)
-        return at > fork ? header_link{ branch.at(height - at) } :
-            to_candidate(at);
+        while (walk && branch.size() <= height - at)
+            branch.push_back(to_parent(branch.back()));
+
+        return height - at < branch.size() ?
+            header_link{ branch.at(height - at) } : to_candidate(at);
         BC_POP_WARNING()
     };
 
@@ -206,7 +209,8 @@ bool CLASS::populate_signal(chain_state::data::signal& signal,
 
 TEMPLATE
 bool CLASS::populate_signals(chain_state::data& data,
-    const chain_state::map& map, header_link link) const NOEXCEPT
+    const chain_state::map& map, header_link link,
+    bool candidate) const NOEXCEPT
 {
     const auto requested = [](const auto& signal) NOEXCEPT
     {
@@ -216,9 +220,10 @@ bool CLASS::populate_signals(chain_state::data& data,
     if (std::none_of(map.signals.cbegin(), map.signals.cend(), requested))
         return true;
 
-    // Branch links above the candidate chain, by descending height.
+    // Branch links by descending height, above the candidate chain if it is
+    // guarded, otherwise walked by parent from link.
     header_links branch{};
-    while (!is_candidate_header(link))
+    while (candidate && !is_candidate_header(link))
     {
         if (link.is_terminal())
             return false;
@@ -229,9 +234,16 @@ bool CLASS::populate_signals(chain_state::data& data,
         link = to_parent(link);
     }
 
+    if (!candidate)
+    {
+        BC_PUSH_WARNING(NO_THROW_IN_NOEXCEPT)
+        branch.push_back(link);
+        BC_POP_WARNING()
+    }
+
     for (size_t index{}; index < map.signals.size(); ++index)
         if (!populate_signal(data.signals.at(index), map.signals.at(index),
-            data.height, branch))
+            data.height, branch, !candidate))
             return false;
 
     return true;
@@ -259,7 +271,7 @@ bool CLASS::populate_all(chain_state::data& data,
         populate_versions(data, map, link) &&
         populate_timestamps(data, map, link) &&
         populate_retarget(data, map, link) &&
-        populate_signals(data, map, link) &&
+        populate_signals(data, map, link, false) &&
         populate_work(data, link);
 }
 
@@ -402,7 +414,7 @@ bool CLASS::populate_candidate_all(chain_state::data& data,
         populate_candidate_timestamps(data, map, header) &&
         populate_candidate_retarget(data, map, header) &&
         populate_candidate_work(data, header) &&
-        populate_signals(data, map, link);
+        populate_signals(data, map, link, true);
 }
 
 TEMPLATE

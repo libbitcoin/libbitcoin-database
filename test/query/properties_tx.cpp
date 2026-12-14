@@ -97,9 +97,9 @@ BC_AUTO_TEST_CASE(query_properties_tx__is_coinbase__non_coinbase__false)
     BC_CHECK(!query.is_coinbase(42));
 }
 
-// is_pruned
+// is_pruned_tx
 
-BC_AUTO_TEST_CASE(query_properties_tx__is_pruned__pruned__true)
+BC_AUTO_TEST_CASE(query_properties_tx__is_pruned_tx__pruned__true)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -109,10 +109,10 @@ BC_AUTO_TEST_CASE(query_properties_tx__is_pruned__pruned__true)
     BC_CHECK(query.initialize(test::genesis));
     BC_CHECK(query.set(test::block1a.header(), test::context, {}, false));
     BC_CHECK(query.set(test::block1a, false, false, true));
-    BC_CHECK(query.is_pruned(tx_link{ 1 }));
+    BC_CHECK(query.is_pruned_tx(tx_link{ 1 }));
 }
 
-BC_AUTO_TEST_CASE(query_properties_tx__is_pruned__pruned_coinbase_only__false)
+BC_AUTO_TEST_CASE(query_properties_tx__is_pruned_tx__pruned_coinbase_only__false)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -122,11 +122,11 @@ BC_AUTO_TEST_CASE(query_properties_tx__is_pruned__pruned_coinbase_only__false)
     BC_CHECK(query.initialize(test::genesis));
     BC_CHECK(query.set(test::block1.header(), test::context, {}, false));
     BC_CHECK(query.set(test::block1, false, false, true));
-    BC_CHECK(!query.is_pruned(tx_link{ 1 }));
+    BC_CHECK(!query.is_pruned_tx(tx_link{ 1 }));
     BC_CHECK(query.get_transaction(1, true));
 }
 
-BC_AUTO_TEST_CASE(query_properties_tx__is_pruned__pruned_block_coinbase__false)
+BC_AUTO_TEST_CASE(query_properties_tx__is_pruned_tx__pruned_block_coinbase__false)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -142,13 +142,13 @@ BC_AUTO_TEST_CASE(query_properties_tx__is_pruned__pruned_block_coinbase__false)
     const auto& txs = *test::block_coinbase_spend_1a.transactions_ptr();
     const auto coinbase = query.to_tx(txs.front()->hash(false));
     const auto spend = query.to_tx(txs.back()->hash(false));
-    BC_CHECK(!query.is_pruned(coinbase));
-    BC_CHECK(query.is_pruned(spend));
+    BC_CHECK(!query.is_pruned_tx(coinbase));
+    BC_CHECK(query.is_pruned_tx(spend));
     BC_CHECK(*query.get_transaction(coinbase, true) == *txs.front());
     BC_CHECK(!query.get_transaction(spend, true));
 }
 
-BC_AUTO_TEST_CASE(query_properties_tx__is_pruned__unpruned__false)
+BC_AUTO_TEST_CASE(query_properties_tx__is_pruned_tx__unpruned__false)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -158,10 +158,10 @@ BC_AUTO_TEST_CASE(query_properties_tx__is_pruned__unpruned__false)
     BC_CHECK(query.initialize(test::genesis));
     BC_CHECK(query.set(test::block1.header(), test::context, {}, false));
     BC_CHECK(query.set(test::block1, false, false, false));
-    BC_CHECK(!query.is_pruned(tx_link{ 1 }));
+    BC_CHECK(!query.is_pruned_tx(tx_link{ 1 }));
 }
 
-BC_AUTO_TEST_CASE(query_properties_tx__is_pruned__genesis__false)
+BC_AUTO_TEST_CASE(query_properties_tx__is_pruned_tx__genesis__false)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -171,10 +171,10 @@ BC_AUTO_TEST_CASE(query_properties_tx__is_pruned__genesis__false)
     BC_CHECK(query.initialize(test::genesis));
     BC_CHECK(query.set(test::block1.header(), test::context, {}, false));
     BC_CHECK(query.set(test::block1, false, false, true));
-    BC_CHECK(!query.is_pruned(tx_link{ 0 }));
+    BC_CHECK(!query.is_pruned_tx(tx_link{ 0 }));
 }
 
-BC_AUTO_TEST_CASE(query_properties_tx__is_pruned__terminal__false)
+BC_AUTO_TEST_CASE(query_properties_tx__is_pruned_tx__terminal__false)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -184,7 +184,7 @@ BC_AUTO_TEST_CASE(query_properties_tx__is_pruned__terminal__false)
     BC_CHECK(query.initialize(test::genesis));
     BC_CHECK(query.set(test::block1.header(), test::context, {}, false));
     BC_CHECK(query.set(test::block1, false, false, true));
-    BC_CHECK(!query.is_pruned(tx_link{ 42 }));
+    BC_CHECK(!query.is_pruned_tx(tx_link{ 42 }));
 }
 
 // is_pruned_input

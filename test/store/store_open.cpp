@@ -354,8 +354,8 @@ static bool set_unflagged_pruned_block(test::map_store& store) NOEXCEPT
         return false;
 
     slab.pruned = false;
-    return store.txs.set(link, slab) && !query.is_pruned(tx_link{ 1 }) &&
-        !query.is_pruned(header_link{ 1 });
+    return store.txs.set(link, slab) && !query.is_pruned_tx(tx_link{ 1 }) &&
+        !query.is_pruned_block(header_link{ 1 });
 }
 
 // Allocate a (zero) row without setting or committing it.
@@ -386,7 +386,7 @@ BC_AUTO_TEST_CASE(store__migrate__4_0_31_uncommitted__skipped)
     table::transaction::record record{};
     BC_REQUIRE(instance.tx.get(link, record));
     BC_REQUIRE(record == table::transaction::record{});
-    BC_REQUIRE(database::query<test::map_store>{ instance }.is_pruned(tx_link{ 1 }));
+    BC_REQUIRE(database::query<test::map_store>{ instance }.is_pruned_tx(tx_link{ 1 }));
     BC_REQUIRE(!instance.close(test::events));
 }
 
@@ -408,10 +408,10 @@ BC_AUTO_TEST_CASE(store__migrate__4_0_31_pruned__flagged)
     BC_REQUIRE(!instance.open(test::events));
 
     const database::query<test::map_store> query{ instance };
-    BC_REQUIRE(query.is_pruned(tx_link{ 1 }));
-    BC_REQUIRE(query.is_pruned(header_link{ 1 }));
-    BC_REQUIRE(!query.is_pruned(tx_link{ 0 }));
-    BC_REQUIRE(!query.is_pruned(header_link{ 0 }));
+    BC_REQUIRE(query.is_pruned_tx(tx_link{ 1 }));
+    BC_REQUIRE(query.is_pruned_block(header_link{ 1 }));
+    BC_REQUIRE(!query.is_pruned_tx(tx_link{ 0 }));
+    BC_REQUIRE(!query.is_pruned_block(header_link{ 0 }));
     BC_REQUIRE(!instance.close(test::events));
 }
 

@@ -25,9 +25,9 @@
 namespace libbitcoin {
 namespace database {
 
-// protected hash/header sequence readers.
+// hash/header sequence readers.
 // ----------------------------------------------------------------------------
-// Height-based readers are protected by reorg mutex (low contention).
+// Height-based readers may span a reorganization.
 // Reverse-navigation readers are inherently reorg safe (a little slower).
 
 // node/block-in, node/header-in
@@ -36,10 +36,6 @@ hashes CLASS::get_candidate_hashes(const heights& heights) const NOEXCEPT
 {
     hashes out{};
     out.reserve(heights.size());
-
-    ///////////////////////////////////////////////////////////////////////////
-    std::shared_lock interlock{ candidate_reorganization_mutex_ };
-
     for (const auto& height: heights)
     {
         const auto link = to_candidate(height);
@@ -48,7 +44,6 @@ hashes CLASS::get_candidate_hashes(const heights& heights) const NOEXCEPT
     }
 
     return out;
-    ///////////////////////////////////////////////////////////////////////////
 }
 
 // unused
@@ -57,10 +52,6 @@ hashes CLASS::get_confirmed_hashes(const heights& heights) const NOEXCEPT
 {
     hashes out{};
     out.reserve(heights.size());
-
-    ///////////////////////////////////////////////////////////////////////////
-    std::shared_lock interlock{ confirmed_reorganization_mutex_ };
-
     for (const auto& height: heights)
     {
         const auto link = to_confirmed(height);
@@ -69,7 +60,6 @@ hashes CLASS::get_confirmed_hashes(const heights& heights) const NOEXCEPT
     }
 
     return out;
-    ///////////////////////////////////////////////////////////////////////////
 }
 
 // unused

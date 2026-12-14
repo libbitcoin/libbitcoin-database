@@ -414,7 +414,7 @@ public:
         uint32_t output_index) const NOEXCEPT;
     ins_links to_spenders(const tx_link& output_tx,
         uint32_t output_index) const NOEXCEPT;
-    ins_links to_spenders(const tx_link& output_tx,
+    ins_links to_output_spenders(const tx_link& output_tx,
         const output_link& link) const NOEXCEPT;
 
     /// tx to puts (forward navigation)
@@ -476,8 +476,8 @@ public:
     inline bool is_block(const hash_digest& key) const NOEXCEPT;
     inline bool is_tx(const hash_digest& key) const NOEXCEPT;
     inline bool is_coinbase(const tx_link& link) const NOEXCEPT;
-    inline bool is_pruned(const tx_link& link) const NOEXCEPT;
-    inline bool is_pruned(const header_link& link) const NOEXCEPT;
+    inline bool is_pruned_tx(const tx_link& link) const NOEXCEPT;
+    inline bool is_pruned_block(const header_link& link) const NOEXCEPT;
     inline bool is_pruned_input(const ins_link& link) const NOEXCEPT;
     inline bool is_tx_segregated(const tx_link& link) const NOEXCEPT;
     inline bool is_block_segregated(const header_link& link) const NOEXCEPT;
@@ -1205,9 +1205,10 @@ protected:
         const chain_state::map& map, header_link link) const NOEXCEPT;
     bool populate_signal(chain_state::data::signal& signal,
         const chain_state::map::signal& map, size_t height,
-        const header_links& branch) const NOEXCEPT;
+        header_links& branch, bool walk) const NOEXCEPT;
     bool populate_signals(chain_state::data& data,
-        const chain_state::map& map, header_link link) const NOEXCEPT;
+        const chain_state::map& map, header_link link,
+        bool candidate) const NOEXCEPT;
     bool populate_work(chain_state::data& data,
         header_link link) const NOEXCEPT;
     bool populate_all(chain_state::data& data,
@@ -1322,7 +1323,7 @@ protected:
     /// Archive reading.
     /// -----------------------------------------------------------------------
 
-    input::cptr get_input(const ins_link& link, bool witness,
+    input::cptr get_input_(const ins_link& link, bool witness,
         bool pruned) const NOEXCEPT;
 
     /// Wire reading (all accessors held across txs read).
@@ -1393,12 +1394,9 @@ private:
         uint32_t index) NOEXCEPT;
 
 
-    // Not thread safe.
-    size_t get_fork_() const NOEXCEPT;
+    header_link get_fork_(size_t& height) const NOEXCEPT;
 
     // These are thread safe.
-    mutable std::shared_mutex candidate_reorganization_mutex_{};
-    mutable std::shared_mutex confirmed_reorganization_mutex_{};
     mutable std::atomic<size_t> span_{};
     Store& store_;
 

@@ -116,7 +116,7 @@ code CLASS::to_touched_txs(const stopper& cancel, tx_links& out,
                 return txs;
 
             txs.push_back(parent);
-            const auto spenders = to_spenders(parent, output);
+            const auto spenders = to_output_spenders(parent, output);
             for (const auto& input: std::views::reverse(spenders))
             {
                 const auto tx = to_input_tx(input);
@@ -278,7 +278,7 @@ ins_links CLASS::to_spenders(const tx_link& output_tx,
 }
 
 TEMPLATE
-ins_links CLASS::to_spenders(const tx_link& output_tx,
+ins_links CLASS::to_output_spenders(const tx_link& output_tx,
     const output_link& link) const NOEXCEPT
 {
     return to_spenders(output_tx, to_output_index(output_tx, link));

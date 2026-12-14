@@ -298,7 +298,10 @@ code CLASS::read_points(system::chain::points& out,
     return error::success;
 }
 
-// As validation, the first tx of the hash resolves the spend.
+// As validation, the first tx of the hash resolves the spend. The first is
+// the newest instance, which is not strong if a block of an unconfirmed
+// branch containing the tx was archived after its confirmed block. Resolving
+// the strong instance requires a strong lookup for every spend.
 TEMPLATE
 code CLASS::toggle_spends(difference_set& set,
     const system::chain::points& spends) const NOEXCEPT
