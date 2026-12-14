@@ -42,12 +42,12 @@ bool CLASS::is_witness_match(const tx_link& link,
         tx.serialized_size(true)))
         return false;
 
-    if (!tx.is_segregated())
-        return true;
-
-    // The witnesses of a pruned tx are not stored.
+    // The input scripts and witnesses of a pruned tx are not stored.
     if (record.pruned)
         return false;
+
+    if (!tx.is_segregated())
+        return true;
 
     // Point links are contiguous (computed).
     auto fk = record.point_fk;
@@ -75,12 +75,12 @@ bool CLASS::is_witness_match(const tx_link& link,
         tx.serialized_size(true)))
         return false;
 
-    if (!tx.is_segregated())
-        return true;
-
-    // The witnesses of a pruned tx are not stored.
+    // The input scripts and witnesses of a pruned tx are not stored.
     if (record.pruned)
         return false;
+
+    if (!tx.is_segregated())
+        return true;
 
     const auto witnesses = tx.witnesses();
     table::input::match_witness match
