@@ -65,14 +65,11 @@ bool CLASS::pop_candidate() NOEXCEPT
     // Candidate pop implies reorg or disorg, which implies future duplicates.
     store_.set_dirty();
 
-    ///////////////////////////////////////////////////////////////////////////
-    std::unique_lock interlock{ candidate_reorganization_mutex_ };
     const auto popped = store_.candidate.truncate(top);
     if (popped)
         store_.evaluate_currency();
 
     return popped;
-    ///////////////////////////////////////////////////////////////////////////
     // ========================================================================
 }
 
@@ -122,14 +119,11 @@ bool CLASS::pop_confirmed() NOEXCEPT
     if (!set_strong(link, txs.tx_fks, false))
         return false;
 
-    ///////////////////////////////////////////////////////////////////////////
-    std::unique_lock interlock{ confirmed_reorganization_mutex_ };
     const auto popped = store_.confirmed.truncate(top);
     if (popped)
         store_.evaluate_currency();
 
     return popped;
-    ///////////////////////////////////////////////////////////////////////////
     // ========================================================================
 }
 

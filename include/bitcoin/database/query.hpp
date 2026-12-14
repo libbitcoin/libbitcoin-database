@@ -1205,9 +1205,10 @@ protected:
         const chain_state::map& map, header_link link) const NOEXCEPT;
     bool populate_signal(chain_state::data::signal& signal,
         const chain_state::map::signal& map, size_t height,
-        const header_links& branch) const NOEXCEPT;
+        header_links& branch, bool walk) const NOEXCEPT;
     bool populate_signals(chain_state::data& data,
-        const chain_state::map& map, header_link link) const NOEXCEPT;
+        const chain_state::map& map, header_link link,
+        bool candidate) const NOEXCEPT;
     bool populate_work(chain_state::data& data,
         header_link link) const NOEXCEPT;
     bool populate_all(chain_state::data& data,
@@ -1393,12 +1394,9 @@ private:
         uint32_t index) NOEXCEPT;
 
 
-    // Not thread safe.
-    size_t get_fork_() const NOEXCEPT;
+    header_link get_fork_(size_t& height) const NOEXCEPT;
 
     // These are thread safe.
-    mutable std::shared_mutex candidate_reorganization_mutex_{};
-    mutable std::shared_mutex confirmed_reorganization_mutex_{};
     mutable std::atomic<size_t> span_{};
     Store& store_;
 

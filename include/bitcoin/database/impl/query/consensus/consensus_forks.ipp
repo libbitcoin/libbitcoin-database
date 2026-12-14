@@ -41,19 +41,17 @@ height_link CLASS::get_confirmed_height(const header_link& link) const NOEXCEPT
     return {};
 }
 
-// protected fork readers.
+// fork readers.
 // ----------------------------------------------------------------------------
-// Protected against index pop (low contention) to ensure branch consistency.
+// Each branch is linked by parent, so it is consistent across reorganization.
 
 // node/snapshot (via is_coalesced())
 TEMPLATE
 size_t CLASS::get_fork() const NOEXCEPT
 {
-    ///////////////////////////////////////////////////////////////////////////
-    std::shared_lock interlock1{ candidate_reorganization_mutex_ };
-    std::shared_lock interlock2{ confirmed_reorganization_mutex_ };
-    return get_fork_();
-    ///////////////////////////////////////////////////////////////////////////
+    size_t height{};
+    get_fork_(height);
+    return height;
 }
 
 // server/native
@@ -102,14 +100,10 @@ header_links CLASS::get_branch_tops() const NOEXCEPT
             next = to_parent(next).value;
     }
 
-    ///////////////////////////////////////////////////////////////////////////
-    std::shared_lock interlock1{ candidate_reorganization_mutex_ };
-    std::shared_lock interlock2{ confirmed_reorganization_mutex_ };
     std::erase_if(tops, [&](const auto& link) NOEXCEPT
     {
         return is_candidate_header(link) || is_confirmed_block(link);
     });
-    ///////////////////////////////////////////////////////////////////////////
 
     return tops;
 }
@@ -122,20 +116,17 @@ header_links CLASS::get_candidate_fork(size_t& fork_point) const NOEXCEPT
     header_links out{};
     out.reserve(one);
 
-    ///////////////////////////////////////////////////////////////////////////
-    std::shared_lock interlock{ candidate_reorganization_mutex_ };
-
-    fork_point = get_fork_();
+    auto parent = get_fork_(fork_point);
     auto height = add1(fork_point);
     auto link = to_candidate(height);
-    while (!link.is_terminal())
+    while (!link.is_terminal() && to_parent(link) == parent)
     {
         out.push_back(link);
+        parent = link;
         link = to_candidate(++height);
     }
 
     return out;
-    ///////////////////////////////////////////////////////////////////////////
 }
 
 // node/organizer
@@ -149,25 +140,22 @@ header_links CLASS::get_confirmed_fork(const header_link& fork) const NOEXCEPT
     header_links out{};
     out.reserve(one);
 
-    ///////////////////////////////////////////////////////////////////////////
-    std::shared_lock interlock{ confirmed_reorganization_mutex_ };
-
     // Verify fork block is still confirmed and get its height.
     auto height = get_height(fork);
-    auto link = to_confirmed(height);
-    if (link != fork)
+    if (to_confirmed(height) != fork)
         return out;
 
     // First link above fork.
-    link = to_confirmed(++height);
-    while (!link.is_terminal())
+    auto parent = fork;
+    auto link = to_confirmed(++height);
+    while (!link.is_terminal() && to_parent(link) == parent)
     {
         out.push_back(link);
+        parent = link;
         link = to_confirmed(++height);
     }
 
     return out;
-    ///////////////////////////////////////////////////////////////////////////
 }
 
 // node/confirmer
@@ -178,14 +166,10 @@ header_states CLASS::get_validated_fork(size_t& fork_point) const NOEXCEPT
     header_states out{};
     out.reserve(one);
 
-    ///////////////////////////////////////////////////////////////////////////
-    std::shared_lock interlock{ candidate_reorganization_mutex_ };
-
-    fork_point = get_fork_();
+    auto parent = get_fork_(fork_point);
     auto height = add1(fork_point);
     auto link = to_candidate(height);
-
-    while (true)
+    while (!link.is_terminal() && to_parent(link) == parent)
     {
         const auto state = get_block_state(link);
         if (!database::is_associated(state) ||
@@ -197,27 +181,34 @@ header_states CLASS::get_validated_fork(size_t& fork_point) const NOEXCEPT
             break;
 
         out.emplace_back(link, state);
+        parent = link;
         link = to_candidate(++height);
     }
 
     return out;
-    ///////////////////////////////////////////////////////////////////////////
 }
 
 // utility
 // ----------------------------------------------------------------------------
 // private
 
-// Without both interlocks, or caller controlling one side with other locked,
-// this is unsafe, since compare of heights requires atomicity.
+// The highest confirmed block that is also candidate, by confirmed parent.
 TEMPLATE
-size_t CLASS::get_fork_() const NOEXCEPT
+header_link CLASS::get_fork_(size_t& height) const NOEXCEPT
 {
-    for (auto height = get_top_confirmed(); is_nonzero(height); --height)
-        if (to_confirmed(height) == to_candidate(height))
-            return height;
+    // Walk link back to first indexed header (for reorg safety).
+    height = get_top_confirmed();
+    auto link = to_confirmed(height);
+    while (link.is_terminal() && is_nonzero(height))
+        link = to_confirmed(--height);
 
-    return zero;
+    while (is_nonzero(height) && to_candidate(height) != link)
+    {
+        link = to_parent(link);
+        --height;
+    }
+
+    return link;
 }
 
 } // namespace database
