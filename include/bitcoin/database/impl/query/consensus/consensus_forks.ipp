@@ -199,10 +199,10 @@ header_link CLASS::get_fork_(size_t& height) const NOEXCEPT
     // Walk link back to first indexed header (for reorg safety).
     height = get_top_confirmed();
     auto link = to_confirmed(height);
-    while (link.is_terminal() && is_nonzero(height))
+    while (link.is_terminal())
         link = to_confirmed(--height);
 
-    while (is_nonzero(height) && to_candidate(height) != link)
+    while (!link.is_terminal() && to_candidate(height) != link)
     {
         link = to_parent(link);
         --height;
