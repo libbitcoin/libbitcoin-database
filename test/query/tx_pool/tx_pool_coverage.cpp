@@ -446,4 +446,122 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__measured_sibling__other_abse
     BC_REQUIRE(!unpaid);
 }
 
+// get_pool_relay
+// ----------------------------------------------------------------------------
+
+// The slot holds the parent, whose fee of 2,000 pays for itself and the child.
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_relay__parent_held__child_covered_by_surplus)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto fan = to_fan(genesis_coinbase(), 2'499'999'000);
+    const auto child = to_spend_at(fan.hash(false), 0, 2'499'999'000);
+    const auto pooled = pool_populated(query, fan) && pool_populated(query, child);
+    const auto fan_link = query.to_tx(fan.hash(false));
+    const auto child_link = query.to_tx(child.hash(false));
+    std::vector<uint64_t> marks(2);
+    marks.at(query.pool.to_pool_row(fan_link).value) = 1;
+    const auto rate = 2'000'000_u64 / (fan.virtual_size() + child.virtual_size());
+    uint64_t at_rate{}, above_rate{};
+    database::pooled_rows rows{}, unused{};
+    std::vector<uint64_t> lacking{}, ignored{};
+    const auto at = query.pool.get_pool_relay(rows, lacking, at_rate, { child_link }, 1, marks, std::vector<uint64_t>{ rate }, block_limit);
+    const auto above = query.pool.get_pool_relay(unused, ignored, above_rate, { child_link }, 1, marks, std::vector<uint64_t>{ add1(rate) }, block_limit);
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(at);
+    BC_REQUIRE_EQUAL(at_rate, 1u);
+    BC_REQUIRE(above);
+    BC_REQUIRE_EQUAL(above_rate, 0u);
+    BC_REQUIRE_EQUAL(rows.size(), 1u);
+    BC_REQUIRE_EQUAL(rows.front().tx, child_link.value);
+    BC_REQUIRE_EQUAL(lacking.front(), 1u);
+}
+
+// Slot 0 holds the unpaid sibling, which draws the parent's surplus; slot 1 does not.
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_relay__sibling_held__surplus_consumed)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto fan = to_fan(genesis_coinbase(), 2'499'999'000);
+    const auto sibling = to_spend_at(fan.hash(false), 1, 2'499'999'000);
+    const auto child = to_spend_at(fan.hash(false), 0, 2'499'999'000);
+    const auto pooled = pool_populated(query, fan) && pool_populated(query, sibling) && pool_populated(query, child);
+    const auto child_link = query.to_tx(child.hash(false));
+    std::vector<uint64_t> marks(3);
+    marks.at(query.pool.to_pool_row(query.to_tx(fan.hash(false))).value) = 0b11;
+    marks.at(query.pool.to_pool_row(query.to_tx(sibling.hash(false))).value) = 0b01;
+    const auto rate = 2'000'000_u64 / (fan.virtual_size() + child.virtual_size());
+    uint64_t covered{};
+    database::pooled_rows rows{};
+    std::vector<uint64_t> lacking{};
+    const auto relayed = query.pool.get_pool_relay(rows, lacking, covered, { child_link }, 0b11, marks, std::vector<uint64_t>{ rate, rate }, block_limit);
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(relayed);
+    BC_REQUIRE_EQUAL(covered, 0b10u);
+    BC_REQUIRE_EQUAL(rows.size(), 1u);
+    BC_REQUIRE_EQUAL(lacking.front(), 0b11u);
+}
+
+// Slot 0 holds the rival, so its pool is charged for both; slot 1 lacks it.
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_relay__rival_held__charged_to_that_slot)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto rival = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto tx = to_spend(genesis_coinbase(), 4'999'998'000);
+    const auto pooled = pool_populated(query, rival) && pool_populated(query, tx);
+    const auto link = query.to_tx(tx.hash(false));
+    std::vector<uint64_t> marks(2);
+    marks.at(query.pool.to_pool_row(query.to_tx(rival.hash(false))).value) = 0b01;
+    const auto rate = 2'000'000_u64 / (rival.virtual_size() + tx.virtual_size());
+    uint64_t at_rate{}, above_rate{};
+    database::pooled_rows rows{}, unused{};
+    std::vector<uint64_t> lacking{}, ignored{};
+    const auto at = query.pool.get_pool_relay(rows, lacking, at_rate, { link }, 0b11, marks, std::vector<uint64_t>{ rate, rate }, block_limit);
+    const auto above = query.pool.get_pool_relay(unused, ignored, above_rate, { link }, 0b11, marks, std::vector<uint64_t>{ add1(rate), add1(rate) }, block_limit);
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(at);
+    BC_REQUIRE_EQUAL(at_rate, 0b11u);
+    BC_REQUIRE(above);
+    BC_REQUIRE_EQUAL(above_rate, 0b10u);
+    BC_REQUIRE_EQUAL(rows.size(), 1u);
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_relay__not_pooled__false)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    uint64_t covered{};
+    database::pooled_rows rows{};
+    std::vector<uint64_t> lacking{};
+    BC_REQUIRE(!query.pool.get_pool_relay(rows, lacking, covered, { 0 }, 1, {}, std::vector<uint64_t>{ 0 }, block_limit));
+}
+
 BC_AUTO_TEST_SUITE_END()

@@ -20,6 +20,7 @@
 #define LIBBITCOIN_DATABASE_QUERY_TX_POOL_COVERAGE_IPP
 
 #include <unordered_map>
+#include <unordered_set>
 #include <bitcoin/database/define.hpp>
 
 namespace libbitcoin {
@@ -244,7 +245,7 @@ code CLASS::get_pool_coverage(bool& out, const pool_graph& graph,
     using namespace system;
     using algorithm = system::pool::algorithm;
     using link_t = algorithm::link_t;
-    using mask_t = algorithm::mask_t;
+    using views_t = algorithm::views_t;
     constexpr auto none = algorithm::none;
     out = false;
 
@@ -296,49 +297,90 @@ code CLASS::get_pool_coverage(bool& out, const pool_graph& graph,
         cell = algorithm::to_column(algorithm::absent);
 
     algorithm::initialize(g, present);
-    auto each = true;
-    std::vector<algorithm::component_t> components{};
-    for (const auto candidate: candidates)
-    {
-        const std::span<const link_t> self{ &candidate, one };
-        const auto seen = [&](const auto& component) NOEXCEPT
+
+    // Our pool is one view, holding every row but the measured candidates.
+    constexpr views_t ours{ one };
+    std::vector<link_t> ancestry{};
+    std::vector<views_t> lacks{};
+    algorithm::coverage_t coverage{};
+    const std::array<uint64_t, one> rates{ rate };
+    const std::unordered_set<link_t> lacked(candidates.begin(),
+        candidates.end());
+
+    algorithm::coverage(coverage, ancestry, lacks, g, candidates, ours,
+        [&](link_t row) NOEXCEPT
         {
-            return is_nonzero(algorithm::members(component, self));
-        };
+            return lacked.contains(row) ? views_t{} : ours;
+        }, rates, limit, store_.bytes_per_sigop(), store_.maximum_outcomes());
 
-        if (std::ranges::any_of(components, seen))
-            continue;
+    if (is_nonzero(coverage.limited))
+        return error::pool_limit;
 
-        algorithm::component_t component{};
-        if (!algorithm::collect(component, g, candidate) ||
-            !algorithm::relate(component, g))
-            return error::pool_limit;
+    out = is_nonzero(coverage.covered);
+    return error::success;
+}
 
-        pool_totals sum{};
-        if (is_nonzero(component.contests) &&
-            !algorithm::ancestry(sum, g, component, limit))
-            return error::pool_limit;
+TEMPLATE
+bool CLASS::get_pool_relay(pooled_rows& out, std::vector<uint64_t>& lacking,
+    uint64_t& covered, const tx_links& links, uint64_t slots,
+    const std::span<const uint64_t>& marks,
+    const std::span<const uint64_t>& rates,
+    const pool_totals& limit) const NOEXCEPT
+{
+    using namespace system;
+    using algorithm = system::pool::algorithm;
+    using link_t = algorithm::link_t;
+    using views_t = algorithm::views_t;
+    out.clear();
+    lacking.clear();
+    covered = {};
+    if (!store_.pool.enabled())
+        return true;
 
-        std::vector<mask_t> masks{};
-        algorithm::leaves(masks, component, g, store_.maximum_outcomes(), rate,
-            store_.bytes_per_sigop());
-        if (masks.empty())
-            return error::pool_limit;
+    pool_guards guards{};
+    algorithm::graph_t g{};
+    if (!get_pool_columns(g.table, guards))
+        return false;
 
-        const auto best = algorithm::evaluate(masks, component, g);
-        const auto weight = algorithm::chargeable(component, g,
-            store_.bytes_per_sigop());
-        each = each && algorithm::covered(best, weight, rate);
-        components.push_back(component);
+    std::vector<link_t> rows{};
+    rows.reserve(links.size());
+    for (const tx_link link: links)
+    {
+        const auto fk = store_.pool.first(guards.pool, link);
+        if (fk.is_terminal())
+            return false;
+
+        rows.push_back(possible_narrow_cast<link_t>(fk.value));
     }
 
-    // Within a block the package pays, beyond which each component its own.
-    bool covered{};
-    const auto bounded = algorithm::paid(covered, g, candidates, limit.weight,
-        rate, store_.bytes_per_sigop(), store_.maximum_outcomes());
+    std::vector<link_t> ancestry{};
+    std::vector<views_t> lacks{};
+    algorithm::coverage_t coverage{};
+    algorithm::coverage(coverage, ancestry, lacks, g, rows, slots,
+        [&](link_t row) NOEXCEPT
+        {
+            return row < marks.size() ? marks[row] : views_t{};
+        }, rates, limit, store_.bytes_per_sigop(), store_.maximum_outcomes());
 
-    out = bounded ? covered : each;
-    return error::success;
+    std::vector<std::pair<link_t, views_t>> lacked{};
+    lacked.reserve(ancestry.size());
+    for (size_t at{}; at < ancestry.size(); ++at)
+        if (is_nonzero(lacks.at(at)))
+            lacked.emplace_back(ancestry.at(at), lacks.at(at));
+
+    covered = coverage.covered;
+    std::sort(lacked.begin(), lacked.end());
+    out.reserve(lacked.size());
+    lacking.reserve(lacked.size());
+    for (const auto& [row, lack]: lacked)
+    {
+        const tx_link tx{ store_.pool.get_key(guards.pool, pool_link{ row }) };
+        lacking.push_back(lack);
+        out.push_back({ row, tx.value,
+            algorithm::from_column(g.table.totals[row]) });
+    }
+
+    return true;
 }
 
 TEMPLATE

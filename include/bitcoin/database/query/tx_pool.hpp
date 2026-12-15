@@ -172,9 +172,20 @@ public:
 
     pool_link to_pool_row(const tx_link& link) const NOEXCEPT;
 
+    /// Row tx of row held before it, terminal if none.
+    pool_link to_pool_prior(const pool_link& link) const NOEXCEPT;
+
     /// Rows of pooled txs and of their unconfirmed pooled ancestors, by row.
     bool get_pooled_ancestry(pooled_rows& out,
         const tx_links& links) const NOEXCEPT;
+
+    /// Rows slots lack of pooled txs and confirmable ancestry, by row with
+    /// slots lacking each, and slots whose pools (marked rows) cover at rate.
+    bool get_pool_relay(pooled_rows& out, std::vector<uint64_t>& lacking,
+        uint64_t& covered, const tx_links& links, uint64_t slots,
+        const std::span<const uint64_t>& marks,
+        const std::span<const uint64_t>& rates,
+        const pool_totals& limit) const NOEXCEPT;
 
     /// True if fee the package adds to pool covers it at rate.
     code get_pool_coverage(bool& out,
