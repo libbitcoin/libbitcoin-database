@@ -34,6 +34,21 @@ using test::archive_confirm;
 using test::pool_populated;
 using test::pool_candidate;
 
+static transaction to_spend_at(const system::hash_digest& hash, uint32_t index,
+    uint64_t value) NOEXCEPT
+{
+    const input input{ point{ hash, index }, script{}, max_uint32 };
+    return { 1u, inputs{ input }, outputs{ output{ value, script{} } }, 0u };
+}
+
+static transaction to_fan(const system::hash_digest& hash,
+    uint64_t value) NOEXCEPT
+{
+    const input input{ point{ hash, 0 }, script{}, max_uint32 };
+    const output output{ value, script{} };
+    return { 1u, inputs{ input }, outputs{ output, output }, 0u };
+}
+
 // get_pool_coverage
 // ----------------------------------------------------------------------------
 
@@ -335,6 +350,100 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__uncontested_child__not_limit
     BC_REQUIRE(at_rate);
     BC_REQUIRE_EQUAL(above_rate_ec, error::success);
     BC_REQUIRE(!above_rate);
+}
+
+// get_pool_related
+// ----------------------------------------------------------------------------
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_related__siblings__unrelated)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto fan = to_fan(genesis_coinbase(), 2'500'000'000);
+    const auto pooled = pool_populated(query, fan);
+    transaction_cptrs txs{};
+    const auto populated = pool_candidate(txs, query, to_spend_at(fan.hash(false), 0, 2'500'000'000)) && pool_candidate(txs, query, to_spend_at(fan.hash(false), 1, 2'499'999'000));
+    database::pool_graph graph{};
+    const context ctx{ bip113, 8, 9 };
+    const auto built = query.pool.get_pool_candidate(graph, *txs.front(), ctx) && query.pool.get_pool_candidate(graph, *txs.back(), ctx);
+    std::vector<size_t> related{ 42 };
+    const auto ec = query.pool.get_pool_related(related, graph, block_limit);
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(populated);
+    BC_REQUIRE(built);
+    BC_REQUIRE_EQUAL(ec, error::success);
+    BC_REQUIRE(related.empty());
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_related__rivals__related)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto fan = to_fan(genesis_coinbase(), 2'500'000'000);
+    const auto pooled = pool_populated(query, fan);
+    transaction_cptrs txs{};
+    const auto populated = pool_candidate(txs, query, to_spend_at(fan.hash(false), 0, 2'500'000'000)) && pool_candidate(txs, query, to_spend_at(fan.hash(false), 0, 2'499'999'000));
+    database::pool_graph graph{};
+    const context ctx{ bip113, 8, 9 };
+    const auto built = query.pool.get_pool_candidate(graph, *txs.front(), ctx) && query.pool.get_pool_candidate(graph, *txs.back(), ctx);
+    std::vector<size_t> related{};
+    const auto ec = query.pool.get_pool_related(related, graph, block_limit);
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(populated);
+    BC_REQUIRE(built);
+    BC_REQUIRE_EQUAL(ec, error::success);
+    BC_REQUIRE_EQUAL(related.size(), one);
+    BC_REQUIRE_EQUAL(related.front(), zero);
+}
+
+// The unpaid sibling neither pays for nor is paid by the measured sibling.
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__measured_sibling__other_absent)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto fan = to_fan(genesis_coinbase(), 2'500'000'000);
+    const auto paid = to_spend_at(fan.hash(false), 1, 2'499'999'000);
+    const auto pooled = pool_populated(query, fan);
+    transaction_cptrs txs{};
+    const auto populated = pool_candidate(txs, query, to_spend_at(fan.hash(false), 0, 2'500'000'000)) && pool_candidate(txs, query, paid);
+    database::pool_graph graph{};
+    const context ctx{ bip113, 8, 9 };
+    const auto built = query.pool.get_pool_candidate(graph, *txs.front(), ctx) && query.pool.get_pool_candidate(graph, *txs.back(), ctx);
+    const auto rate = 1'000'000_u64 / (fan.virtual_size() + paid.virtual_size());
+    bool at_rate{}, above_rate{}, unpaid{};
+    const auto at_rate_ec = query.pool.get_pool_coverage(at_rate, graph, {}, { 1 }, rate, block_limit);
+    const auto above_rate_ec = query.pool.get_pool_coverage(above_rate, graph, {}, { 1 }, add1(rate), block_limit);
+    const auto unpaid_ec = query.pool.get_pool_coverage(unpaid, graph, {}, { 0 }, 1, block_limit);
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(populated);
+    BC_REQUIRE(built);
+    BC_REQUIRE_EQUAL(at_rate_ec, error::success);
+    BC_REQUIRE(at_rate);
+    BC_REQUIRE_EQUAL(above_rate_ec, error::success);
+    BC_REQUIRE(!above_rate);
+    BC_REQUIRE_EQUAL(unpaid_ec, error::success);
+    BC_REQUIRE(!unpaid);
 }
 
 BC_AUTO_TEST_SUITE_END()

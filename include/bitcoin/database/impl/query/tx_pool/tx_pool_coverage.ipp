@@ -39,12 +39,19 @@ code CLASS::get_pool_coverage(bool& out,
     }
 
     pool_graph graph{};
+    std::vector<size_t> measured{};
     for (size_t index{}; index < txs.size(); ++index)
-        if (!stored.at(index))
-            if (!get_pool_candidate(graph, *txs.at(index), ctx))
-                return error::integrity;
+    {
+        if (stored.at(index))
+            continue;
 
-    return get_pool_coverage(out, graph, zero, rate, limit);
+        if (!get_pool_candidate(graph, *txs.at(index), ctx))
+            return error::integrity;
+
+        measured.push_back(sub1(graph.candidates.size()));
+    }
+
+    return get_pool_coverage(out, graph, {}, measured, rate, limit);
 }
 
 // Candidates are rows and inputs numbered from table counts. Parent among
@@ -69,6 +76,7 @@ bool CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
     };
 
     const auto& ins = *tx.inputs_ptr();
+    bool conflicted{};
     std::vector<spend> spends{};
     spends.reserve(ins.size());
     for (const auto& in: ins)
@@ -84,7 +92,7 @@ bool CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
 
         bool conflict{};
         get_point_spenders(spent.spenders, conflict, point, {}, false);
-        out.conflicted |= conflict;
+        conflicted |= conflict;
     }
 
     {
@@ -129,6 +137,7 @@ bool CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
     const auto sigops = tx.signature_operations(bip16, bip141);
     out.positions.emplace(tx.get_hash(false), row);
     out.candidates.push_back(row);
+    out.conflicted.push_back(conflicted);
     out.cells.push_back(algorithm::to_column(algorithm::absent));
     out.children.push_back(algorithm::to_column(none));
     out.edges.push_back(algorithm::to_column(
@@ -197,7 +206,39 @@ bool CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
 }
 
 TEMPLATE
-code CLASS::get_pool_coverage(bool& out, const pool_graph& graph, size_t first,
+code CLASS::get_pool_related(std::vector<size_t>& out,
+    const pool_graph& graph, const pool_totals& limit) const NOEXCEPT
+{
+    using namespace system;
+    using algorithm = system::pool::algorithm;
+    using link_t = algorithm::link_t;
+    out.clear();
+    if (graph.candidates.empty())
+        return error::success;
+
+    pool_guards guards{};
+    auto g = graph.graph;
+    if (!get_pool_columns(g.table, guards))
+        return error::integrity;
+
+    algorithm::initialize(g, graph.candidates);
+    std::vector<link_t> found{};
+    const auto last = graph.candidates.back();
+    const std::span<const link_t> self{ &last, one };
+    if (!algorithm::package(found, g, self, limit.weight,
+        store_.bytes_per_sigop()))
+        return error::pool_limit;
+
+    for (const auto row: found)
+        if (row >= graph.table_rows && row != last)
+            out.push_back(row - graph.table_rows);
+
+    return error::success;
+}
+
+TEMPLATE
+code CLASS::get_pool_coverage(bool& out, const pool_graph& graph,
+    const std::vector<size_t>& given, const std::vector<size_t>& measured,
     uint64_t rate, const pool_totals& limit) const NOEXCEPT
 {
     using namespace system;
@@ -208,8 +249,9 @@ code CLASS::get_pool_coverage(bool& out, const pool_graph& graph, size_t first,
     out = false;
 
     // A point of the candidates spent by a confirmed tx cannot be confirmed.
-    if (graph.conflicted)
-        return error::success;
+    for (const auto at: measured)
+        if (graph.conflicted.at(at))
+            return error::success;
 
     pool_guards guards{};
     auto g = graph.graph;
@@ -219,8 +261,21 @@ code CLASS::get_pool_coverage(bool& out, const pool_graph& graph, size_t first,
     const auto rows = possible_narrow_cast<link_t>(g.table.cells.size());
     const auto inputs = possible_narrow_cast<link_t>(g.table.rows.size());
 
+    std::vector<link_t> present{};
+    std::vector<link_t> candidates{};
+    present.reserve(given.size() + measured.size());
+    candidates.reserve(measured.size());
+    for (const auto at: given)
+        present.push_back(graph.candidates.at(at));
+
+    for (const auto at: measured)
+    {
+        present.push_back(graph.candidates.at(at));
+        candidates.push_back(graph.candidates.at(at));
+    }
+
     // A candidate with an absent parent cannot be confirmed.
-    for (const auto candidate: graph.candidates)
+    for (const auto candidate: candidates)
     {
         const auto offset = candidate - rows;
         const auto slice = algorithm::from_column(graph.edges.at(offset));
@@ -237,15 +292,13 @@ code CLASS::get_pool_coverage(bool& out, const pool_graph& graph, size_t first,
         }
     }
 
-    const std::span<const link_t> measured
-    {
-        std::next(graph.candidates.begin(), first), graph.candidates.end()
-    };
+    for (auto& cell: g.extra.cells)
+        cell = algorithm::to_column(algorithm::absent);
 
-    algorithm::initialize(g, graph.candidates);
+    algorithm::initialize(g, present);
     auto each = true;
     std::vector<algorithm::component_t> components{};
-    for (const auto candidate: measured)
+    for (const auto candidate: candidates)
     {
         const std::span<const link_t> self{ &candidate, one };
         const auto seen = [&](const auto& component) NOEXCEPT
@@ -279,21 +332,19 @@ code CLASS::get_pool_coverage(bool& out, const pool_graph& graph, size_t first,
         components.push_back(component);
     }
 
-    // Pooled parent's surplus pays for its child (parent pays for child), in a
-    // family within a block, beyond which each component pays its own.
-    uint64_t fee{}, weight{};
-    const auto bounded = algorithm::family(fee, weight, g, measured,
-        limit.weight, rate, store_.bytes_per_sigop(),
-        store_.maximum_outcomes());
+    // Within a block the package pays, beyond which each component its own.
+    bool covered{};
+    const auto bounded = algorithm::paid(covered, g, candidates, limit.weight,
+        rate, store_.bytes_per_sigop(), store_.maximum_outcomes());
 
-    out = bounded ? algorithm::covered(fee, weight, rate) : each;
-
+    out = bounded ? covered : each;
     return error::success;
 }
 
 TEMPLATE
 bool CLASS::get_pool_limit(pool_limit& out, const pool_graph& graph,
-    size_t first, const pool_totals& limit) const NOEXCEPT
+    const std::vector<size_t>& measured,
+    const pool_totals& limit) const NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
@@ -306,7 +357,7 @@ bool CLASS::get_pool_limit(pool_limit& out, const pool_graph& graph,
         if (!get_pool_columns(g.table, guards))
             return false;
 
-        for (auto at = first; at < graph.candidates.size(); ++at)
+        for (const auto at: measured)
         {
             pool_totals sum{};
             algorithm::component_t component{};
