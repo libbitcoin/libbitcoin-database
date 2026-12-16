@@ -377,8 +377,8 @@ bool CLASS::get_pool_relay(pooled_rows& out, std::vector<uint64_t>& lacking,
     {
         const tx_link tx{ store_.pool.get_key(guards.pool, pool_link{ row }) };
         lacking.push_back(lack);
-        out.push_back({ row, tx.value,
-            algorithm::from_column(g.table.totals[row]) });
+        const auto totals = algorithm::from_column(g.table.totals[row]);
+        out.push_back({ row, tx.value, totals });
     }
 
     return true;
