@@ -300,18 +300,18 @@ code CLASS::get_pool_coverage(bool& out, const pool_graph& graph,
 
     // Our pool is one view, holding every row but the measured candidates.
     constexpr views_t ours{ one };
-    std::vector<link_t> ancestry{};
-    std::vector<views_t> lacks{};
-    algorithm::coverage_t coverage{};
     const std::array<uint64_t, one> rates{ rate };
     const std::unordered_set<link_t> lacked(candidates.begin(),
         candidates.end());
 
-    algorithm::coverage(coverage, ancestry, lacks, g, candidates, ours,
+    const algorithm::pools_t pools{ ours, rates, limit,
+        store_.bytes_per_sigop(), store_.maximum_outcomes() };
+
+    const auto coverage = algorithm::coverage(g, candidates, pools,
         [&](link_t row) NOEXCEPT
         {
             return lacked.contains(row) ? views_t{} : ours;
-        }, rates, limit, store_.bytes_per_sigop(), store_.maximum_outcomes());
+        });
 
     if (is_nonzero(coverage.limited))
         return error::pool_limit;
@@ -353,20 +353,21 @@ bool CLASS::get_pool_relay(pooled_rows& out, std::vector<uint64_t>& lacking,
         rows.push_back(possible_narrow_cast<link_t>(fk.value));
     }
 
-    std::vector<link_t> ancestry{};
-    std::vector<views_t> lacks{};
-    algorithm::coverage_t coverage{};
-    algorithm::coverage(coverage, ancestry, lacks, g, rows, slots,
+    const algorithm::pools_t pools{ slots, rates, limit,
+        store_.bytes_per_sigop(), store_.maximum_outcomes() };
+
+    const auto coverage = algorithm::coverage(g, rows, pools,
         [&](link_t row) NOEXCEPT
         {
             return row < marks.size() ? marks[row] : views_t{};
-        }, rates, limit, store_.bytes_per_sigop(), store_.maximum_outcomes());
+        });
 
     std::vector<std::pair<link_t, views_t>> lacked{};
-    lacked.reserve(ancestry.size());
-    for (size_t at{}; at < ancestry.size(); ++at)
-        if (is_nonzero(lacks.at(at)))
-            lacked.emplace_back(ancestry.at(at), lacks.at(at));
+    lacked.reserve(coverage.ancestry.size());
+    for (size_t at{}; at < coverage.ancestry.size(); ++at)
+        if (is_nonzero(coverage.lacks.at(at)))
+            lacked.emplace_back(coverage.ancestry.at(at),
+                coverage.lacks.at(at));
 
     covered = coverage.covered;
     std::sort(lacked.begin(), lacked.end());
