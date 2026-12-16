@@ -248,6 +248,120 @@ BC_AUTO_TEST_CASE(query_consensus__get_block_prevouts__missing_prevout__false)
     BC_REQUIRE(!query.get_block_prevouts(prevouts, spends, conflicts, 1));
 }
 
+// get_block_prevouts_code
+// ----------------------------------------------------------------------------
+
+BC_AUTO_TEST_CASE(query_consensus__get_block_prevouts_code__spending_block__success)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+    BC_REQUIRE(query.set(test::block1a, context{ 0, 1, 0 }, {}, false, false));
+    BC_REQUIRE(query.set(test::block_coinbase_spend_1a, context{ 0, 2, 0 }, {}, false, false));
+
+    system::data_chunk prevouts{};
+    table::prevout::spends spends{};
+    tx_links conflicts{};
+    BC_REQUIRE_EQUAL(query.get_block_prevouts_code(prevouts, spends, conflicts, 2), error::success);
+}
+
+BC_AUTO_TEST_CASE(query_consensus__get_block_prevouts_code__missing_parent__missing_previous_output)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    const transaction spend{ 1, inputs{ input{ point{ system::one_hash, 0 }, script{}, witness{}, max_uint32 } }, outputs{ output{ 1, script{} } }, 0 };
+    const block missing{ header{ 1, test::block0_hash, hash_digest{ 0x42 }, 0, 0, 0 }, transactions{ make_coinbase(), spend } };
+    BC_REQUIRE(query.set(missing, context{ 0, 1, 0 }, {}, false, false));
+
+    system::data_chunk prevouts{};
+    table::prevout::spends spends{};
+    tx_links conflicts{};
+    BC_REQUIRE_EQUAL(query.get_block_prevouts_code(prevouts, spends, conflicts, 1), system::error::missing_previous_output);
+}
+
+BC_AUTO_TEST_CASE(query_consensus__get_block_prevouts_code__missing_output__missing_previous_output)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    const auto& parent = *test::genesis.transactions_ptr()->front();
+    const transaction spend{ 1, inputs{ input{ point{ parent.hash(false), 1 }, script{}, witness{}, max_uint32 } }, outputs{ output{ 1, script{} } }, 0 };
+    const block missing{ header{ 1, test::block0_hash, hash_digest{ 0x42 }, 0, 0, 0 }, transactions{ make_coinbase(), spend } };
+    BC_REQUIRE(query.set(missing, context{ 0, 1, 0 }, {}, false, false));
+
+    system::data_chunk prevouts{};
+    table::prevout::spends spends{};
+    tx_links conflicts{};
+    BC_REQUIRE_EQUAL(query.get_block_prevouts_code(prevouts, spends, conflicts, 1), system::error::missing_previous_output);
+}
+
+BC_AUTO_TEST_CASE(query_consensus__get_block_prevouts_code__unassociated_block__integrity)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    system::data_chunk prevouts{};
+    table::prevout::spends spends{};
+    tx_links conflicts{};
+    BC_REQUIRE_EQUAL(query.get_block_prevouts_code(prevouts, spends, conflicts, 1), error::integrity);
+}
+
+BC_AUTO_TEST_CASE(query_consensus__get_block_prevouts_code__unreadable_puts__integrity)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+    BC_REQUIRE(query.set(test::block1a, context{ 0, 1, 0 }, {}, false, false));
+    BC_REQUIRE(query.set(test::block_coinbase_spend_1a, context{ 0, 2, 0 }, {}, false, false));
+
+    table::transaction::record parent{};
+    BC_REQUIRE(store.tx.get(1, parent));
+    parent.outs_fk = to_half(table::transaction::outs::terminal);
+    BC_REQUIRE(store.tx.set(1, store.tx.get_key(1), parent));
+
+    system::data_chunk prevouts{};
+    table::prevout::spends spends{};
+    tx_links conflicts{};
+    BC_REQUIRE_EQUAL(query.get_block_prevouts_code(prevouts, spends, conflicts, 2), error::integrity);
+}
+
+BC_AUTO_TEST_CASE(query_consensus__get_block_prevouts_code__unreadable_output__integrity)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+    BC_REQUIRE(query.set(test::block1a, context{ 0, 1, 0 }, {}, false, false));
+    BC_REQUIRE(query.set(test::block_coinbase_spend_1a, context{ 0, 2, 0 }, {}, false, false));
+    store.output_body().clear();
+
+    system::data_chunk prevouts{};
+    table::prevout::spends spends{};
+    tx_links conflicts{};
+    BC_REQUIRE_EQUAL(query.get_block_prevouts_code(prevouts, spends, conflicts, 2), error::integrity);
+}
+
 // get_prevouts (via block_confirmable)
 // ----------------------------------------------------------------------------
 

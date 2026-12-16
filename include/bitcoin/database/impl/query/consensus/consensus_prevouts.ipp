@@ -132,11 +132,19 @@ TEMPLATE
 bool CLASS::get_block_prevouts(data_chunk& prevouts, prevout_spends& spends,
     tx_links& conflicts, const header_link& link) const NOEXCEPT
 {
+    return !get_block_prevouts_code(prevouts, spends, conflicts, link);
+}
+
+TEMPLATE
+code CLASS::get_block_prevouts_code(data_chunk& prevouts,
+    prevout_spends& spends, tx_links& conflicts,
+    const header_link& link) const NOEXCEPT
+{
     using namespace system;
     using prevout = table::prevout;
     const auto txs = to_transactions(link);
     if (txs.empty())
-        return false;
+        return error::integrity;
 
     // A parent within the block (by hash) is an internal spend (terminal).
     std::unordered_map<hash_digest, tx_link> internal{};
@@ -152,7 +160,7 @@ bool CLASS::get_block_prevouts(data_chunk& prevouts, prevout_spends& spends,
     {
         table::transaction::get_puts record{};
         if (!store_.tx.get(*tx, record))
-            return false;
+            return error::integrity;
 
         // Point links are contiguous (computed).
         const auto end = record.points_fk + record.ins_count;
@@ -161,39 +169,49 @@ bool CLASS::get_block_prevouts(data_chunk& prevouts, prevout_spends& spends,
             const auto point = get_point_key(fk);
             table::ins_sequence::get_input input{};
             if (!store_.ins.sequence.get(fk, input))
-                return false;
+                return error::integrity;
 
             // Any instance of the parent hash yields the same output.
             const auto it = internal.find(point.hash());
             const auto found = (it != internal.end());
             table::transaction::get_output parent_tx{ {}, point.index() };
-            const auto parent = found ? it->second :
+            auto parent = found ? it->second :
                 store_.tx.find_link(point.hash(), parent_tx);
-            if (parent.is_terminal())
-                return false;
 
-            if ((found && !store_.tx.get(parent, parent_tx)) ||
-                parent_tx.outs_fk == table::transaction::outs::terminal)
-                return false;
+            // Terminal is not found or not read, so search apart from read.
+            if (found || parent.is_terminal())
+            {
+                if (!found)
+                    parent = to_tx(point.hash());
+
+                if (parent.is_terminal())
+                    return system::error::missing_previous_output;
+
+                if (!store_.tx.get(parent, parent_tx))
+                    return error::integrity;
+            }
+
+            if (parent_tx.outs_fk == table::transaction::outs::terminal)
+                return system::error::missing_previous_output;
 
             table::outs::get_output outs{};
             if (!store_.outs.puts.get(parent_tx.outs_fk, outs))
-                return false;
+                return error::integrity;
 
             if (!get_wire_output(sink, outs.out_fk))
-                return false;
+                return error::integrity;
 
             const auto merged = found ? prevout::tx::terminal :
                 prevout::merge(parent_tx.coinbase, parent.value);
 
             spends.emplace_back(merged, input.sequence);
             if (doubles && !get_doubles(conflicts, point))
-                return false;
+                return error::integrity;
         }
     }
 
     sink.flush();
-    return !!sink;
+    return sink ? error::success : error::integrity;
 }
 
 // utility

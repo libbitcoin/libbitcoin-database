@@ -269,6 +269,104 @@ BC_AUTO_TEST_CASE(query_consensus__populate_with_metadata__pool_spender__expecte
     BC_CHECK_EQUAL(strong.inputs_ptr()->at(0)->metadata.spender_height, 2u);
 }
 
+// populate_with_metadata_code
+// ----------------------------------------------------------------------------
+
+BC_AUTO_TEST_CASE(query_consensus__populate_with_metadata_code__coinbase__success)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+    BC_REQUIRE_EQUAL(query.populate_with_metadata_code(*test::genesis.transactions_ptr()->front(), true, true), error::success);
+}
+
+BC_AUTO_TEST_CASE(query_consensus__populate_with_metadata_code__found__success)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+    BC_REQUIRE(query.set(test::block1a, context{ 0, 1, 0 }, {}, false, false));
+    BC_REQUIRE_EQUAL(query.populate_with_metadata_code(clean_(test::tx5), true, true), error::success);
+}
+
+BC_AUTO_TEST_CASE(query_consensus__populate_with_metadata_code__missing_parent__missing_previous_output)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+    BC_REQUIRE_EQUAL(query.populate_with_metadata_code(clean_(test::tx5), true, true), system::error::missing_previous_output);
+}
+
+BC_AUTO_TEST_CASE(query_consensus__populate_with_metadata_code__missing_output__missing_previous_output)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    const auto& parent = *test::genesis.transactions_ptr()->front();
+    const input missing{ point{ parent.hash(false), 1 }, script{}, witness{}, max_uint32 };
+    BC_REQUIRE_EQUAL(query.populate_with_metadata_code(missing, true, true), system::error::missing_previous_output);
+}
+
+BC_AUTO_TEST_CASE(query_consensus__populate_with_metadata_code__unreadable_puts__integrity)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+    BC_REQUIRE(query.set(test::block1a, context{ 0, 1, 0 }, {}, false, false));
+
+    table::transaction::record parent{};
+    BC_REQUIRE(store.tx.get(1, parent));
+    parent.outs_fk = to_half(table::transaction::outs::terminal);
+    BC_REQUIRE(store.tx.set(1, store.tx.get_key(1), parent));
+    BC_REQUIRE_EQUAL(query.populate_with_metadata_code(clean_(test::tx5), true, true), error::integrity);
+}
+
+BC_AUTO_TEST_CASE(query_consensus__populate_with_metadata_code__unreadable_output__integrity)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+    BC_REQUIRE(query.set(test::block1a, context{ 0, 1, 0 }, {}, false, false));
+    store.output_body().clear();
+    BC_REQUIRE_EQUAL(query.populate_with_metadata_code(clean_(test::tx5), true, true), error::integrity);
+}
+
+BC_AUTO_TEST_CASE(query_consensus__populate_with_metadata_code__unreadable_context__integrity)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+    BC_REQUIRE(query.set(test::block1a, context{ 0, 1, 0 }, {}, false, false));
+    BC_REQUIRE(query.set_strong(1));
+    store.header_body().clear();
+
+    const auto& tx = clean_(test::tx5);
+    BC_REQUIRE_EQUAL(query.populate_with_metadata_code(tx, true, true), error::integrity);
+    BC_REQUIRE(!tx.inputs_ptr()->at(0)->prevout);
+}
+
 // populate_without_metadata
 // ----------------------------------------------------------------------------
 

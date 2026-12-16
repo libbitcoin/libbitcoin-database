@@ -609,6 +609,13 @@ public:
     bool populate_with_metadata(const transaction& tx, bool chain=false,
         bool pooled=false) const NOEXCEPT;
 
+    /// As above, missing_previous_output implies missing, otherwise a fault.
+    /// Tx search does not distinguish a fault, so tx not found is missing.
+    code populate_with_metadata_code(const input& input, bool chain=false,
+        bool pooled=false) const NOEXCEPT;
+    code populate_with_metadata_code(const transaction& tx, bool chain=false,
+        bool pooled=false) const NOEXCEPT;
+
     /// Success implies tx pooled under sufficient context, input.metadata
     /// populated for each input not populated by its block (internal spend).
     code populate_pooled(pooled_tx& out, const transaction& tx,
@@ -937,6 +944,10 @@ public:
     bool get_block_prevouts(data_chunk& prevouts, prevout_spends& spends,
         tx_links& conflicts, const header_link& link) const NOEXCEPT;
 
+    /// As above, missing_previous_output implies missing, otherwise a fault.
+    code get_block_prevouts_code(data_chunk& prevouts, prevout_spends& spends,
+        tx_links& conflicts, const header_link& link) const NOEXCEPT;
+
     /// Height indexation.
     /// -----------------------------------------------------------------------
 
@@ -1229,10 +1240,6 @@ protected:
     bool populate_candidate_all(chain_state::data& data,
         const system::settings& settings, const header& header,
         const header_link& link, size_t height) const NOEXCEPT;
-
-    /// Bypasses and only asserts coinbase guard (internal use).
-    bool populate_with_metadata_(const transaction& tx, bool chain,
-        bool pooled) const NOEXCEPT;
 
     /// Merkle
     /// -----------------------------------------------------------------------

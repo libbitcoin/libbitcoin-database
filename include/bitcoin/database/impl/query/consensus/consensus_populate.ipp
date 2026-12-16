@@ -52,27 +52,33 @@ TEMPLATE
 bool CLASS::populate_with_metadata(const transaction& tx, bool chain,
     bool pooled) const NOEXCEPT
 {
-    // This override makes the public method safe for coinbase calling.
-    return tx.is_coinbase() || populate_with_metadata_(tx, chain, pooled);
-}
-
-// protected
-TEMPLATE
-bool CLASS::populate_with_metadata_(const transaction& tx, bool chain,
-    bool pooled) const NOEXCEPT
-{
-    BC_ASSERT(!tx.is_coinbase());
-
-    const auto& ins = tx.inputs_ptr();
-    return std::all_of(ins->begin(), ins->end(),
-        [this, chain, pooled](const auto& in) NOEXCEPT
-        {
-            return this->populate_with_metadata(*in, chain, pooled);
-        });
+    return !populate_with_metadata_code(tx, chain, pooled);
 }
 
 TEMPLATE
 bool CLASS::populate_with_metadata(const input& input, bool chain,
+    bool pooled) const NOEXCEPT
+{
+    return !populate_with_metadata_code(input, chain, pooled);
+}
+
+TEMPLATE
+code CLASS::populate_with_metadata_code(const transaction& tx, bool chain,
+    bool pooled) const NOEXCEPT
+{
+    // This makes the method safe for coinbase calling.
+    if (tx.is_coinbase())
+        return error::success;
+
+    for (const auto& in: *tx.inputs_ptr())
+        if (const auto ec = populate_with_metadata_code(*in, chain, pooled))
+            return ec;
+
+    return error::success;
+}
+
+TEMPLATE
+code CLASS::populate_with_metadata_code(const input& input, bool chain,
     bool pooled) const NOEXCEPT
 {
     // Null point would return nullptr and be interpreted as missing.
@@ -83,7 +89,7 @@ bool CLASS::populate_with_metadata(const input& input, bool chain,
     ////BC_ASSERT(input.metadata.point_link == max_uint32);
 
     if (input.prevout)
-        return true;
+        return error::success;
 
     const auto tx = to_tx(input.point().hash());
     const auto index = input.point().index();
@@ -105,11 +111,18 @@ bool CLASS::populate_with_metadata(const input& input, bool chain,
         auto& metadata = input.metadata;
 
         context ctx{};
-        if (get_context(ctx, find_strong(metadata.parent_tx)))
+        const auto strong = find_strong(metadata.parent_tx);
+        if (get_context(ctx, strong))
         {
             // Confirmed previous output found at height (and with mtp).
             metadata.prevout_height = ctx.height;
             metadata.median_time_past = ctx.mtp;
+        }
+        else if (!strong.is_terminal())
+        {
+            // A prevout is not populated without its metadata.
+            input.prevout.reset();
+            return error::integrity;
         }
         else
         {
@@ -139,7 +152,18 @@ bool CLASS::populate_with_metadata(const input& input, bool chain,
         }
     }
 
-    return !is_null(input.prevout);
+    if (input.prevout)
+        return error::success;
+
+    if (tx.is_terminal())
+        return system::error::missing_previous_output;
+
+    // An output within the tx is not missing, so its read failed.
+    table::transaction::get_output parent{ {}, index };
+    if (!store_.tx.get(tx, parent) || (index < parent.number))
+        return error::integrity;
+
+    return system::error::missing_previous_output;
 }
 
 // populate_pooled
