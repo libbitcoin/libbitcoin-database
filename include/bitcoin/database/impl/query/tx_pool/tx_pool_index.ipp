@@ -429,8 +429,10 @@ bool CLASS::set_pool_block(const header_link& link, bool confirmed) NOEXCEPT
             pool_links rivals{};
             algorithm::rivals(rivals, columns, block);
             for (const auto row: rivals)
-                spenders.push_back(tx_link{ store_.pool.get_key(guards.pool,
-                    row) }.value);
+            {
+                const tx_link rival{ store_.pool.get_key(guards.pool, row) };
+                spenders.push_back(rival.value);
+            }
         }
     }
 

@@ -228,7 +228,7 @@ struct pool_graph
     std::unordered_map<system::hash_digest, link_t> positions{};
     std::unordered_map<system::chain::point, link_t> points{};
     algorithm::graph_t graph{};
-    bool conflicted{};
+    std::vector<bool> conflicted{};
 };
 
 /// Component over a limit, with wtxid of each pooled member.

@@ -89,8 +89,8 @@ bool CLASS::get_confirmable_txs(tx_links& out, bool conflicts) const NOEXCEPT
         if (marks[row] != algorithm::mark::unmarked)
             continue;
 
-        out.push_back(tx_link{ store_.pool.get_key(guards.pool,
-            pool_link{ row }) });
+        const tx_link tx{ store_.pool.get_key(guards.pool, pool_link{ row }) };
+        out.push_back(tx);
     }
 
     return true;
@@ -180,8 +180,8 @@ bool CLASS::get_pooled_ancestry(pooled_rows& out,
         }
 
         const tx_link tx{ store_.pool.get_key(guards.pool, pool_link{ row }) };
-        out.push_back({ row, tx.value,
-            algorithm::from_column(columns.totals[row]) });
+        const auto totals = algorithm::from_column(columns.totals[row]);
+        out.push_back({ row, tx.value, totals });
     }
 
     std::ranges::sort(out, {}, &pooled_row::link);

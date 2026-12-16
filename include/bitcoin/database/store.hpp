@@ -279,6 +279,7 @@ protected:
     /// Retain the pool records of txs that can yet confirm (compact helpers).
     bool retain_pool(retentions& out) NOEXCEPT;
     bool retain_cells(retentions& out) NOEXCEPT;
+    pool_link::integer unretained_cells() const NOEXCEPT;
     bool is_retained(bool& out, const tx_link& link,
         const retentions& kept) NOEXCEPT;
     bool move_spends(retentions& keep) NOEXCEPT;

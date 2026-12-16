@@ -225,8 +225,11 @@ history CLASS::get_tx_pending_history(hash_digest&& key,
     const auto height = is_confirmed_all_prevouts(link) ?
         history::rooted_height : history::unrooted_height;
 
-    return { { std::move(key), height }, history::missing_prevout,
-        history::unconfirmed_position };
+    return
+    {
+        { std::move(key), height }, history::missing_prevout,
+        history::unconfirmed_position
+    };
 }
 
 // get_spenders_history

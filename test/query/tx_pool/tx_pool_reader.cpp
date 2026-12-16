@@ -184,6 +184,46 @@ BC_AUTO_TEST_CASE(query_tx_pool__to_pool_row__pooled__rows_in_order)
     BC_REQUIRE_EQUAL(query.pool.to_pool_row(query.to_tx(child.hash(false))).value, 1u);
 }
 
+// to_pool_prior
+
+BC_AUTO_TEST_CASE(query_tx_pool__to_pool_prior__pooled_once__terminal)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto pooled = test::pool_populated(query, to_spend(genesis_coinbase(), 4'999'999'000));
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(query.pool.to_pool_prior(0).is_terminal());
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__to_pool_prior__pooled_again__prior_rows)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto child = to_spend(parent.hash(false), 4'999'998'000);
+    const auto pooled = test::pool_populated(query, parent) && test::pool_populated(query, child);
+    const auto again = query.pool.set_pooled_contexts({ query.to_tx(parent.hash(false)).value }, { 1 }, context{ test::bip113, 8, 9 });
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(again);
+    BC_REQUIRE_EQUAL(query.pool.to_pool_prior(2).value, 0u);
+    BC_REQUIRE_EQUAL(query.pool.to_pool_prior(3).value, 1u);
+    BC_REQUIRE(query.pool.to_pool_prior(1).is_terminal());
+}
+
 // get_pooled_totals
 
 BC_AUTO_TEST_CASE(query_tx_pool__get_pooled_totals__not_pooled__false)

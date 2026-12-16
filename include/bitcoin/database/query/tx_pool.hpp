@@ -172,9 +172,20 @@ public:
 
     pool_link to_pool_row(const tx_link& link) const NOEXCEPT;
 
+    /// Row tx of row held before it, terminal if none.
+    pool_link to_pool_prior(const pool_link& link) const NOEXCEPT;
+
     /// Rows of pooled txs and of their unconfirmed pooled ancestors, by row.
     bool get_pooled_ancestry(pooled_rows& out,
         const tx_links& links) const NOEXCEPT;
+
+    /// Rows slots lack of pooled txs and confirmable ancestry, by row with
+    /// slots lacking each, and slots whose pools (marked rows) cover at rate.
+    bool get_pool_relay(pooled_rows& out, std::vector<uint64_t>& lacking,
+        uint64_t& covered, const tx_links& links, uint64_t slots,
+        const std::span<const uint64_t>& marks,
+        const std::span<const uint64_t>& rates,
+        const pool_totals& limit) const NOEXCEPT;
 
     /// True if fee the package adds to pool covers it at rate.
     code get_pool_coverage(bool& out,
@@ -186,12 +197,19 @@ public:
     bool get_pool_candidate(pool_graph& out, const transaction& tx,
         const context& ctx) const NOEXCEPT;
 
-    /// True if fee added by candidates from first covers them at rate.
-    code get_pool_coverage(bool& out, const pool_graph& graph, size_t first,
+    /// Candidates other than the last in its package, all candidates present.
+    code get_pool_related(std::vector<size_t>& out, const pool_graph& graph,
+        const pool_totals& limit) const NOEXCEPT;
+
+    /// True if fee added by measured candidates covers them at rate, given
+    /// candidates present and all others absent.
+    code get_pool_coverage(bool& out, const pool_graph& graph,
+        const std::vector<size_t>& given, const std::vector<size_t>& measured,
         uint64_t rate, const pool_totals& limit) const NOEXCEPT;
 
-    /// First component of candidates from first that is over a limit.
-    bool get_pool_limit(pool_limit& out, const pool_graph& graph, size_t first,
+    /// First component of measured candidates that is over a limit.
+    bool get_pool_limit(pool_limit& out, const pool_graph& graph,
+        const std::vector<size_t>& measured,
         const pool_totals& limit) const NOEXCEPT;
 
     bool set_pooled(const tx_link& link, const transaction& tx,

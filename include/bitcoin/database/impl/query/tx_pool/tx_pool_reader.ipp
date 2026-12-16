@@ -95,6 +95,24 @@ pool_link CLASS::to_pool_row(const tx_link& link) const NOEXCEPT
 }
 
 TEMPLATE
+pool_link CLASS::to_pool_prior(const pool_link& link) const NOEXCEPT
+{
+    if (!store_.pool.enabled())
+        return {};
+
+    auto found = false;
+    for (auto it = store_.pool.it(store_.pool.get_key(link)); it; ++it)
+    {
+        if (found)
+            return *it;
+
+        found = (*it == link);
+    }
+
+    return {};
+}
+
+TEMPLATE
 tx_state CLASS::get_tx_state(const tx_link& link) const NOEXCEPT
 {
     if (query_.is_confirmed_tx(link))

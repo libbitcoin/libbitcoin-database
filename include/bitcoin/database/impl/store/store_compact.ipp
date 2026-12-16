@@ -59,6 +59,16 @@ code CLASS::compact(bool& compacted, pool_links& out, size_t ratio,
     const auto current = !top.is_terminal() &&
         top == writer.to_top_confirmed();
 
+    const auto count = pool.count().value;
+    const auto under = [&](auto dropped) NOEXCEPT
+    {
+        return multiply<uint64_t>(dropped, percent) <
+            multiply<uint64_t>(count, ratio);
+    };
+
+    if (current && under(unretained_cells()))
+        return error::success;
+
     retentions keep{};
     if (!(current ? retain_cells(keep) : retain_pool(keep)))
         return error::compact_retain;
@@ -72,13 +82,11 @@ code CLASS::compact(bool& compacted, pool_links& out, size_t ratio,
             return total + kept.inputs;
         });
 
-    const auto count = pool.count().value;
     if (rows == count && inputs == spends.count().value)
         return current || writer.pool.set_pool_index() ? error::success :
             error::compact_index;
 
-    if (multiply<uint64_t>(count - rows, percent) <
-        multiply<uint64_t>(count, ratio))
+    if (under(count - rows))
         return error::success;
 
     code ec{ error::success };
@@ -222,6 +230,32 @@ bool CLASS::retain_cells(retentions& out) NOEXCEPT
     }
 
     return true;
+}
+
+// protected
+// Rows whose cells are boundary, absent for a lost cause or absent for an
+// absent parent, so no fewer than rows retain_cells drops for its cells.
+TEMPLATE
+pool_link::integer CLASS::unretained_cells() const NOEXCEPT
+{
+    using namespace system;
+    using algorithm = system::pool::algorithm;
+    constexpr auto causes = bit_or(bit_or(bit_or(algorithm::rivaled,
+        algorithm::conflicted), algorithm::purged), algorithm::ancestor);
+
+    pool_link::integer out{};
+    const auto& cells = pool_index.cells;
+    const auto end = pool.count().value;
+    const auto ptr = pool_index.get_memory();
+    for (pool_link::integer row{}; row < end; ++row)
+    {
+        const auto cell = cells.at(ptr, row);
+        if (algorithm::is_boundary(cell) || (algorithm::is_absent(cell) &&
+            is_nonzero(bit_and(cell, causes))))
+            ++out;
+    }
+
+    return out;
 }
 
 // protected

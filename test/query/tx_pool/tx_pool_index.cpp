@@ -659,6 +659,44 @@ BC_AUTO_TEST_CASE(query_tx_pool__compact__lost_row_below_ratio__not_compacted)
     BC_REQUIRE_EQUAL(confirmable, tx_links{ child_link.value });
 }
 
+BC_AUTO_TEST_CASE(query_tx_pool__compact__lost_row_and_child_at_ratio__both_dropped)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    settings.compactor_ratio = 100;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto spender = to_spend(genesis_coinbase(), 4'999'998'500);
+    const auto rival = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto child = to_spend(rival.hash(false), 4'999'998'000);
+    const auto block = test::to_block(spender);
+    const auto stored = query.set(block, context{ 0, 1, 0 }, {}, false, true);
+    const auto link = query.to_header(block.hash());
+    const auto cached = query.populate_with_metadata(block) && query.set_prevouts(link, block);
+    const auto pooled = pool_populated(query, rival) && pool_populated(query, child);
+    const auto pushed = query.push_candidate(link) && query.push_confirmed(link, true);
+    const auto applied = query.pool.set_pool_block(link, true);
+    bool compacted{};
+    pool_links kept{ 42u };
+    BC_REQUIRE(stored);
+    BC_REQUIRE(cached);
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(pushed);
+    BC_REQUIRE(applied);
+    BC_REQUIRE_EQUAL(query.pool_records(), 2u);
+    BC_REQUIRE(system::pool::algorithm::is_absent(pool_cell(query, store, child)));
+    BC_REQUIRE(!query.pool.compact(compacted, kept, test::events_handler));
+    BC_REQUIRE(compacted);
+    BC_REQUIRE(kept.empty());
+    BC_REQUIRE_EQUAL(query.pool_records(), 0u);
+    BC_REQUIRE(!query.pool.is_pooled(query.to_tx(rival.hash(false))));
+    BC_REQUIRE(!query.pool.is_pooled(query.to_tx(child.hash(false))));
+}
+
 BC_AUTO_TEST_CASE(query_tx_pool__compact__all_rows_lost__compacted_none_kept)
 {
     settings settings{ test::database_settings() };
