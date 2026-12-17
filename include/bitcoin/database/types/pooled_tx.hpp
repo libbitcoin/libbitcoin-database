@@ -51,6 +51,8 @@ struct pool_template
     uint64_t fees{};
 };
 
+using pool_templates = std::vector<pool_template>;
+
 /// Template tx witness hash and totals, with positions of its parents.
 struct template_tx
 {

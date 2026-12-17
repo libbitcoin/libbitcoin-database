@@ -25,6 +25,7 @@ BC_FIXTURE_TEST_SUITE(query_tx_pool_tests, test::directory_setup_fixture)
 
 using namespace system::chain;
 using test::block_limit;
+using test::pool_totals;
 using test::pool_projection;
 using test::to_spend;
 using test::genesis_coinbase;
@@ -235,6 +236,104 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_template_txs__not_pooled__integrity)
     store.set_pooling();
     template_txs out{};
     BC_REQUIRE(!query.pool.get_template_txs(out, { 0 }));
+}
+
+// get_pool_successors
+// ----------------------------------------------------------------------------
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_successors__chain_over_budget__child_block)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto child = to_spend(parent.hash(false), 4'999'990'000);
+    const auto weight = system::possible_narrow_cast<uint32_t>(parent.weight());
+    const auto pooled = pool_populated(query, parent) && pool_populated(query, child);
+    const pool_totals budget{ 0, weight, 80'000 };
+    pool_template held{};
+    pool_projection projection{};
+    BC_REQUIRE(query.pool.get_pool_template(held, projection, budget));
+    pool_templates out{};
+    BC_REQUIRE(query.pool.get_pool_successors(out, projection, 3, budget));
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE_EQUAL(out.size(), 1u);
+    BC_REQUIRE_EQUAL(out[0].links.size(), 1u);
+    BC_REQUIRE_EQUAL(out[0].links[0], query.to_tx(child.hash(false)));
+    BC_REQUIRE_EQUAL(out[0].fees, 9'000u);
+    BC_REQUIRE(out[0].witness_leaves.empty());
+    BC_REQUIRE_EQUAL(projection.blocks.size(), 2u);
+    BC_REQUIRE(projection.exhausted);
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_successors__later_row__left_out)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto child = to_spend(parent.hash(false), 4'999'990'000);
+    const auto weight = system::possible_narrow_cast<uint32_t>(parent.weight());
+    const pool_totals budget{ 0, weight, 80'000 };
+    const auto pooled_parent = pool_populated(query, parent);
+    pool_template held{};
+    pool_projection projection{};
+    BC_REQUIRE(query.pool.get_pool_template(held, projection, budget));
+    const auto pooled_child = pool_populated(query, child);
+    pool_templates out{};
+    BC_REQUIRE(query.pool.get_pool_successors(out, projection, 2, budget));
+
+    BC_REQUIRE(pooled_parent);
+    BC_REQUIRE(pooled_child);
+    BC_REQUIRE(out.empty());
+    BC_REQUIRE_EQUAL(projection.marks.size(), 1u);
+    BC_REQUIRE(projection.exhausted);
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_successors__exhausted__empty)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    pool_projection projection{};
+    projection.marks.resize(42);
+    projection.exhausted = true;
+    pool_templates out(1);
+    BC_REQUIRE(query.pool.get_pool_successors(out, projection, 1, block_limit));
+    BC_REQUIRE(out.empty());
+    BC_REQUIRE_EQUAL(projection.marks.size(), 42u);
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_successors__marks_over_rows__integrity)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    pool_projection projection{};
+    projection.marks.resize(42);
+    pool_templates out{};
+    BC_REQUIRE(!query.pool.get_pool_successors(out, projection, 1, block_limit));
 }
 
 BC_AUTO_TEST_SUITE_END()
