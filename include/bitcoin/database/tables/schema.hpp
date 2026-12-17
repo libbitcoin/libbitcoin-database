@@ -86,7 +86,8 @@ namespace schema {
 /// 4.0.40.0 Bit4 forks, bip9 bit4 version and deployment in envelope.
 /// 4.0.41.0 Hashcover fork in envelope.
 /// 4.0.42.0 Worker payout by script hash (recreated).
-constexpr std::array<uint32_t, 4> version{ 4, 0, 42, 0 };
+/// 4.0.43.0 Duplicate link of four bytes, head cell of eight.
+constexpr std::array<uint32_t, 4> version{ 4, 0, 43, 0 };
 
 /// The oldest store schema migrated to version.
 constexpr std::array<uint32_t, 4> migratable{ 4, 0, 30, 0 };
@@ -107,7 +108,7 @@ constexpr size_t hash = system::hash_size;
 
 /// Primary keys.
 /// -----------------------------------------------------------------------
-constexpr size_t dup = 3;       // ->duplicate
+constexpr size_t dup = 4;       // ->duplicate
 constexpr size_t put = 5;       // ->input/output slab.
 constexpr size_t ins_ = 4;      // ->point|ins record.
 constexpr size_t outs_ = 4;     // ->outs (puts) record.
@@ -426,6 +427,25 @@ struct duplicate
 {
     // This could be compressed to store fks once we start tx relay.
     static constexpr size_t pk = schema::dup;
+    using link = linkage<pk, to_bits(pk)>;
+    using key = system::chain::point;
+    static constexpr size_t sk = schema::hash + schema::index;
+    static constexpr size_t minsize =
+        zero;
+    static constexpr size_t minrow = pk + sk + minsize;
+    static constexpr size_t size = minsize;
+    static constexpr size_t cell = sizeof(uint64_t);
+    static constexpr link count() NOEXCEPT { return 1; }
+    static_assert(minsize == 0u);
+    static_assert(minrow == 39u);
+    static_assert(link::size == 4u);
+    static_assert(cell == 8u);
+};
+
+// record hashmap (duplicate of schema 4.0.42 and earlier)
+struct duplicate_4_0_42
+{
+    static constexpr size_t pk = 3;
     using link = linkage<pk, to_bits(pk)>;
     using key = system::chain::point;
     static constexpr size_t sk = schema::hash + schema::index;
