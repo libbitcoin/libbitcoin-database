@@ -433,9 +433,13 @@ bool CLASS::get_pool_limit(pool_limit& out, const pool_graph& graph,
     out.wtxids.reserve(out.component.count);
     for (size_t at{}; at < out.component.count; ++at)
     {
+        hash_digest wtxid{};
         const auto row = out.component.rows.at(at);
-        out.wtxids.push_back(row < graph.table_rows ?
-            get_pooled_wtxid_(pool_link{ row }) : hash_digest{});
+        if (row < graph.table_rows &&
+            !get_pooled_wtxid_(wtxid, pool_link{ row }))
+            return false;
+
+        out.wtxids.push_back(wtxid);
     }
 
     return true;

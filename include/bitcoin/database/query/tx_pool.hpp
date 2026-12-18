@@ -73,10 +73,10 @@ public:
     /// Pooled tx of witness hash, terminal if none.
     tx_link to_witness_tx(const hash_digest& key) const NOEXCEPT;
 
-    /// Witness hash of tx, false if not pooled.
+    /// Witness hash of tx, false if not pooled or not read.
     bool get_pooled_wtxid(hash_digest& out, const tx_link& link) const NOEXCEPT;
 
-    /// Witness hash of the pooled tx of the pool link.
+    /// Witness hash of the pooled tx of the pool link, null if not read.
     hash_digest get_pooled_wtxid(const pool_link& link) const NOEXCEPT;
 
     /// Pooled tx links by short id, terminal if not pooled or ambiguous.
@@ -300,7 +300,8 @@ protected:
 
     /// Public readers of same name, without compact lock.
     tx_state get_tx_state_(const tx_link& link) const NOEXCEPT;
-    hash_digest get_pooled_wtxid_(const pool_link& link) const NOEXCEPT;
+    bool get_pooled_wtxid_(hash_digest& out,
+        const pool_link& link) const NOEXCEPT;
 
     /// Confirmable or unconfirmable by index cell of row, else unknown.
     tx_state get_row_state(const pool_link& link) const NOEXCEPT;
