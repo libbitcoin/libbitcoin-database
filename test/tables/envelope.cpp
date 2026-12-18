@@ -52,7 +52,7 @@ BC_AUTO_TEST_CASE(envelope__serialized_size__default__expected)
 BC_AUTO_TEST_CASE(envelope__to_data__default__expected_version)
 {
     const envelope instance{};
-    BC_REQUIRE_EQUAL(instance.schema, system::config::version(4, 0, 42, 0));
+    BC_REQUIRE_EQUAL(instance.schema, system::config::version(4, 0, 43, 0));
     BC_REQUIRE_EQUAL(to_chunk(instance).front(), schema::version.front());
 }
 
@@ -499,6 +499,11 @@ BC_AUTO_TEST_CASE(envelope__migrate_step__4_0_31__stepwise_expected)
     BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 42, 0));
     BC_REQUIRE_EQUAL(data.size(), test::envelope_4_0_31.size() + 4u - 4u * 19u - 4u * 4u + 4u + 8u + 3u + 4u + 21u + 1u);
 
+    // 4.0.42 -> 4.0.43
+    BC_REQUIRE(envelope::migrate_step(data, configured));
+    BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 43, 0));
+    BC_REQUIRE_EQUAL(data.size(), test::envelope_4_0_31.size() + 4u - 4u * 19u - 4u * 4u + 4u + 8u + 3u + 4u + 21u + 1u);
+
     // compiled
     BC_REQUIRE(envelope::get_schema(data) == envelope::compiled);
     BC_REQUIRE(!envelope::migrate_step(data, configured));
@@ -613,6 +618,16 @@ BC_AUTO_TEST_CASE(envelope__migrate_4_0_41_to_4_0_42__schema_only)
     auto expected = data;
     expected.at(8) = 42;
     BC_REQUIRE(envelope::migrate_4_0_41_to_4_0_42(data));
+    BC_REQUIRE(data == expected);
+}
+
+BC_AUTO_TEST_CASE(envelope__migrate_4_0_42_to_4_0_43__schema_only)
+{
+    auto data = test::envelope_4_0_31;
+    data.at(8) = 42;
+    auto expected = data;
+    expected.at(8) = 43;
+    BC_REQUIRE(envelope::migrate_4_0_42_to_4_0_43(data));
     BC_REQUIRE(data == expected);
 }
 

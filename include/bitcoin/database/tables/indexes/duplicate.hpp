@@ -48,6 +48,12 @@ struct duplicate
     };
 };
 
+struct duplicate_4_0_42
+  : public hash_map<schema::duplicate_4_0_42>
+{
+    using hash_map<schema::duplicate_4_0_42>::hashmap;
+};
+
 } // namespace table
 } // namespace database
 } // namespace libbitcoin

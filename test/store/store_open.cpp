@@ -331,6 +331,68 @@ BC_AUTO_TEST_CASE(store__migrate__4_0_34__pool_top_terminal)
     BC_REQUIRE_EQUAL(stored.pool_top, schema::header::link::terminal);
 }
 
+// Envelope head of schema 4.0.42.
+static system::data_chunk envelope_4_0_42(
+    const database::envelope& configured) NOEXCEPT
+{
+    auto image = test::envelope_4_0_31;
+    const system::config::version schema{ 4, 0, 42, 0 };
+    while (envelope::get_schema(image) != schema)
+        if (!envelope::migrate_step(image, configured))
+            return {};
+
+    return image;
+}
+
+// Row of the duplicate body of schema 4.0.42, with terminal next.
+static system::data_chunk duplicate_row_4_0_42(
+    const system::chain::point& point) NOEXCEPT
+{
+    system::data_chunk row(3, 0xff);
+    const auto& hash = point.hash();
+    const auto index = system::to_little_endian(point.index());
+    row.insert(row.end(), hash.begin(), hash.end());
+    row.insert(row.end(), index.begin(), std::next(index.begin(), 3));
+    return row;
+}
+
+BC_AUTO_TEST_CASE(store__migrate__4_0_42__duplicates_kept_buckets_stored)
+{
+    settings configuration{ test::database_settings() };
+    configuration.path = TEST_DIRECTORY;
+    test::map_store instance{ configuration };
+    BC_REQUIRE(!instance.create(test::events));
+    BC_REQUIRE(!instance.close(test::events));
+
+    database::envelope configured{};
+    BC_REQUIRE(!instance.read_envelope(configured));
+    configured.duplicate_buckets = 256;
+    const system::chain::point point1{ system::one_hash, 0x00123456 };
+    const system::chain::point point2{ system::null_hash, 42 };
+    BC_REQUIRE(test::create(instance.envelope_head_file(), envelope_4_0_42(configured)));
+    BC_REQUIRE(test::create(instance.duplicate_head_file(), std::string{ "stale" }));
+    BC_REQUIRE(test::create(instance.duplicate_body_file(), system::splice(duplicate_row_4_0_42(point1), duplicate_row_4_0_42(point2))));
+
+    system::config::version original{};
+    BC_REQUIRE(!instance.migrate(original, configured, test::events));
+    BC_REQUIRE(original == system::config::version(4, 0, 42, 0));
+    BC_REQUIRE(!test::exists(instance.fault_lock_file()));
+    BC_REQUIRE_EQUAL(test::size(instance.duplicate_head_file()), 257u * 8u);
+    BC_REQUIRE_EQUAL(test::size(instance.duplicate_body_file()), 2u * 39u);
+    BC_REQUIRE(!instance.open(test::events));
+    BC_REQUIRE_EQUAL(instance.duplicate.buckets(), 256u);
+    BC_REQUIRE_EQUAL(instance.duplicate.count().value, 2u);
+    BC_REQUIRE(instance.duplicate.exists(point1));
+    BC_REQUIRE(instance.duplicate.exists(point2));
+    BC_REQUIRE(!instance.duplicate.exists({ system::one_hash, 42 }));
+    BC_REQUIRE(!instance.close(test::events));
+
+    database::envelope stored{};
+    BC_REQUIRE(!instance.read_envelope(stored));
+    BC_REQUIRE(stored.schema == envelope::compiled);
+    BC_REQUIRE_EQUAL(stored.duplicate_buckets, 256u);
+}
+
 // Archive a pruned block and clear its flags, as stored before 4.0.33.
 static bool set_unflagged_pruned_block(test::map_store& store) NOEXCEPT
 {

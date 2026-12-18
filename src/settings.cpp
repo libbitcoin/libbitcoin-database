@@ -63,7 +63,7 @@ settings::settings() NOEXCEPT
     prevout.rate = 1;
 
     duplicate.buckets = 1024;
-    duplicate.expected = 0;
+    duplicate.expected = 25'000;
     duplicate.size = 0;
     duplicate.rate = 1;
 
@@ -143,6 +143,7 @@ settings::settings(chain::selection context) NOEXCEPT
             state.buckets = 950'001;
             pool.expected = 250'000;
             wtxid.expected = 250'000;
+            duplicate.expected = 15'000'000;
             break;
         }
 

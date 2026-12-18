@@ -163,6 +163,11 @@ public:
     bool get_pool_continuation(pool_projection& projection, size_t count,
         const pool_totals& budget) const NOEXCEPT;
 
+    /// Pooled txs of each block the projection is extended by, without
+    /// witness leaves, later rows left out.
+    bool get_pool_successors(pool_templates& out, pool_projection& projection,
+        size_t count, const pool_totals& budget) const NOEXCEPT;
+
     /// Rate and weight of rows pooled at each height below top, top first.
     bool get_pool_arrivals(pool_arrivals& out, size_t top,
         size_t count) const NOEXCEPT;

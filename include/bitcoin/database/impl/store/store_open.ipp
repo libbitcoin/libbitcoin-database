@@ -304,6 +304,11 @@ code CLASS::migrate(system::config::version& original,
                 ec = recreate_rig_tables(stored, configured, handler);
                 schema = { 4, 0, 42, 0 };
             }
+            else if (schema == system::config::version{ 4, 0, 42, 0 })
+            {
+                ec = migrate_4_0_42_to_4_0_43(stored, configured, handler);
+                schema = { 4, 0, 43, 0 };
+            }
             else
             {
                 ec = error::schema_version;
@@ -788,14 +793,15 @@ code CLASS::migrate_4_0_32_to_4_0_33(const event_handler& handler) NOEXCEPT
     if (!ec)
     {
         handler(event_t::migrate_table, table_t::duplicate_table);
-        using point_link = table::duplicate::link;
-        const auto duplicates = duplicate.count().value;
+        using point_link = table::duplicate_4_0_42::link;
+        table::duplicate_4_0_42 prior{ duplicate_head_, duplicate_body_, zero };
+        const auto duplicates = prior.count().value;
         for (point_link::integer value{}; !ec && value < duplicates; ++value)
         {
             if (is_zero(add1(value) % progress_interval))
                 handler(event_t::advance_table, table_t::duplicate_table);
 
-            const auto point = duplicate.get_key(point_link{ value });
+            const auto point = prior.get_key(point_link{ value });
             for (auto it = ins.it(point); !ec && it; ++it)
             {
                 table::ins_sequence::get_parent spender{};
@@ -857,6 +863,123 @@ code CLASS::migrate_4_0_32_to_4_0_33(const event_handler& handler) NOEXCEPT
     close(ec, duplicate_head_, table_t::duplicate_head);
     close(ec, duplicate_body_, table_t::duplicate_body);
     return ec;
+}
+
+// The duplicate table is created at configured sizing with each point of the
+// prior table, read by its body alone.
+TEMPLATE
+code CLASS::migrate_4_0_42_to_4_0_43(database::envelope& stored,
+    const database::envelope& configured,
+    const event_handler& handler) NOEXCEPT
+{
+    using namespace system;
+    const auto create = [&handler](code& ec, const auto& file,
+        table_t table) NOEXCEPT
+    {
+        if (!ec)
+        {
+            handler(event_t::create_file, table);
+            ec = file.create();
+        }
+    };
+
+    const auto open = [&handler](code& ec, auto& file, table_t table) NOEXCEPT
+    {
+        if (!ec)
+        {
+            handler(event_t::open_file, table);
+            ec = file.open();
+        }
+    };
+
+    const auto load = [&handler](code& ec, auto& file, table_t table) NOEXCEPT
+    {
+        if (!ec)
+        {
+            handler(event_t::load_file, table);
+            ec = file.load();
+        }
+    };
+
+    const auto unload = [&handler](code& ec, auto& file, table_t table) NOEXCEPT
+    {
+        handler(event_t::unload_file, table);
+        if (const auto unloaded = file.unload(); !ec) ec = unloaded;
+    };
+
+    const auto close = [&handler](code& ec, auto& file, table_t table) NOEXCEPT
+    {
+        handler(event_t::close_file, table);
+        if (const auto closed = file.close(); !ec) ec = closed;
+    };
+
+    code ec{};
+    std::vector<chain::point> points{};
+    open(ec, duplicate_body_, table_t::duplicate_body);
+    load(ec, duplicate_body_, table_t::duplicate_body);
+
+    if (!ec)
+    {
+        using point_link = table::duplicate_4_0_42::link;
+        table::duplicate_4_0_42 prior{ duplicate_head_, duplicate_body_, zero };
+        const auto count = prior.count().value;
+        points.reserve(count);
+        for (point_link::integer value{}; value < count; ++value)
+            points.push_back(prior.get_key(point_link{ value }));
+    }
+
+    unload(ec, duplicate_body_, table_t::duplicate_body);
+    close(ec, duplicate_body_, table_t::duplicate_body);
+    if (ec)
+        return ec;
+
+    const auto buckets = configured.duplicate_buckets;
+    const auto k = table::duplicate::optimal_k(
+        configuration_.duplicate.expected_(), buckets);
+
+    if (!duplicate.set_buckets(buckets) || !duplicate.set_filter_k(k))
+        return error::verify_table;
+
+    create(ec, duplicate_head_, table_t::duplicate_head);
+    create(ec, duplicate_body_, table_t::duplicate_body);
+    open(ec, duplicate_head_, table_t::duplicate_head);
+    open(ec, duplicate_body_, table_t::duplicate_body);
+    load(ec, duplicate_head_, table_t::duplicate_head);
+    load(ec, duplicate_body_, table_t::duplicate_body);
+
+    if (!ec)
+    {
+        handler(event_t::create_table, table_t::duplicate_table);
+        if (!duplicate.create())
+            ec = error::create_table;
+    }
+
+    if (!ec)
+    {
+        handler(event_t::migrate_table, table_t::duplicate_table);
+        for (const auto& point: points)
+        {
+            if (!duplicate.put(point, table::duplicate::record{}))
+            {
+                ec = error::tx_duplicate_put;
+                break;
+            }
+        }
+    }
+
+    if (!ec && !duplicate.close())
+        ec = error::close_table;
+
+    unload(ec, duplicate_head_, table_t::duplicate_head);
+    unload(ec, duplicate_body_, table_t::duplicate_body);
+    close(ec, duplicate_head_, table_t::duplicate_head);
+    close(ec, duplicate_body_, table_t::duplicate_body);
+    if (ec)
+        return ec;
+
+    stored.duplicate_buckets = buckets;
+    stored.duplicate_k = possible_narrow_cast<uint8_t>(k);
+    return error::success;
 }
 
 // Pruned tx stores every input script and witness empty (only first input link

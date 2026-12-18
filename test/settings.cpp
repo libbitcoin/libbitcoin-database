@@ -90,7 +90,7 @@ BC_AUTO_TEST_CASE(settings__construct__default__expected)
     BC_REQUIRE_EQUAL(configuration.silent.size, 0u);
     BC_REQUIRE_EQUAL(configuration.silent.rate, 1u);
     BC_REQUIRE_EQUAL(configuration.duplicate.buckets, 1024u);
-    BC_REQUIRE_EQUAL(configuration.duplicate.expected, 0u);
+    BC_REQUIRE_EQUAL(configuration.duplicate.expected, 25'000u);
     BC_REQUIRE_EQUAL(configuration.duplicate.size, 0u);
     BC_REQUIRE_EQUAL(configuration.duplicate.rate, 1u);
     BC_REQUIRE_EQUAL(configuration.prevalid.size, 0u);
@@ -153,6 +153,7 @@ BC_AUTO_TEST_CASE(settings__construct__mainnet__expected)
     BC_REQUIRE_EQUAL(configuration.state.buckets, 950'001u);
     BC_REQUIRE_EQUAL(configuration.pool.expected, 250'000u);
     BC_REQUIRE_EQUAL(configuration.wtxid.expected, 250'000u);
+    BC_REQUIRE_EQUAL(configuration.duplicate.expected, 15'000'000u);
     BC_REQUIRE_EQUAL(configuration.interval_depth, 11u);
     BC_REQUIRE_EQUAL(configuration.turbo, true);
     BC_REQUIRE_EQUAL(configuration.memory_reserve, 0u);

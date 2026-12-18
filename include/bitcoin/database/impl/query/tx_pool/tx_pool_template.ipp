@@ -125,6 +125,62 @@ bool CLASS::get_template_txs(template_txs& out,
     return true;
 }
 
+// Rows pooled since the projection was resolved are not of its snapshot.
+TEMPLATE
+bool CLASS::get_pool_successors(pool_templates& out,
+    pool_projection& projection, size_t count,
+    const pool_totals& budget) const NOEXCEPT
+{
+    using algorithm = system::pool::algorithm;
+    out.clear();
+    if (!store_.pool.enabled() || projection.exhausted ||
+        projection.blocks.size() >= count)
+        return true;
+
+    pool_guards guards{};
+    algorithm::columns_t columns{};
+    if (!get_pool_columns(columns, guards))
+        return false;
+
+    pool_links owners{};
+    algorithm::owners(owners, columns);
+    columns.owners = owners;
+
+    if (projection.marks.size() > columns.cells.size())
+        return false;
+
+    projection.marks.resize(columns.cells.size(), algorithm::mark::excluded);
+
+    pool_links rows{};
+    while (!projection.exhausted && projection.blocks.size() < count)
+    {
+        const auto blocks = projection.blocks.size();
+        algorithm::project(rows, projection, columns, budget,
+            store_.maximum_chunk_depth(), store_.bytes_per_sigop());
+
+        if (projection.blocks.size() == blocks)
+            continue;
+
+        pool_template block{};
+        block.links.reserve(rows.size());
+        for (const auto row: rows)
+        {
+            const tx_link tx{ store_.pool.get_key(guards.pool,
+                pool_link{ row }) };
+            if (tx.is_terminal())
+                return false;
+
+            const auto totals = algorithm::from_column(columns.totals[row]);
+            block.fees = system::ceilinged_add(block.fees, totals.fee);
+            block.links.push_back(tx);
+        }
+
+        out.push_back(std::move(block));
+    }
+
+    return true;
+}
+
 // protected
 TEMPLATE
 void CLASS::set_pool_resolution(pool_projection& projection,
