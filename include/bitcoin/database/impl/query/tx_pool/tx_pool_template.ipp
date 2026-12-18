@@ -106,7 +106,11 @@ bool CLASS::get_template_txs(template_txs& out,
         if (!store_.spends.get(edge.spends_fk, spent))
             return false;
 
-        template_tx tx{ get_pooled_wtxid_(fk), total.fee, total.sigops, {} };
+        hash_digest wtxid{};
+        if (!get_pooled_wtxid_(wtxid, fk))
+            return false;
+
+        template_tx tx{ wtxid, total.fee, total.sigops, {} };
         for (const auto merged: parents)
         {
             const tx_link parent{ prevout::output_tx_fk(merged) };
