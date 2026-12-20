@@ -162,6 +162,9 @@ code CLASS::to_address_outputs(const stopper& cancel, outs_link& cursor,
 {
     out.clear();
     parents.clear();
+    if (!address_enabled())
+        return error::table_disabled;
+
     if (is_zero(limit))
         limit = max_size_t;
 

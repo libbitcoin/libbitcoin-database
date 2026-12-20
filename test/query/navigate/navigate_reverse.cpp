@@ -47,6 +47,27 @@ BC_AUTO_TEST_CASE(query_navigate__to_parent__always__expected)
     BC_REQUIRE_EQUAL(query.to_parent(5), header_link::terminal);
 }
 
+// to_address_outputs
+
+BC_AUTO_TEST_CASE(query_navigate__to_address_outputs__address_disabled__table_disabled)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    settings.outs.buckets = 0;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    const auto created = store.create(test::events_handler);
+    const auto initialized = query.initialize(test::genesis);
+    outs_link cursor{};
+    output_links links{};
+    const std::atomic_bool cancel{};
+    const auto ec = query.to_address_outputs(cancel, cursor, links, address1, max_size_t);
+    BC_REQUIRE(!created);
+    BC_REQUIRE(initialized);
+    BC_REQUIRE_EQUAL(ec, error::table_disabled);
+    BC_REQUIRE(links.empty());
+}
+
 // to_touched_txs1
 
 BC_AUTO_TEST_CASE(query_navigate__to_touched_txs1__always__expected)

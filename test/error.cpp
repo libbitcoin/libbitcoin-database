@@ -800,6 +800,15 @@ BC_AUTO_TEST_CASE(error_t__code__merkle_hashes__true_expected_message)
     BC_REQUIRE_EQUAL(ec.message(), "merkle_hashes");
 }
 
+BC_AUTO_TEST_CASE(error_t__code__table_disabled__true_expected_message)
+{
+    constexpr auto value = error::table_disabled;
+    const auto ec = code(value);
+    BC_REQUIRE(ec);
+    BC_REQUIRE(ec == value);
+    BC_REQUIRE_EQUAL(ec.message(), "table_disabled");
+}
+
 BC_AUTO_TEST_CASE(error_t__code__restage_unloaded__true_expected_message)
 {
     constexpr auto value = error::restage_unloaded;

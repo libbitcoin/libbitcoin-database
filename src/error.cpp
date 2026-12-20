@@ -143,6 +143,7 @@ DEFINE_ERROR_T_MESSAGE_MAP(error)
     { merkle_proof, "merkle_proof" },
     { merkle_interval, "merkle_interval" },
     { merkle_hashes, "merkle_hashes" },
+    { table_disabled, "table_disabled" },
 
     // memory map restage
     { restage_unloaded, "restaging unloaded file" },
