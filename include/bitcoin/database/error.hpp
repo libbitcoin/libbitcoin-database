@@ -149,6 +149,7 @@ enum error_t : uint8_t
     merkle_proof,
     merkle_interval,
     merkle_hashes,
+    table_disabled,
 
     /// memory map restage
     restage_unloaded,
