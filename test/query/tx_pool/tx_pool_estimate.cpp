@@ -27,6 +27,7 @@ using namespace system::chain;
 using test::block_limit;
 using test::pool_totals;
 using test::pool_projection;
+using test::pool_resolution;
 using test::pool_arrivals;
 using test::to_spend;
 using test::genesis_coinbase;
@@ -51,6 +52,32 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_projection__empty__exhausted)
 
     BC_REQUIRE(projection.blocks.empty());
     BC_REQUIRE(projection.exhausted);
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_projection__kept_rivals__higher_fee_and_component_kept)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto cheap = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto dear = to_spend(genesis_coinbase(), 4'999'990'000);
+    const auto weight = system::possible_narrow_cast<uint32_t>(dear.weight());
+    const auto pooled = pool_populated(query, cheap) && pool_populated(query, dear);
+    pool_projection projection{};
+    pool_resolution kept{};
+    BC_REQUIRE(query.pool.get_pool_projection(projection, kept, 2, block_limit));
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE_EQUAL(kept.components.size(), 1u);
+    BC_REQUIRE(projection.exhausted);
+    BC_REQUIRE_EQUAL(projection.blocks.size(), 1u);
+    BC_REQUIRE_EQUAL(projection.blocks[0].size(), 1u);
+    BC_REQUIRE_EQUAL(projection.blocks[0][0].rate, 40'000'000u / weight);
 }
 
 BC_AUTO_TEST_CASE(query_tx_pool__get_pool_projection__chain_over_budget__block_each)

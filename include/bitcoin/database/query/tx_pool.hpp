@@ -47,6 +47,7 @@ public:
     using pool_columns = system::pool::algorithm::columns_t;
     using pool_totals = system::pool::algorithm::totals_t;
     using pool_projection = system::pool::algorithm::projection_t;
+    using pool_resolution = system::pool::algorithm::resolution_t;
     using pool_arrivals = std::vector<system::pool::algorithm::takes_t>;
 
     static_assert(is_same_type<pool_link::integer,
@@ -151,12 +152,21 @@ public:
     bool get_pool_template(pool_template& out, pool_projection& projection,
         const pool_totals& budget) const NOEXCEPT;
 
+    /// As get_pool_template, component outcomes kept until rows renumbered.
+    bool get_pool_template(pool_template& out, pool_projection& projection,
+        pool_resolution& kept, const pool_totals& budget) const NOEXCEPT;
+
     /// Witness hash, totals and parent positions of each template tx.
     bool get_template_txs(template_txs& out,
         const tx_links& links) const NOEXCEPT;
 
     /// Projection extended to count of blocks, or to exhaustion.
     bool get_pool_projection(pool_projection& projection, size_t count,
+        const pool_totals& budget) const NOEXCEPT;
+
+    /// As get_pool_projection, component outcomes kept until rows renumbered.
+    bool get_pool_projection(pool_projection& projection,
+        pool_resolution& kept, size_t count,
         const pool_totals& budget) const NOEXCEPT;
 
     /// Projection extended over rows it holds, later rows left out.
@@ -261,11 +271,13 @@ public:
         const typename Store::event_handler& handler) NOEXCEPT;
 
 protected:
-    /// Outcome chosen for a component, no member if forfeited.
+    /// Outcome chosen for a component (rows lost if yielded).
     struct pool_choice
     {
         system::pool::algorithm::component_t component{};
         system::pool::algorithm::mask_t outcome{};
+        pool_links lost{};
+        bool yielded{};
     };
 
     using pool_choices = std::unordered_map<pool_link::integer, pool_choice>;
@@ -317,9 +329,9 @@ protected:
     bool get_pool_columns(pool_columns& out,
         pool_guards& guards) const NOEXCEPT;
 
-    /// A new projection, its leaves chosen at cutoff rate.
+    /// New projection, its leaves chosen at cutoff rate of outcomes kept.
     void set_pool_resolution(pool_projection& projection,
-        const pool_columns& columns) const NOEXCEPT;
+        pool_resolution& kept, const pool_columns& columns) const NOEXCEPT;
 
     /// Index of each pooled row in range (cell and children head).
     bool set_pool_rows(pool_link::integer begin,

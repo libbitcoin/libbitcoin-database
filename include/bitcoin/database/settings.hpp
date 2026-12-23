@@ -109,9 +109,6 @@ struct BCD_API settings
     /// Virtual bytes charged per signature operation of a pooled tx.
     uint32_t bytes_per_sigop{ 20 };
 
-    /// Maximum ancestor depth of a block template chunk.
-    uint32_t maximum_chunk_depth{ 25 };
-
     /// Percentage of pool rows a compaction would drop that triggers it.
     uint16_t compactor_ratio{ 10 };
 

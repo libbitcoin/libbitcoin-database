@@ -29,6 +29,15 @@ TEMPLATE
 bool CLASS::get_pool_projection(pool_projection& projection, size_t count,
     const pool_totals& budget) const NOEXCEPT
 {
+    pool_resolution kept{};
+    return get_pool_projection(projection, kept, count, budget);
+}
+
+TEMPLATE
+bool CLASS::get_pool_projection(pool_projection& projection,
+    pool_resolution& kept, size_t count,
+    const pool_totals& budget) const NOEXCEPT
+{
     using algorithm = system::pool::algorithm;
     if (!store_.pool.enabled())
         return true;
@@ -43,12 +52,12 @@ bool CLASS::get_pool_projection(pool_projection& projection, size_t count,
     columns.owners = owners;
 
     if (projection.marks.size() != columns.cells.size())
-        set_pool_resolution(projection, columns);
+        set_pool_resolution(projection, kept, columns);
 
     pool_links rows{};
     while (!projection.exhausted && projection.blocks.size() < count)
         algorithm::project(rows, projection, columns, budget,
-            store_.maximum_chunk_depth(), store_.bytes_per_sigop());
+            store_.bytes_per_sigop());
 
     return true;
 }
@@ -80,7 +89,7 @@ bool CLASS::get_pool_continuation(pool_projection& projection, size_t count,
     pool_links rows{};
     while (!projection.exhausted && projection.blocks.size() < count)
         algorithm::project(rows, projection, columns, budget,
-            store_.maximum_chunk_depth(), store_.bytes_per_sigop());
+            store_.bytes_per_sigop());
 
     return true;
 }

@@ -254,7 +254,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__outcomes_over_limit__covered
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
-    settings.maximum_outcomes = 1;
+    settings.maximum_outcomes = 2;
     test::chunk_store store{ settings };
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
@@ -298,7 +298,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__no_outcomes__pool_limit)
     BC_REQUIRE(!covered);
 }
 
-BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__contested_over_limit__pool_limit)
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__contested_over_limit__covered)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -317,8 +317,8 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__contested_over_limit__pool_l
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(populated);
-    BC_REQUIRE_EQUAL(ec, error::pool_limit);
-    BC_REQUIRE(!covered);
+    BC_REQUIRE_EQUAL(ec, error::success);
+    BC_REQUIRE(covered);
 }
 
 BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__uncontested_child__not_limited)
