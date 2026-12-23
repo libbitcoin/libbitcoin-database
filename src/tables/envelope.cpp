@@ -115,11 +115,6 @@ constexpr std::array soft_forks
     soft_fork{ &forks::bip360, chain::flags::bip360_rule, "bip360" },
     soft_fork{ &forks::bip_csmux, chain::flags::bip_csmux_rule, "bip_csmux" },
     soft_fork{ &forks::bip_panic, chain::flags::bip_panic_rule, "bip_panic" },
-    soft_fork
-    {
-        &forks::bip_hashcover, chain::flags::bip_hashcover_rule,
-        "bip_hashcover"
-    },
     soft_fork{ &forks::bip_p521, chain::flags::bip_p521_rule, "bip_p521" }
 };
 
@@ -408,15 +403,14 @@ bool envelope::migrate_4_0_39_to_4_0_40(data_chunk& data,
 
 // bip_hashcover follows bip_panic.
 bool envelope::migrate_4_0_40_to_4_0_41(data_chunk& data,
-    const envelope& configured) NOEXCEPT
+    const envelope&) NOEXCEPT
 {
     constexpr size_t preceding = 23;
     constexpr size_t prefix = 4 * sizeof(uint32_t) + sizeof(uint8_t);
     if (data.size() < prefix + preceding)
         return false;
 
-    data.insert(std::next(data.begin(), prefix + preceding),
-        to_int<uint8_t>(configured.forks.bip_hashcover));
+    data.insert(std::next(data.begin(), prefix + preceding), uint8_t{});
     set_schema(data, { 4, 0, 41, 0 });
     return true;
 }
@@ -435,30 +429,18 @@ bool envelope::migrate_4_0_42_to_4_0_43(data_chunk& data) NOEXCEPT
     return true;
 }
 
-// bip_p521 follows bip_hashcover.
-// bip9_bit4_deployment gains the bip_hashcover and bip_p521 rules.
-bool envelope::migrate_4_0_43_to_4_0_44(data_chunk& data,
-    const envelope& configured) NOEXCEPT
+// Rewrite bip9_bit4_deployment flags of envelope with given forks count.
+template <typename Function>
+static bool rewrite_bit4_flags(data_chunk& data, size_t forks,
+    Function&& rewrite) NOEXCEPT
 {
-    constexpr size_t forks = 33;
-    constexpr size_t preceding = 24;
     constexpr size_t prefix = 4 * sizeof(uint32_t) + sizeof(uint8_t);
-    constexpr size_t fixed = prefix + forks + sizeof(uint64_t) +
-        17 * sizeof(uint32_t);
     constexpr size_t sizes = 7;
     constexpr size_t deployments = 4;
-    constexpr uint32_t rules =
-        chain::flags::bip_hashcover_rule |
-        chain::flags::bip_p521_rule;
-
-    if (data.size() < prefix + preceding)
-        return false;
-
-    data.insert(std::next(data.begin(), prefix + preceding),
-        to_int<uint8_t>(configured.forks.bip_p521));
 
     read::bytes::copy source{ data };
-    source.skip_bytes(fixed);
+    source.skip_bytes(prefix + forks + sizeof(uint64_t) +
+        17 * sizeof(uint32_t));
     for (size_t size{}; size < sizes; ++size)
         source.read_size();
 
@@ -475,9 +457,54 @@ bool envelope::migrate_4_0_43_to_4_0_44(data_chunk& data,
     if (!source)
         return false;
 
-    const auto bit4 = to_little_endian(bit_or(flags, rules));
+    const auto bit4 = to_little_endian<uint32_t>(rewrite(flags));
     std::copy(bit4.begin(), bit4.end(), std::next(data.begin(), position));
+    return true;
+}
+
+// bip_p521 follows bip_hashcover.
+// bip9_bit4_deployment gains the bip_p521 rule.
+bool envelope::migrate_4_0_43_to_4_0_44(data_chunk& data,
+    const envelope& configured) NOEXCEPT
+{
+    constexpr size_t forks = 33;
+    constexpr size_t preceding = 24;
+    constexpr size_t prefix = 4 * sizeof(uint32_t) + sizeof(uint8_t);
+    if (data.size() < prefix + preceding)
+        return false;
+
+    data.insert(std::next(data.begin(), prefix + preceding),
+        to_int<uint8_t>(configured.forks.bip_p521));
+
+    if (!rewrite_bit4_flags(data, forks, [](uint32_t flags) NOEXCEPT
+        {
+            return bit_or<uint32_t>(flags, chain::flags::bip_p521_rule);
+        }))
+        return false;
+
     set_schema(data, { 4, 0, 44, 0 });
+    return true;
+}
+
+// bip_hashcover is removed, as is its rule from bip9_bit4_deployment.
+bool envelope::migrate_4_0_44_to_4_0_45(data_chunk& data) NOEXCEPT
+{
+    constexpr size_t forks = 32;
+    constexpr size_t preceding = 23;
+    constexpr size_t prefix = 4 * sizeof(uint32_t) + sizeof(uint8_t);
+    constexpr auto bip_hashcover_rule = bit_right<uint32_t>(25);
+    if (data.size() <= prefix + preceding)
+        return false;
+
+    data.erase(std::next(data.begin(), prefix + preceding));
+
+    if (!rewrite_bit4_flags(data, forks, [](uint32_t flags) NOEXCEPT
+        {
+            return bit_and<uint32_t>(flags, bit_not(bip_hashcover_rule));
+        }))
+        return false;
+
+    set_schema(data, { 4, 0, 45, 0 });
     return true;
 }
 
@@ -529,6 +556,9 @@ bool envelope::migrate_step(data_chunk& data,
 
     if (schema == config::version{ 4, 0, 43, 0 })
         return migrate_4_0_43_to_4_0_44(data, configured);
+
+    if (schema == config::version{ 4, 0, 44, 0 })
+        return migrate_4_0_44_to_4_0_45(data);
 
     return false;
 }
@@ -722,7 +752,6 @@ bool envelope::from_data(reader& source) NOEXCEPT
     forks.bip360 = to_bool(source.read_byte());
     forks.bip_csmux = to_bool(source.read_byte());
     forks.bip_panic = to_bool(source.read_byte());
-    forks.bip_hashcover = to_bool(source.read_byte());
     forks.bip_p521 = to_bool(source.read_byte());
     forks.retarget = to_bool(source.read_byte());
     forks.difficult = to_bool(source.read_byte());
@@ -856,7 +885,6 @@ bool envelope::to_data(flipper& sink) const NOEXCEPT
     sink.write_byte(to_int<uint8_t>(forks.bip360));
     sink.write_byte(to_int<uint8_t>(forks.bip_csmux));
     sink.write_byte(to_int<uint8_t>(forks.bip_panic));
-    sink.write_byte(to_int<uint8_t>(forks.bip_hashcover));
     sink.write_byte(to_int<uint8_t>(forks.bip_p521));
     sink.write_byte(to_int<uint8_t>(forks.retarget));
     sink.write_byte(to_int<uint8_t>(forks.difficult));

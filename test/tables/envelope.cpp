@@ -22,7 +22,7 @@ BC_AUTO_TEST_SUITE(envelope_tests)
 
 using namespace system;
 
-constexpr auto default_size = 562_size;
+constexpr auto default_size = 561_size;
 
 static data_chunk to_chunk(const envelope& instance)
 {
@@ -42,7 +42,7 @@ static bool from_chunk(envelope& out, data_chunk& data)
     return out.from_data(source) && source.get_read_position() == data.size();
 }
 
-// A configuration whose bit4 deployment predates bip_hashcover and bip_p521.
+// A configuration whose bit4 deployment predates bip_p521.
 static envelope configured_4_0_43()
 {
     envelope configured{};
@@ -54,7 +54,6 @@ static envelope configured_4_0_43()
         chain::flags::bip360_rule |
         chain::flags::bip_csmux_rule |
         chain::flags::bip_panic_rule;
-    configured.forks.bip_hashcover = true;
     return configured;
 }
 
@@ -79,7 +78,7 @@ BC_AUTO_TEST_CASE(envelope__serialized_size__default__expected)
 BC_AUTO_TEST_CASE(envelope__to_data__default__expected_version)
 {
     const envelope instance{};
-    BC_REQUIRE_EQUAL(instance.schema, system::config::version(4, 0, 44, 0));
+    BC_REQUIRE_EQUAL(instance.schema, system::config::version(4, 0, 45, 0));
     BC_REQUIRE_EQUAL(to_chunk(instance).front(), schema::version.front());
 }
 
@@ -259,7 +258,6 @@ BC_AUTO_TEST_CASE(envelope__construct__mainnet__expected)
     BC_REQUIRE(!instance.forks.bip360);
     BC_REQUIRE(!instance.forks.bip_csmux);
     BC_REQUIRE(!instance.forks.bip_panic);
-    BC_REQUIRE(!instance.forks.bip_hashcover);
     BC_REQUIRE(!instance.forks.bip_p521);
     BC_REQUIRE_EQUAL(instance.bip9_bit3_deployment.threshold, 0u);
     BC_REQUIRE_EQUAL(instance.bip9_bit4_deployment.threshold, 1815u);
@@ -468,7 +466,6 @@ BC_AUTO_TEST_CASE(envelope__migrate_step__4_0_31__stepwise_expected)
     configured.forks.bip360 = true;
     configured.forks.bip_csmux = false;
     configured.forks.bip_panic = false;
-    configured.forks.bip_hashcover = true;
     configured.forks.bip_p521 = true;
     auto data = test::envelope_4_0_31;
     BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 31, 0));
@@ -538,6 +535,11 @@ BC_AUTO_TEST_CASE(envelope__migrate_step__4_0_31__stepwise_expected)
     BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 44, 0));
     BC_REQUIRE_EQUAL(data.size(), test::envelope_4_0_31.size() + 4u - 4u * 19u - 4u * 4u + 4u + 8u + 3u + 4u + 21u + 1u + 1u);
 
+    // 4.0.44 -> 4.0.45 (one fork removed)
+    BC_REQUIRE(envelope::migrate_step(data, configured));
+    BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 45, 0));
+    BC_REQUIRE_EQUAL(data.size(), test::envelope_4_0_31.size() + 4u - 4u * 19u - 4u * 4u + 4u + 8u + 3u + 4u + 21u + 1u);
+
     // compiled
     BC_REQUIRE(envelope::get_schema(data) == envelope::compiled);
     BC_REQUIRE(!envelope::migrate_step(data, configured));
@@ -559,7 +561,6 @@ BC_AUTO_TEST_CASE(envelope__migrate_step__4_0_31__stepwise_expected)
     BC_REQUIRE(out.forks.bip360);
     BC_REQUIRE(!out.forks.bip_csmux);
     BC_REQUIRE(!out.forks.bip_panic);
-    BC_REQUIRE(out.forks.bip_hashcover);
     BC_REQUIRE(out.forks.bip_p521);
     BC_REQUIRE(out.forks.bip54_coinbase);
     BC_REQUIRE(out.forks.retarget);
@@ -634,16 +635,14 @@ BC_AUTO_TEST_CASE(envelope__migrate_4_0_40_to_4_0_41__short__false)
     BC_REQUIRE(!envelope::migrate_4_0_40_to_4_0_41(data, envelope{}));
 }
 
-BC_AUTO_TEST_CASE(envelope__migrate_4_0_40_to_4_0_41__fork_configured__inserted_after_bip_panic)
+BC_AUTO_TEST_CASE(envelope__migrate_4_0_40_to_4_0_41__fork__inserted_false_after_bip_panic)
 {
-    envelope configured{};
-    configured.forks.bip_hashcover = true;
-    data_chunk data(60, 0x00);
-    BC_REQUIRE(envelope::migrate_4_0_40_to_4_0_41(data, configured));
+    data_chunk data(60, 0x01);
+    BC_REQUIRE(envelope::migrate_4_0_40_to_4_0_41(data, envelope{}));
     BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 41, 0));
     BC_REQUIRE_EQUAL(data.size(), 61u);
-    BC_REQUIRE_EQUAL(data.at(40), 0x01);
-    BC_REQUIRE_EQUAL(data.at(41), 0x00);
+    BC_REQUIRE_EQUAL(data.at(40), 0x00);
+    BC_REQUIRE_EQUAL(data.at(41), 0x01);
 }
 
 BC_AUTO_TEST_CASE(envelope__migrate_4_0_41_to_4_0_42__schema_only)
@@ -680,25 +679,63 @@ BC_AUTO_TEST_CASE(envelope__migrate_4_0_43_to_4_0_44__fork_configured__inserted_
     BC_REQUIRE(envelope::migrate_4_0_43_to_4_0_44(data, configured));
     BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 44, 0));
     BC_REQUIRE_EQUAL(data.at(41), 0x01);
+    BC_REQUIRE(envelope::migrate_4_0_44_to_4_0_45(data));
 
     envelope out{};
     BC_REQUIRE(from_chunk(out, data));
-    BC_REQUIRE(out.forks.bip_hashcover);
     BC_REQUIRE(out.forks.bip_p521);
 }
 
-BC_AUTO_TEST_CASE(envelope__migrate_4_0_43_to_4_0_44__stored_bit4_deployment__rules_added)
+BC_AUTO_TEST_CASE(envelope__migrate_4_0_43_to_4_0_44__stored_bit4_deployment__rule_added)
 {
     const auto configured = configured_4_0_43();
     auto data = envelope_4_0_43(configured);
     BC_REQUIRE(envelope::migrate_4_0_43_to_4_0_44(data, configured));
+    BC_REQUIRE(envelope::migrate_4_0_44_to_4_0_45(data));
 
     envelope out{};
     BC_REQUIRE(from_chunk(out, data));
-    BC_REQUIRE_EQUAL(out.bip9_bit4_deployment.flags, configured.bip9_bit4_deployment.flags | chain::flags::bip_hashcover_rule | chain::flags::bip_p521_rule);
+    BC_REQUIRE_EQUAL(out.bip9_bit4_deployment.flags, configured.bip9_bit4_deployment.flags | chain::flags::bip_p521_rule);
     BC_REQUIRE_EQUAL(out.bip9_bit4_deployment.start, configured.bip9_bit4_deployment.start);
     BC_REQUIRE_EQUAL(out.bip9_bit4_deployment.timeout, configured.bip9_bit4_deployment.timeout);
     BC_REQUIRE_EQUAL(out.bip9_bit4_deployment.threshold, configured.bip9_bit4_deployment.threshold);
+}
+
+BC_AUTO_TEST_CASE(envelope__migrate_4_0_44_to_4_0_45__short__false)
+{
+    data_chunk data(40);
+    BC_REQUIRE(!envelope::migrate_4_0_44_to_4_0_45(data));
+}
+
+BC_AUTO_TEST_CASE(envelope__migrate_4_0_44_to_4_0_45__fork_removed__after_bip_panic)
+{
+    const auto configured = configured_4_0_43();
+    auto data = envelope_4_0_43(configured);
+    BC_REQUIRE(envelope::migrate_4_0_43_to_4_0_44(data, configured));
+    data.at(40) = 0x01;
+    const auto size = data.size();
+    BC_REQUIRE(envelope::migrate_4_0_44_to_4_0_45(data));
+    BC_REQUIRE(envelope::get_schema(data) == system::config::version(4, 0, 45, 0));
+    BC_REQUIRE_EQUAL(data.size(), sub1(size));
+    BC_REQUIRE_EQUAL(data.at(40), 0x00);
+
+    envelope out{};
+    BC_REQUIRE(from_chunk(out, data));
+    BC_REQUIRE(!out.forks.bip_p521);
+}
+
+BC_AUTO_TEST_CASE(envelope__migrate_4_0_44_to_4_0_45__stored_bit4_deployment__hashcover_rule_removed)
+{
+    constexpr auto hashcover_rule = bit_right<uint32_t>(25);
+    auto configured = configured_4_0_43();
+    configured.bip9_bit4_deployment.flags |= hashcover_rule;
+    auto data = envelope_4_0_43(configured);
+    BC_REQUIRE(envelope::migrate_4_0_43_to_4_0_44(data, configured));
+    BC_REQUIRE(envelope::migrate_4_0_44_to_4_0_45(data));
+
+    envelope out{};
+    BC_REQUIRE(from_chunk(out, data));
+    BC_REQUIRE_EQUAL(out.bip9_bit4_deployment.flags, configured_4_0_43().bip9_bit4_deployment.flags | chain::flags::bip_p521_rule);
 }
 
 BC_AUTO_TEST_CASE(envelope__migrate__4_0_30__compiled)

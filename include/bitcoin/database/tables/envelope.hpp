@@ -88,6 +88,7 @@ struct BCD_API envelope
     static bool migrate_4_0_42_to_4_0_43(system::data_chunk& data) NOEXCEPT;
     static bool migrate_4_0_43_to_4_0_44(system::data_chunk& data,
         const envelope& configured) NOEXCEPT;
+    static bool migrate_4_0_44_to_4_0_45(system::data_chunk& data) NOEXCEPT;
 
     /// Rules that require witness data.
     static constexpr uint32_t witness_rules =
@@ -99,7 +100,6 @@ struct BCD_API envelope
         system::chain::flags::bip360_rule |
         system::chain::flags::bip_csmux_rule |
         system::chain::flags::bip_panic_rule |
-        system::chain::flags::bip_hashcover_rule |
         system::chain::flags::bip_p521_rule;
 
     /// Rules of soft forks that configured adds to and removes from stored.
@@ -121,7 +121,7 @@ struct BCD_API envelope
     /// Migrate a serialized readable envelope to the compiled schema.
     static bool migrate(system::data_chunk& data,
         const envelope& configured) NOEXCEPT;
-    static constexpr size_t forks_count = 33;
+    static constexpr size_t forks_count = 32;
     static constexpr auto activation_count = to_bits(sizeof(uint32_t));
     static constexpr size_t activation_size = sizeof(uint32_t) +
         schema::header::pk;

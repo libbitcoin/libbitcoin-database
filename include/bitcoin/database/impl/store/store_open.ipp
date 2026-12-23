@@ -313,6 +313,10 @@ code CLASS::migrate(system::config::version& original,
             {
                 schema = { 4, 0, 44, 0 };
             }
+            else if (schema == system::config::version{ 4, 0, 44, 0 })
+            {
+                schema = { 4, 0, 45, 0 };
+            }
             else
             {
                 ec = error::schema_version;
