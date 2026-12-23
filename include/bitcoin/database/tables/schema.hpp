@@ -88,7 +88,8 @@ namespace schema {
 /// 4.0.42.0 Worker payout by script hash (recreated).
 /// 4.0.43.0 Duplicate link of four bytes, head cell of eight.
 /// 4.0.44.0 P-521 fork in envelope.
-constexpr std::array<uint32_t, 4> version{ 4, 0, 44, 0 };
+/// 4.0.45.0 Hashcover fork removed from envelope.
+constexpr std::array<uint32_t, 4> version{ 4, 0, 45, 0 };
 
 /// The oldest store schema migrated to version.
 constexpr std::array<uint32_t, 4> migratable{ 4, 0, 30, 0 };
