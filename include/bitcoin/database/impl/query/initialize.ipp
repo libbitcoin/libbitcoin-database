@@ -71,14 +71,12 @@ inline size_t CLASS::get_top_confirmed() const NOEXCEPT
     return sub1(store_.confirmed.count());
 }
 
-// ununsed
 TEMPLATE
 size_t CLASS::get_top_associated() const NOEXCEPT
 {
     return get_top_associated_from(get_fork());
 }
 
-// ununsed
 TEMPLATE
 size_t CLASS::get_top_associated_from(size_t height) const NOEXCEPT
 {
@@ -131,14 +129,12 @@ associations CLASS::get_unassociated_above(size_t height,
     return out;
 }
 
-// ununsed
 TEMPLATE
 size_t CLASS::get_unassociated_count() const NOEXCEPT
 {
     return get_unassociated_count_above(get_fork());
 }
 
-// ununsed
 TEMPLATE
 size_t CLASS::get_unassociated_count_above(size_t height) const NOEXCEPT
 {

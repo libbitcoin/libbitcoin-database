@@ -59,7 +59,6 @@ code CLASS::get_unconfirmed_unspent(const stopper& cancel, unspent_outputs& out,
         });
 }
 
-// ununsed
 // Only confirmed outputs that are not spent by a confirmed tx.
 TEMPLATE
 code CLASS::get_confirmed_unspent(const stopper& cancel, unspent_outputs& out,

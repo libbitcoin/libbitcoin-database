@@ -28,7 +28,6 @@ namespace database {
 // block/tx/output value, spend, fee
 // ----------------------------------------------------------------------------
 
-// unused
 TEMPLATE
 bool CLASS::get_value(uint64_t& out, const output_link& link) const NOEXCEPT
 {

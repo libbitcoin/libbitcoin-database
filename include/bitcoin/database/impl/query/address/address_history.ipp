@@ -63,7 +63,6 @@ code CLASS::get_unconfirmed_history(const stopper& cancel, histories& out,
     return error::success;
 }
 
-// ununsed
 TEMPLATE
 code CLASS::get_confirmed_history(const stopper& cancel, height_link& cursor,
     histories& out, const hash_digest& key, size_t limit,
