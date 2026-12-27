@@ -62,7 +62,6 @@ hashes CLASS::get_confirmed_hashes(const heights& heights) const NOEXCEPT
     return out;
 }
 
-// unused
 TEMPLATE
 hashes CLASS::get_confirmed_hashes(size_t first, size_t count) const NOEXCEPT
 {
