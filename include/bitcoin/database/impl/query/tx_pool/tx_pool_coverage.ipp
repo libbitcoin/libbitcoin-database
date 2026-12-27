@@ -321,6 +321,92 @@ code CLASS::get_pool_coverage(bool& out, const pool_graph& graph,
 }
 
 TEMPLATE
+code CLASS::get_pool_change(bool& out, pool_change& change,
+    const pool_kept& kept, const pool_graph& graph,
+    const std::vector<size_t>& measured, uint64_t rate,
+    const pool_totals& limit) const NOEXCEPT
+{
+    using namespace system;
+    using algorithm = system::pool::algorithm;
+    using link_t = algorithm::link_t;
+    constexpr auto none = algorithm::none;
+    out = false;
+    change = {};
+
+    // A point of the candidates spent by a confirmed tx cannot be confirmed.
+    for (const auto at: measured)
+        if (graph.conflicted.at(at))
+            return error::success;
+
+    pool_guards guards{};
+    auto g = graph.graph;
+    if (!get_pool_columns(g.table, guards))
+        return error::integrity;
+
+    const auto rows = possible_narrow_cast<link_t>(g.table.cells.size());
+    const auto inputs = possible_narrow_cast<link_t>(g.table.rows.size());
+
+    std::vector<link_t> candidates{};
+    candidates.reserve(measured.size());
+    for (const auto at: measured)
+        candidates.push_back(graph.candidates.at(at));
+
+    const std::unordered_set<link_t> arriving(candidates.begin(),
+        candidates.end());
+
+    const auto absent = [&](link_t parent) NOEXCEPT
+    {
+        if (parent < rows)
+            return algorithm::is_absent(algorithm::from_column(
+                g.table.cells[parent]));
+
+        return !arriving.contains(parent) &&
+            (parent >= kept.templates.size() ||
+                kept.templates[parent] == algorithm::unpooled);
+    };
+
+    // A candidate with an absent parent cannot be confirmed.
+    for (const auto candidate: candidates)
+    {
+        const auto offset = candidate - rows;
+        const auto slice = algorithm::from_column(graph.edges.at(offset));
+        for (auto at = slice.first; at < slice.first + slice.count; ++at)
+        {
+            const auto input = at - inputs;
+            const auto parent = algorithm::from_column(graph.rows.at(input));
+            if (parent != none && absent(parent))
+                return error::success;
+        }
+    }
+
+    for (auto& cell: g.extra.cells)
+        cell = algorithm::to_column(algorithm::absent);
+
+    out = algorithm::decide(change, kept, g, candidates, rate, limit,
+        store_.bytes_per_sigop());
+
+    return error::success;
+}
+
+TEMPLATE
+bool CLASS::get_pool_kept(size_t& out, pool_kept& kept, uint64_t rate,
+    const pool_totals& limit) const NOEXCEPT
+{
+    using algorithm = system::pool::algorithm;
+    out = zero;
+    if (!store_.pool.enabled())
+        return true;
+
+    pool_guards guards{};
+    algorithm::graph_t g{};
+    if (!get_pool_columns(g.table, guards))
+        return false;
+
+    out = algorithm::renew(kept, g, rate, limit, store_.bytes_per_sigop());
+    return true;
+}
+
+TEMPLATE
 bool CLASS::get_pool_relay(pooled_rows& out, std::vector<uint64_t>& lacking,
     uint64_t& covered, const tx_links& links, uint64_t slots,
     const std::span<const uint64_t>& marks,

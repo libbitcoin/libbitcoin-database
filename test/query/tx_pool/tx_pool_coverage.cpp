@@ -33,6 +33,7 @@ using test::genesis_coinbase;
 using test::archive_confirm;
 using test::pool_populated;
 using test::pool_candidate;
+using algorithm = system::pool::algorithm;
 
 static transaction to_spend_at(const system::hash_digest& hash, uint32_t index,
     uint64_t value) NOEXCEPT
@@ -444,6 +445,255 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_coverage__measured_sibling__other_abse
     BC_REQUIRE(!above_rate);
     BC_REQUIRE_EQUAL(unpaid_ec, error::success);
     BC_REQUIRE(!unpaid);
+}
+
+// get_pool_change
+// ----------------------------------------------------------------------------
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_change__no_conflict__rate_bound)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+
+    // Genesis coinbase is 5,000,000,000 satoshis, so the fee is 1,000.
+    const auto tx = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto rate = 1'000'000_u64 / tx.virtual_size();
+    transaction_cptrs txs{};
+    const auto populated = pool_candidate(txs, query, tx);
+    database::pool_graph graph{};
+    const context ctx{ bip113, 8, 9 };
+    const auto built = query.pool.get_pool_candidate(graph, *txs.front(), ctx);
+    bool at_rate{}, above_rate{};
+    const algorithm::kept_t kept{};
+    algorithm::change_t change{}, unchanged{};
+    const auto at_rate_ec = query.pool.get_pool_change(at_rate, change, kept, graph, { 0 }, rate, block_limit);
+    const auto above_rate_ec = query.pool.get_pool_change(above_rate, unchanged, kept, graph, { 0 }, add1(rate), block_limit);
+
+    BC_REQUIRE(populated);
+    BC_REQUIRE(built);
+    BC_REQUIRE_EQUAL(at_rate_ec, error::success);
+    BC_REQUIRE(at_rate);
+    BC_REQUIRE_EQUAL(change.rows.size(), one);
+    BC_REQUIRE_EQUAL(change.rows.front(), graph.candidates.front());
+    BC_REQUIRE(change.templates.front() > algorithm::left_out);
+    BC_REQUIRE_EQUAL(above_rate_ec, error::success);
+    BC_REQUIRE(!above_rate);
+    BC_REQUIRE(unchanged.rows.empty());
+}
+
+// Kept fee of 1,000 pays for the rival whole, which is then in no template.
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_change__lower_fee_conflict_of_kept__paid_whole_by_surplus)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto tx = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto pooled = pool_populated(query, tx);
+    transaction_cptrs txs{};
+    const auto rival = to_spend(genesis_coinbase(), 4'999'999'500);
+    const auto populated = pool_candidate(txs, query, rival);
+    database::pool_graph graph{};
+    const context ctx{ bip113, 8, 9 };
+    const auto built = query.pool.get_pool_candidate(graph, *txs.front(), ctx);
+    const auto rate = 1'000'000_u64 / (tx.virtual_size() + rival.virtual_size());
+    size_t lacking{};
+    algorithm::kept_t kept{};
+    const auto renewed = query.pool.get_pool_kept(lacking, kept, add1(rate), block_limit);
+    bool at_rate{}, above_rate{};
+    algorithm::change_t change{}, unchanged{};
+    const auto at_rate_ec = query.pool.get_pool_change(at_rate, change, kept, graph, { 0 }, rate, block_limit);
+    const auto above_rate_ec = query.pool.get_pool_change(above_rate, unchanged, kept, graph, { 0 }, add1(rate), block_limit);
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(populated);
+    BC_REQUIRE(built);
+    BC_REQUIRE(renewed);
+    BC_REQUIRE_EQUAL(lacking, zero);
+    BC_REQUIRE_EQUAL(at_rate_ec, error::success);
+    BC_REQUIRE(at_rate);
+    BC_REQUIRE_EQUAL(change.rows.size(), two);
+    BC_REQUIRE_EQUAL(change.rows.back(), graph.candidates.front());
+    BC_REQUIRE_EQUAL(change.templates.back(), algorithm::left_out);
+    BC_REQUIRE_EQUAL(change.payments.back().front().payer, 0u);
+    BC_REQUIRE_EQUAL(above_rate_ec, error::success);
+    BC_REQUIRE(!above_rate);
+}
+
+// The rival is asked of rows kept, and the pooled tx is not kept.
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_change__conflict_of_pooled_not_kept__covered_alone)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto tx = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto pooled = pool_populated(query, tx);
+    transaction_cptrs txs{};
+    const auto rival = to_spend(genesis_coinbase(), 4'999'999'500);
+    const auto populated = pool_candidate(txs, query, rival);
+    database::pool_graph graph{};
+    const context ctx{ bip113, 8, 9 };
+    const auto built = query.pool.get_pool_candidate(graph, *txs.front(), ctx);
+    const auto rate = 500'000_u64 / rival.virtual_size();
+    bool covered{};
+    const algorithm::kept_t kept{};
+    algorithm::change_t change{};
+    const auto ec = query.pool.get_pool_change(covered, change, kept, graph, { 0 }, rate, block_limit);
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(populated);
+    BC_REQUIRE(built);
+    BC_REQUIRE_EQUAL(ec, error::success);
+    BC_REQUIRE(covered);
+    BC_REQUIRE_EQUAL(change.rows.size(), one);
+    BC_REQUIRE(change.templates.front() > algorithm::left_out);
+}
+
+// A pooled parent of no fee that is not kept arrives with the child.
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_change__child_of_pooled_not_kept__parent_paid_by_child)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = to_spend(genesis_coinbase(), 5'000'000'000);
+    const auto child = to_spend(parent.hash(false), 4'999'998'000);
+    const auto pooled = pool_populated(query, parent);
+    transaction_cptrs txs{};
+    const auto populated = pool_candidate(txs, query, child);
+    database::pool_graph graph{};
+    const context ctx{ bip113, 8, 9 };
+    const auto built = query.pool.get_pool_candidate(graph, *txs.front(), ctx);
+    const auto rate = 2'000'000_u64 / (parent.virtual_size() + child.virtual_size());
+    bool at_rate{}, above_rate{};
+    const algorithm::kept_t kept{};
+    algorithm::change_t change{}, unchanged{};
+    const auto at_rate_ec = query.pool.get_pool_change(at_rate, change, kept, graph, { 0 }, rate, block_limit);
+    const auto above_rate_ec = query.pool.get_pool_change(above_rate, unchanged, kept, graph, { 0 }, add1(rate), block_limit);
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(populated);
+    BC_REQUIRE(built);
+    BC_REQUIRE_EQUAL(at_rate_ec, error::success);
+    BC_REQUIRE(at_rate);
+    BC_REQUIRE_EQUAL(change.rows.size(), two);
+    BC_REQUIRE_EQUAL(change.rows.front(), 0u);
+    BC_REQUIRE_EQUAL(change.templates.front(), change.templates.back());
+    BC_REQUIRE_EQUAL(change.payments.front().front().payer, graph.candidates.front());
+    BC_REQUIRE_EQUAL(above_rate_ec, error::success);
+    BC_REQUIRE(!above_rate);
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_change__confirmed_spender__not_covered)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto spender = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto confirmed = !archive_confirm(query, spender).is_terminal();
+    transaction_cptrs txs{};
+    const auto populated = pool_candidate(txs, query, to_spend(genesis_coinbase(), 4'999'999'500));
+    database::pool_graph graph{};
+    const context ctx{ bip113, 8, 9 };
+    const auto built = query.pool.get_pool_candidate(graph, *txs.front(), ctx);
+    bool covered{};
+    const algorithm::kept_t kept{};
+    algorithm::change_t change{};
+    const auto ec = query.pool.get_pool_change(covered, change, kept, graph, { 0 }, 0, block_limit);
+
+    BC_REQUIRE(confirmed);
+    BC_REQUIRE(populated);
+    BC_REQUIRE(built);
+    BC_REQUIRE_EQUAL(ec, error::success);
+    BC_REQUIRE(!covered);
+}
+
+// get_pool_kept
+// ----------------------------------------------------------------------------
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_kept__pooled__kept_at_rate_only)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto tx = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto rate = 1'000'000_u64 / tx.virtual_size();
+    const auto pooled = pool_populated(query, tx);
+    size_t lacking{}, lacking_above{};
+    algorithm::kept_t kept{}, above{};
+    const auto renewed = query.pool.get_pool_kept(lacking, kept, rate, block_limit);
+    const auto renewed_above = query.pool.get_pool_kept(lacking_above, above, add1(rate), block_limit);
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(renewed);
+    BC_REQUIRE_EQUAL(lacking, zero);
+    BC_REQUIRE(kept.templates.front() > algorithm::left_out);
+    BC_REQUIRE(renewed_above);
+    BC_REQUIRE_EQUAL(lacking_above, one);
+    BC_REQUIRE(above.templates.empty());
+}
+
+// The child of no fee is paid by the parent, and by none once it confirms.
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_kept__payer_confirmed__row_paid_not_kept)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = to_spend(genesis_coinbase(), 4'999'998'000);
+    const auto child = to_spend(parent.hash(false), 4'999'998'000);
+    const auto pooled = pool_populated(query, parent) && pool_populated(query, child);
+    const auto rate = 2'000'000_u64 / (parent.virtual_size() + child.virtual_size());
+    size_t before{}, after{};
+    algorithm::kept_t kept{};
+    const auto renewed_before = query.pool.get_pool_kept(before, kept, rate, block_limit);
+    const auto paid = kept.payments.size();
+    const auto confirmed = !archive_confirm(query, parent).is_terminal();
+    const auto renewed_after = query.pool.get_pool_kept(after, kept, rate, block_limit);
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(renewed_before);
+    BC_REQUIRE_EQUAL(before, zero);
+    BC_REQUIRE_EQUAL(paid, one);
+    BC_REQUIRE(confirmed);
+    BC_REQUIRE(renewed_after);
+    BC_REQUIRE_EQUAL(after, one);
+    BC_REQUIRE_EQUAL(kept.templates.at(0), algorithm::unpooled);
+    BC_REQUIRE_EQUAL(kept.templates.at(1), algorithm::unpooled);
+    BC_REQUIRE(kept.payments.empty());
 }
 
 // get_pool_relay

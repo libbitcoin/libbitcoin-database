@@ -46,6 +46,8 @@ public:
     using short_id = system::chain::short_id::integer;
     using pool_columns = system::pool::algorithm::columns_t;
     using pool_totals = system::pool::algorithm::totals_t;
+    using pool_kept = system::pool::algorithm::kept_t;
+    using pool_change = system::pool::algorithm::change_t;
     using pool_projection = system::pool::algorithm::projection_t;
     using pool_resolution = system::pool::algorithm::resolution_t;
     using pool_arrivals = std::vector<system::pool::algorithm::takes_t>;
@@ -225,6 +227,17 @@ public:
     /// First component of measured candidates that is over a limit.
     bool get_pool_limit(pool_limit& out, const pool_graph& graph,
         const std::vector<size_t>& measured,
+        const pool_totals& limit) const NOEXCEPT;
+
+    /// Change by which measured candidates are pooled with rows kept, true
+    /// if covered at rate.
+    code get_pool_change(bool& out, pool_change& change, const pool_kept& kept,
+        const pool_graph& graph, const std::vector<size_t>& measured,
+        uint64_t rate, const pool_totals& limit) const NOEXCEPT;
+
+    /// Kept of confirmable rows only, each one not kept asked at rate in row
+    /// order (count of those left not kept).
+    bool get_pool_kept(size_t& out, pool_kept& kept, uint64_t rate,
         const pool_totals& limit) const NOEXCEPT;
 
     bool set_pooled(const tx_link& link, const transaction& tx,
