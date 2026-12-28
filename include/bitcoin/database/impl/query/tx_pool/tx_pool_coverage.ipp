@@ -26,35 +26,6 @@
 namespace libbitcoin {
 namespace database {
 
-TEMPLATE
-code CLASS::get_pool_coverage(bool& out,
-    const system::chain::transaction_cptrs& txs,
-    const std::vector<bool>& stored, const context& ctx, uint64_t rate,
-    const pool_totals& limit) const NOEXCEPT
-{
-    out = false;
-    if (!store_.pool.enabled())
-    {
-        out = true;
-        return error::success;
-    }
-
-    pool_graph graph{};
-    std::vector<size_t> measured{};
-    for (size_t index{}; index < txs.size(); ++index)
-    {
-        if (stored.at(index))
-            continue;
-
-        if (!get_pool_candidate(graph, *txs.at(index), ctx))
-            return error::integrity;
-
-        measured.push_back(sub1(graph.candidates.size()));
-    }
-
-    return get_pool_coverage(out, graph, {}, measured, rate, limit);
-}
-
 // Candidates are rows and inputs numbered from table counts. Parent among
 // candidates is found by hash, pooled parent by link, and any other parent is
 // none. Input joins ring of a pooled spender of its point by a bridge from that
@@ -238,86 +209,30 @@ code CLASS::get_pool_related(std::vector<size_t>& out,
 }
 
 TEMPLATE
-code CLASS::get_pool_coverage(bool& out, const pool_graph& graph,
-    const std::vector<size_t>& given, const std::vector<size_t>& measured,
-    uint64_t rate, const pool_totals& limit) const NOEXCEPT
+bool CLASS::get_pool_lack(pool_lack& lack, std::vector<size_t>& out,
+    const pool_graph& graph, uint64_t rate) const NOEXCEPT
 {
-    using namespace system;
     using algorithm = system::pool::algorithm;
-    using link_t = algorithm::link_t;
-    using views_t = algorithm::views_t;
     constexpr auto none = algorithm::none;
-    out = false;
+    out.clear();
+    if (graph.candidates.empty() || graph.conflicted.back())
+        return false;
 
-    // A point of the candidates spent by a confirmed tx cannot be confirmed.
-    for (const auto at: measured)
-        if (graph.conflicted.at(at))
-            return error::success;
-
-    pool_guards guards{};
-    auto g = graph.graph;
-    if (!get_pool_columns(g.table, guards))
-        return error::integrity;
-
-    const auto rows = possible_narrow_cast<link_t>(g.table.cells.size());
-    const auto inputs = possible_narrow_cast<link_t>(g.table.rows.size());
-
-    std::vector<link_t> present{};
-    std::vector<link_t> candidates{};
-    present.reserve(given.size() + measured.size());
-    candidates.reserve(measured.size());
-    for (const auto at: given)
-        present.push_back(graph.candidates.at(at));
-
-    for (const auto at: measured)
+    const auto slice = algorithm::from_column(graph.edges.back());
+    for (auto at = slice.first; at < slice.first + slice.count; ++at)
     {
-        present.push_back(graph.candidates.at(at));
-        candidates.push_back(graph.candidates.at(at));
+        const auto input = at - graph.table_inputs;
+        const auto parent = algorithm::from_column(graph.rows.at(input));
+        if (algorithm::from_column(graph.rivals.at(input)) != none ||
+            (parent != none && parent < graph.table_rows))
+            return false;
+
+        if (parent != none)
+            out.push_back(parent - graph.table_rows);
     }
 
-    // A candidate with an absent parent cannot be confirmed.
-    for (const auto candidate: candidates)
-    {
-        const auto offset = candidate - rows;
-        const auto slice = algorithm::from_column(graph.edges.at(offset));
-        for (auto at = slice.first; at < slice.first + slice.count; ++at)
-        {
-            const auto input = at - inputs;
-            const auto parent = algorithm::from_column(graph.rows.at(input));
-            if (parent == none || parent >= rows)
-                continue;
-
-            const auto cell = algorithm::from_column(g.table.cells[parent]);
-            if (algorithm::is_absent(cell))
-                return error::success;
-        }
-    }
-
-    for (auto& cell: g.extra.cells)
-        cell = algorithm::to_column(algorithm::absent);
-
-    algorithm::initialize(g, present);
-
-    // Our pool is one view, holding every row but the measured candidates.
-    constexpr views_t ours{ one };
-    const std::array<uint64_t, one> rates{ rate };
-    const std::unordered_set<link_t> lacked(candidates.begin(),
-        candidates.end());
-
-    const algorithm::pools_t pools{ ours, rates, limit,
-        store_.bytes_per_sigop(), store_.maximum_outcomes() };
-
-    const auto coverage = algorithm::coverage(g, candidates, pools,
-        [&](link_t row) NOEXCEPT
-        {
-            return lacked.contains(row) ? views_t{} : ours;
-        });
-
-    if (is_nonzero(coverage.limited))
-        return error::pool_limit;
-
-    out = is_nonzero(coverage.covered);
-    return error::success;
+    return algorithm::lacks(lack, algorithm::from_column(graph.totals.back()),
+        rate, store_.bytes_per_sigop());
 }
 
 TEMPLATE
@@ -407,19 +322,42 @@ bool CLASS::get_pool_kept(size_t& out, pool_kept& kept, uint64_t rate,
 }
 
 TEMPLATE
-bool CLASS::get_pool_relay(pooled_rows& out, std::vector<uint64_t>& lacking,
-    uint64_t& covered, const tx_links& links, uint64_t slots,
-    const std::span<const uint64_t>& marks,
+bool CLASS::get_pool_kept(size_t& out, pool_kept& kept,
+    const std::span<const uint64_t>& marks, uint64_t slots, uint64_t rate,
+    const pool_totals& limit) const NOEXCEPT
+{
+    using namespace system;
+    using algorithm = system::pool::algorithm;
+    out = zero;
+    if (!store_.pool.enabled())
+        return true;
+
+    pool_guards guards{};
+    algorithm::graph_t g{};
+    if (!get_pool_columns(g.table, guards))
+        return false;
+
+    out = algorithm::renew(kept, g, rate, limit, store_.bytes_per_sigop(),
+        [&](algorithm::link_t row) NOEXCEPT
+        {
+            return row < marks.size() &&
+                is_nonzero(bit_and(marks[row], slots));
+        });
+
+    return true;
+}
+
+TEMPLATE
+bool CLASS::get_pool_relay(pooled_rows& out, std::vector<uint64_t>& taking,
+    const std::span<pool_kept>& kept, const tx_links& links, uint64_t slots,
     const std::span<const uint64_t>& rates,
     const pool_totals& limit) const NOEXCEPT
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
     using link_t = algorithm::link_t;
-    using views_t = algorithm::views_t;
     out.clear();
-    lacking.clear();
-    covered = {};
+    taking.clear();
     if (!store_.pool.enabled())
         return true;
 
@@ -439,89 +377,64 @@ bool CLASS::get_pool_relay(pooled_rows& out, std::vector<uint64_t>& lacking,
         rows.push_back(possible_narrow_cast<link_t>(fk.value));
     }
 
-    const algorithm::pools_t pools{ slots, rates, limit,
-        store_.bytes_per_sigop(), store_.maximum_outcomes() };
+    // Rows a decision changes include rows kept before it.
+    std::vector<std::pair<link_t, uint64_t>> taken{};
+    algorithm::change_t change{};
 
-    const auto coverage = algorithm::coverage(g, rows, pools,
-        [&](link_t row) NOEXCEPT
-        {
-            return row < marks.size() ? marks[row] : views_t{};
-        });
+    // Refusals are carried where rows ascend.
+    algorithm::refusals_t refusals{};
+    if (std::is_sorted(rows.begin(), rows.end()))
+        refusals.resize(rows.size());
 
-    std::vector<std::pair<link_t, views_t>> lacked{};
-    lacked.reserve(coverage.ancestry.size());
-    for (size_t at{}; at < coverage.ancestry.size(); ++at)
-        if (is_nonzero(coverage.lacks.at(at)))
-            lacked.emplace_back(coverage.ancestry.at(at),
-                coverage.lacks.at(at));
-
-    covered = coverage.covered;
-    std::sort(lacked.begin(), lacked.end());
-    out.reserve(lacked.size());
-    lacking.reserve(lacked.size());
-    for (const auto& [row, lack]: lacked)
+    for (auto left = slots; is_nonzero(left);)
     {
-        const tx_link tx{ store_.pool.get_key(guards.pool, pool_link{ row }) };
-        lacking.push_back(lack);
-        const auto totals = algorithm::from_column(g.table.totals[row]);
-        out.push_back({ row, tx.value, totals });
-    }
-
-    return true;
-}
-
-TEMPLATE
-bool CLASS::get_pool_limit(pool_limit& out, const pool_graph& graph,
-    const std::vector<size_t>& measured,
-    const pool_totals& limit) const NOEXCEPT
-{
-    using namespace system;
-    using algorithm = system::pool::algorithm;
-    using check = pool_limit::check;
-    out = {};
-
-    {
-        pool_guards guards{};
-        auto g = graph.graph;
-        if (!get_pool_columns(g.table, guards))
-            return false;
-
-        for (const auto at: measured)
+        const auto slot = right_zeros(left);
+        const auto word = bit_right<uint64_t>(slot);
+        left = bit_xor(left, word);
+        auto& held = kept[slot];
+        const auto pooled = [&](link_t row) NOEXCEPT
         {
-            pool_totals sum{};
-            algorithm::component_t component{};
-            auto failed = check::none;
-            if (!algorithm::collect(component, g, graph.candidates.at(at)))
-                failed = check::collect;
-            else if (!algorithm::relate(component, g))
-                failed = check::relate;
-            else if (is_nonzero(component.contests) &&
-                !algorithm::ancestry(sum, g, component, limit))
-                failed = check::ancestry;
-            else if (is_zero(store_.maximum_outcomes()))
-                failed = check::outcomes;
+            return row < held.templates.size() &&
+                held.templates[row] != algorithm::unpooled;
+        };
 
-            if (failed == check::none)
+        for (size_t index{}; index < rows.size(); ++index)
+        {
+            const auto row = rows[index];
+            const auto cell = algorithm::from_column(g.table.cells[row]);
+            if (!algorithm::is_present(cell) || pooled(row))
                 continue;
 
-            const auto related = failed == check::ancestry ||
-                failed == check::outcomes;
+            if (!algorithm::decide(change, refusals, held, g, rows, index,
+                rates[slot], limit, store_.bytes_per_sigop()))
+                continue;
 
-            out.failed = failed;
-            out.candidate = at;
-            out.outcomes = related ? algorithm::outcomes(component) : zero;
-            out.sum = sum;
-            out.component = component;
-            break;
+            for (const auto changed: change.rows)
+                if (!pooled(changed))
+                    taken.emplace_back(changed, word);
+
+            algorithm::commit(held, change);
         }
+
+        std::fill(refusals.begin(), refusals.end(),
+            algorithm::refusal_t{});
     }
 
-    out.wtxids.reserve(out.component.count);
-    for (size_t at{}; at < out.component.count; ++at)
+    std::sort(taken.begin(), taken.end());
+    out.reserve(taken.size());
+    taking.reserve(taken.size());
+    for (const auto& [row, word]: taken)
     {
-        const auto row = out.component.rows.at(at);
-        out.wtxids.push_back(row < graph.table_rows ?
-            get_pooled_wtxid_(pool_link{ row }) : hash_digest{});
+        if (!out.empty() && out.back().link == row)
+        {
+            taking.back() = bit_or(taking.back(), word);
+            continue;
+        }
+
+        const tx_link tx{ store_.pool.get_key(guards.pool, pool_link{ row }) };
+        const auto totals = algorithm::from_column(g.table.totals[row]);
+        out.push_back({ row, tx.value, totals });
+        taking.push_back(word);
     }
 
     return true;

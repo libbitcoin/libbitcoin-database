@@ -233,26 +233,6 @@ struct pool_graph
     std::vector<bool> conflicted{};
 };
 
-/// Component over a limit, with wtxid of each pooled member.
-struct pool_limit
-{
-    enum class check : uint8_t
-    {
-        none,
-        collect,
-        relate,
-        ancestry,
-        outcomes
-    };
-
-    check failed{};
-    size_t candidate{};
-    size_t outcomes{};
-    system::pool::algorithm::totals_t sum{};
-    system::pool::algorithm::component_t component{};
-    system::hashes wtxids{};
-};
-
 } // namespace database
 } // namespace libbitcoin
 
