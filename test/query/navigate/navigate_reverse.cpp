@@ -25,6 +25,18 @@ BC_FIXTURE_TEST_SUITE(query_navigate_tests, test::directory_setup_fixture)
 const auto& address0 = test::block1a_address0;
 const auto& address1 = test::block1a_address1;
 
+// Links repeated in order, count times.
+template <typename Links>
+static Links repeat(const Links& links, size_t count) NOEXCEPT
+{
+    Links out{};
+    out.reserve(count * links.size());
+    for (size_t index{}; index < count; ++index)
+        out.insert(out.end(), links.cbegin(), links.cend());
+
+    return out;
+}
+
 // to_parent
 
 BC_AUTO_TEST_CASE(query_navigate__to_parent__always__expected)
@@ -172,6 +184,31 @@ BC_AUTO_TEST_CASE(query_navigate__to_touched_txs3__parents__expected)
     BC_REQUIRE_EQUAL(out.at(7), 4u);
     BC_REQUIRE_EQUAL(out.at(8), 5u);
     BC_REQUIRE_EQUAL(out.at(9), 6u);
+}
+
+BC_AUTO_TEST_CASE(query_navigate__to_touched_txs3__turbo_ranges__same)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(setup_three_block_unconfirmed_address_store(query));
+
+    output_links links{};
+    tx_links parents{};
+    outs_link cursor{};
+    const std::atomic_bool cancel{};
+    BC_REQUIRE(!query.to_address_outputs(cancel, cursor, links, parents, address0, max_size_t));
+
+    tx_links out{};
+    tx_links turbo{};
+    const auto many_links = repeat(links, 20);
+    const auto many_parents = repeat(parents, 20);
+    BC_REQUIRE(!query.to_touched_txs(cancel, out, many_links, many_parents, false));
+    BC_REQUIRE(!query.to_touched_txs(cancel, turbo, many_links, many_parents, true));
+    BC_REQUIRE_EQUAL(out.size(), 200u);
+    BC_REQUIRE_EQUAL(turbo, out);
 }
 
 // to_address_outputs

@@ -102,20 +102,22 @@ code CLASS::to_touched_txs(const stopper& cancel, tx_links& out,
     bool turbo) const NOEXCEPT
 {
     BC_ASSERT(outputs.size() == parents.size());
-    const auto policy = poolstl::execution::par_if(turbo, parallel_floor);
+    using namespace system;
     stopper fail{};
 
     // Each output resolves to its parent tx followed by its spending txs.
-    std::vector<tx_links> touched(outputs.size());
-    std::transform(policy, outputs.cbegin(), outputs.cend(), parents.cbegin(),
-        touched.begin(), [this, &cancel, &fail](const output_link& output,
-            const tx_link& parent) NOEXCEPT
+    // Orders are reversed due to expected tx_links reversal, for faster sort.
+    const auto push = [&](tx_links& txs, size_t first, size_t last) NOEXCEPT
+    {
+        for (auto index = last; index > first; --index)
         {
-            tx_links txs{};
             if (cancel || fail)
-                return txs;
+                return;
 
+            const tx_link parent{ parents.at(sub1(index)) };
+            const output_link output{ outputs.at(sub1(index)) };
             txs.push_back(parent);
+
             const auto spenders = to_output_spenders(parent, output);
             for (const auto& input: std::views::reverse(spenders))
             {
@@ -123,14 +125,39 @@ code CLASS::to_touched_txs(const stopper& cancel, tx_links& out,
                 if (tx.is_terminal())
                 {
                     fail = true;
-                    return txs;
+                    return;
                 }
 
                 txs.push_back(tx);
             }
+        }
+    };
 
-            return txs;
-        });
+    out.clear();
+    out.reserve(two * outputs.size());
+
+    // Outputs of two ranges or fewer are resolved without tasks.
+    const auto ranges = ceilinged_divide(outputs.size(), parallel_floor);
+    const auto parallel = turbo && ranges > two;
+    std::vector<tx_links> touched(parallel ? ranges : zero);
+    if (parallel)
+    {
+        std::vector<size_t> starts(ranges);
+        std::iota(starts.begin(), starts.end(), zero);
+        std::for_each(poolstl::execution::par, starts.cbegin(), starts.cend(),
+            [&](size_t range) NOEXCEPT
+            {
+                const auto first = range * parallel_floor;
+                const auto last = std::min(outputs.size(),
+                    first + parallel_floor);
+
+                push(touched.at(range), first, last);
+            });
+    }
+    else
+    {
+        push(out, zero, outputs.size());
+    }
 
     if (fail)
         return error::integrity;
@@ -138,9 +165,6 @@ code CLASS::to_touched_txs(const stopper& cancel, tx_links& out,
     if (cancel)
         return error::query_canceled;
 
-    // Orders are reversed due to expected tx_links reversal, for faster sort.
-    out.clear();
-    out.reserve(two * outputs.size());
     for (const auto& txs: std::views::reverse(touched))
         out.insert(out.end(), txs.begin(), txs.end());
 
