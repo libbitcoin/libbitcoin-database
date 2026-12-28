@@ -136,8 +136,8 @@ struct BCD_API envelope
     void set(const settings& database) NOEXCEPT;
 
     /// Assign stored values to configuration, returning names of those that
-    /// differed. Differing top checkpoint cannot be assigned to configuration
-    /// and is only returned. Filters are not assigned, but their tables are
+    /// differed. A differing top checkpoint replaces configured checkpoints at
+    /// or above its height. Filters are not assigned, but their tables are
     /// unbucketed when not provided.
     system::string_list apply(system::settings& bitcoin, settings& database,
         bool& limited, bool& witness, uint32_t& silent) const NOEXCEPT;

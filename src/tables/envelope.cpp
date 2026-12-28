@@ -641,7 +641,15 @@ string_list envelope::apply(system::settings& bitcoin, settings& database,
     assign(bitcoin.signet_challenge, signet_challenge, "signet_challenge");
 
     if (bitcoin.top_checkpoint() != top_checkpoint)
+    {
+        std::erase_if(bitcoin.checkpoints, [this](const auto& item) NOEXCEPT
+        {
+            return item.height() >= top_checkpoint.height();
+        });
+
+        bitcoin.checkpoints.push_back(top_checkpoint);
         changed.push_back("top_checkpoint");
+    }
 
     assign(database.interval_depth, interval_depth, "interval_depth");
     assign(database.header.buckets, header_buckets, "header_buckets");
