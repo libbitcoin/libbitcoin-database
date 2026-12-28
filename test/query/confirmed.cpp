@@ -415,6 +415,19 @@ BC_AUTO_TEST_CASE(query_confirmed__get_branch_tops__weak_header__top)
     BC_REQUIRE_EQUAL(query.get_branch_tops(), header_links{ 2 });
 }
 
+BC_AUTO_TEST_CASE(query_confirmed__get_branch_tops__uncommitted_row__excluded)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+    BC_REQUIRE_EQUAL(store.header.allocate(1), 1u);
+    BC_REQUIRE_EQUAL(query.header_records(), 2u);
+    BC_REQUIRE(query.get_branch_tops().empty());
+}
+
 BC_AUTO_TEST_CASE(query_confirmed__get_branch_tops__weak_branch__top_only)
 {
     settings settings{ test::database_settings() };

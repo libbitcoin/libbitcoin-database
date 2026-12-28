@@ -69,7 +69,8 @@ header_links CLASS::get_branch_tops() const NOEXCEPT
     std::vector<bool> forked(add1(top), false);
     for (size_t record{}; record < records; ++record)
     {
-        if (!get_height(height, possible_narrow_cast<link_t>(record)) ||
+        const auto link = possible_narrow_cast<link_t>(record);
+        if (!is_committed_header(link) || !get_height(height, link) ||
             height > top)
             continue;
 
@@ -83,7 +84,8 @@ header_links CLASS::get_branch_tops() const NOEXCEPT
     for (size_t record{}; record < records; ++record)
     {
         const auto link = possible_narrow_cast<link_t>(record);
-        if (get_height(height, link) && (height > top || forked.at(height)))
+        if (is_committed_header(link) && get_height(height, link) &&
+            (height > top || forked.at(height)))
             forks.insert(link);
     }
 
@@ -209,6 +211,36 @@ header_link CLASS::get_fork_(size_t& height) const NOEXCEPT
     }
 
     return link;
+}
+
+// The commit byte of a header row, null if link is not of a row.
+TEMPLATE
+std::atomic<uint8_t>* CLASS::to_header_commit(const memory& ptr,
+    const header_link& link) NOEXCEPT
+{
+    using namespace system;
+    if (!ptr || link.is_terminal())
+        return nullptr;
+
+    const auto row = possible_narrow_cast<size_t>(link.value);
+    const auto offset = row * schema::header::minrow +
+        table::header::commit_offset;
+
+    if (is_limited<ptrdiff_t>(offset) ||
+        possible_narrow_sign_cast<ptrdiff_t>(offset) >= ptr.size())
+        return nullptr;
+
+    return pointer_cast<std::atomic<uint8_t>>(ptr.offset(offset));
+}
+
+// A header row is written whole before it is committed.
+TEMPLATE
+bool CLASS::is_committed_header(const header_link& link) const NOEXCEPT
+{
+    const auto ptr = store_.header.get_memory();
+    const auto commit = to_header_commit(ptr, link);
+    return !is_null(commit) &&
+        !is_zero(commit->load(std::memory_order_acquire));
 }
 
 } // namespace database
