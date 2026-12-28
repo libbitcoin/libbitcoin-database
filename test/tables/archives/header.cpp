@@ -168,7 +168,8 @@ BC_AUTO_TEST_CASE(header__put_ref__get__expected)
         expected.compact,
         expected.parent_fk,
         expected_header,
-        expected.work
+        expected.work,
+        expected.bits
     };
     BC_REQUIRE(!instance.put_link(key, put_ref).is_terminal());
     BC_REQUIRE_EQUAL(body_store.buffer(), expected_file);

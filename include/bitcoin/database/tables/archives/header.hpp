@@ -69,6 +69,24 @@ struct header
         skip_to_work +
         schema::work;
 
+    /// Row offset of the high byte of bits, nonzero in a valid header. The
+    /// row is written with a zero byte and then committed to scans by it.
+    static constexpr size_t commit_offset =
+        schema::header::pk +
+        schema::header::sk +
+        skip_to_bits +
+        sub1(sizeof(uint32_t));
+
+    static constexpr uint32_t to_uncommitted(uint32_t bits) NOEXCEPT
+    {
+        return system::mask_left(bits, byte_bits);
+    }
+
+    static constexpr uint8_t to_commit(uint32_t bits) NOEXCEPT
+    {
+        return system::hi_word<uint8_t>(system::hi_word<uint16_t>(bits));
+    }
+
     static constexpr uint8_t to_flags(bool compact) NOEXCEPT
     {
         return system::set_right(uint8_t{}, compact_bit, compact);
@@ -149,14 +167,14 @@ struct header
     struct put_ref
       : public schema::header
     {
-        // header.previous_block_hash() ignored.
+        // header.previous_block_hash() and header.bits() ignored.
         inline bool to_data(finalizer& sink) const NOEXCEPT
         {
             context::to_data(sink, ctx);
             sink.write_little_endian<link::integer, link::size>(parent_fk);
             sink.write_little_endian<uint32_t>(header.version());
             sink.write_little_endian<uint32_t>(header.timestamp());
-            sink.write_little_endian<uint32_t>(header.bits());
+            sink.write_little_endian<uint32_t>(bits);
             sink.write_little_endian<uint32_t>(header.nonce());
             sink.write_bytes(header.merkle_root());
             write_work(sink, work);
@@ -170,6 +188,7 @@ struct header
         const link::integer parent_fk{};
         const system::chain::header& header;
         const uint256_t& work;
+        const uint32_t bits{};
     };
 
     struct record_with_sk

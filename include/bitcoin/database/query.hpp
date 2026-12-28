@@ -1395,6 +1395,9 @@ private:
 
 
     header_link get_fork_(size_t& height) const NOEXCEPT;
+    bool is_committed_header(const header_link& link) const NOEXCEPT;
+    static std::atomic<uint8_t>* to_header_commit(const memory& ptr,
+        const header_link& link) NOEXCEPT;
 
     // These are thread safe.
     mutable std::atomic<size_t> span_{};

@@ -348,25 +348,36 @@ code CLASS::set_code(header_link& out_fk, const header& header,
     const auto scope = get_transactor();
 
     // Clean single allocation failure (e.g. disk full).
-    out_fk = store_.header.put_link(key, table::header::put_ref
+    if (!store_.state.set(to_state(store_.header.count()),
+        table::state::replace{ {}, flags }))
+        return error::header_state_put;
+
+    // Clean single allocation failure (e.g. disk full).
+    out_fk = store_.header.set_link(key, table::header::put_ref
     {
         {},
         ctx,
         compact,
         parent_fk,
         header,
-        work
+        work,
+        table::header::to_uncommitted(header.bits())
     });
 
     if (out_fk.is_terminal())
         return error::header_put;
 
-    // Clean single allocation failure (e.g. disk full).
-    if (is_nonzero(flags) && !store_.state.set(to_state(out_fk),
-        table::state::merge{ {}, flags }))
-        return error::header_state_put;
+    // Commit row to scans and then to search.
+    const auto ptr = store_.header.get_memory();
+    const auto commit = to_header_commit(ptr, out_fk);
+    if (is_null(commit))
+        return error::header_put;
 
-    return error::success;
+    commit->store(table::header::to_commit(header.bits()),
+        std::memory_order_release);
+
+    return store_.header.commit(ptr, out_fk, key) ? error::success :
+        error::header_put;
     // ========================================================================
 }
 

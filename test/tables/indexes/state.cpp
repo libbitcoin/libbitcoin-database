@@ -46,6 +46,19 @@ BC_AUTO_TEST_CASE(state__set__merge__merged)
     BC_REQUIRE_EQUAL(instance.at(1), block_state::valid | block_state::confirmable);
 }
 
+BC_AUTO_TEST_CASE(state__set__replace__replaced)
+{
+    data_chunk head_file{};
+    test::chunk_storage head_store{ head_file };
+    table::state instance{ head_store };
+    BC_REQUIRE(instance.create());
+    BC_REQUIRE(instance.set(1, table::state::merge{ {}, block_state::milestoned }));
+    BC_REQUIRE(instance.set(1, table::state::replace{ {}, block_state::filtered }));
+    BC_REQUIRE_EQUAL(instance.count(), 2u);
+    BC_REQUIRE_EQUAL(instance.at(0), block_state::no_state);
+    BC_REQUIRE_EQUAL(instance.at(1), block_state::filtered);
+}
+
 BC_AUTO_TEST_CASE(state__set__merge_after_unconfirmable__retained)
 {
     data_chunk head_file{};
