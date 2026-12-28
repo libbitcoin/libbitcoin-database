@@ -269,8 +269,8 @@ bool CLASS::get_silent_matches(silent_matches& out, tx_links& unconfirmed,
     };
 
     const auto top = get_top_confirmed();
-    const auto select = !time && (start > top ||
-        std::min(stop, top) - start < selection_blocks) &&
+    const auto blocks = floored_subtract(std::min(stop, top), start);
+    const auto select = !time && blocks < selection_blocks &&
         first == get_silent_floor(start, false);
 
     if (!(select ?
