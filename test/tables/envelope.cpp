@@ -388,6 +388,50 @@ BC_AUTO_TEST_CASE(envelope__apply__differing_network__assigned)
     BC_REQUIRE(bitcoin.network == chain::selection::testnet4);
 }
 
+BC_AUTO_TEST_CASE(envelope__apply__raised_checkpoint__stored_top)
+{
+    const chain::checkpoint low{ hash_digest{ 1 }, 10 };
+    const chain::checkpoint middle{ hash_digest{ 2 }, 20 };
+    const chain::checkpoint high{ hash_digest{ 3 }, 30 };
+    system::settings bitcoin{ chain::selection::mainnet };
+    database::settings configuration{ test::database_settings() };
+    bitcoin.checkpoints = { low, middle };
+    const envelope instance{ bitcoin, configuration, true, true, true, 42 };
+
+    bitcoin.checkpoints = { low, middle, high };
+    auto limited = true;
+    auto witness = true;
+    auto silent = 42_u32;
+    const string_list expected{ "top_checkpoint" };
+    const chain::checkpoints checkpoints{ low, middle };
+    BC_REQUIRE(instance.apply(bitcoin, configuration, limited, witness, silent) == expected);
+    BC_REQUIRE(bitcoin.checkpoints == checkpoints);
+    BC_REQUIRE(bitcoin.top_checkpoint() == instance.top_checkpoint);
+    BC_REQUIRE(instance.apply(bitcoin, configuration, limited, witness, silent).empty());
+}
+
+BC_AUTO_TEST_CASE(envelope__apply__lowered_checkpoint__stored_top)
+{
+    const chain::checkpoint low{ hash_digest{ 1 }, 10 };
+    const chain::checkpoint middle{ hash_digest{ 2 }, 20 };
+    const chain::checkpoint high{ hash_digest{ 3 }, 30 };
+    system::settings bitcoin{ chain::selection::mainnet };
+    database::settings configuration{ test::database_settings() };
+    bitcoin.checkpoints = { low, high };
+    const envelope instance{ bitcoin, configuration, true, true, true, 42 };
+
+    bitcoin.checkpoints = { low, middle };
+    auto limited = true;
+    auto witness = true;
+    auto silent = 42_u32;
+    const string_list expected{ "top_checkpoint" };
+    const chain::checkpoints checkpoints{ low, middle, high };
+    BC_REQUIRE(instance.apply(bitcoin, configuration, limited, witness, silent) == expected);
+    BC_REQUIRE(bitcoin.checkpoints == checkpoints);
+    BC_REQUIRE(bitcoin.top_checkpoint() == instance.top_checkpoint);
+    BC_REQUIRE(instance.apply(bitcoin, configuration, limited, witness, silent).empty());
+}
+
 BC_AUTO_TEST_CASE(envelope__from_data__testnet4__round_trip_network)
 {
     const system::settings bitcoin{ chain::selection::testnet4 };
