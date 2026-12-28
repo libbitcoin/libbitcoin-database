@@ -348,6 +348,11 @@ code CLASS::set_code(header_link& out_fk, const header& header,
     const auto scope = get_transactor();
 
     // Clean single allocation failure (e.g. disk full).
+    if (!store_.state.set(to_state(store_.header.count()),
+        table::state::replace{ {}, flags }))
+        return error::header_state_put;
+
+    // Clean single allocation failure (e.g. disk full).
     out_fk = store_.header.put_link(key, table::header::put_ref
     {
         {},
@@ -358,15 +363,7 @@ code CLASS::set_code(header_link& out_fk, const header& header,
         work
     });
 
-    if (out_fk.is_terminal())
-        return error::header_put;
-
-    // Clean single allocation failure (e.g. disk full).
-    if (is_nonzero(flags) && !store_.state.set(to_state(out_fk),
-        table::state::merge{ {}, flags }))
-        return error::header_state_put;
-
-    return error::success;
+    return out_fk.is_terminal() ? error::header_put : error::success;
     // ========================================================================
 }
 

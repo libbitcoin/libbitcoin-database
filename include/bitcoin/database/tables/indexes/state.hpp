@@ -33,6 +33,25 @@ struct state
 {
     using value_map<schema::state>::headmap;
 
+    /// Replace the current state.
+    struct replace
+      : public schema::state
+    {
+        inline bool from_data(reader& source) NOEXCEPT
+        {
+            source.skip_byte();
+            return source;
+        }
+
+        inline bool to_data(flipper& sink) const NOEXCEPT
+        {
+            sink.write_byte(flags);
+            return sink;
+        }
+
+        value flags{};
+    };
+
     /// Merge flags into the current state.
     struct merge
       : public schema::state

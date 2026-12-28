@@ -155,6 +155,20 @@ BC_AUTO_TEST_CASE(query_chain_writer__set_link_header__is_header__expected)
     BC_CHECK_EQUAL(element1.nonce, header.nonce());
 }
 
+BC_AUTO_TEST_CASE(query_chain_writer__set_header__unreferenced_state__replaced)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+    BC_REQUIRE(store.state.set(1, table::state::merge{ {}, block_state::milestoned }));
+    BC_REQUIRE(!query.set_code(test::block1.header(), context{ 0, 1, 0 }, {}, false));
+    BC_REQUIRE_EQUAL(query.to_header(test::block1.hash()), 1u);
+    BC_REQUIRE(!query.is_milestone(1));
+}
+
 BC_AUTO_TEST_CASE(query_chain_writer__set_tx__empty__expected)
 {
     const system::chain::transaction tx{};
