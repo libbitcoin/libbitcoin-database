@@ -259,8 +259,8 @@ pool_link::integer CLASS::unretained_cells() const NOEXCEPT
 }
 
 // protected
-// Tx retained if not confirmed, every unconfirmed ancestor is pooled, and no
-// confirmed tx spends a point of it or of its unconfirmed ancestry.
+// Tx retained if not confirmed, and no confirmed tx spends a point of it or of
+// its unconfirmed ancestry, which is followed through pooled ancestors only.
 TEMPLATE
 bool CLASS::is_retained(bool& out, const tx_link& link,
     const retentions& kept) NOEXCEPT
@@ -280,16 +280,16 @@ bool CLASS::is_retained(bool& out, const tx_link& link,
         const tx_link next{ pending.back() };
         pending.pop_back();
 
-        const auto fk = pool.first(next);
-        if (fk.is_terminal())
-            return true;
-
         for (const auto& point: reader.to_points(next))
         {
             const auto prevout = reader.get_point_key(point);
             if (!reader.find_confirmed_spender(prevout).is_terminal())
                 return true;
         }
+
+        const auto fk = pool.first(next);
+        if (fk.is_terminal())
+            continue;
 
         table::pool_edge edge{};
         if (!pool.edges.get(fk, edge))

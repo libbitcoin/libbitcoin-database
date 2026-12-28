@@ -925,7 +925,7 @@ BC_AUTO_TEST_CASE(store__open__child_pooled_before_parent__retained)
     BC_REQUIRE(!instance.close(test::events));
 }
 
-BC_AUTO_TEST_CASE(store__open__child_of_unpooled_parent__dropped)
+BC_AUTO_TEST_CASE(store__open__child_of_unpooled_parent__retained)
 {
     settings configuration{ test::database_settings() };
     configuration.path = TEST_DIRECTORY;
@@ -939,6 +939,29 @@ BC_AUTO_TEST_CASE(store__open__child_of_unpooled_parent__dropped)
     const auto child = spend(parent.hash(false), 1u);
     BC_REQUIRE(query_.set(parent));
     BC_REQUIRE(pool(query_, child));
+    BC_REQUIRE(!instance.close(test::events));
+    BC_REQUIRE(!instance.open(test::events));
+    BC_REQUIRE_EQUAL(pooled(query_, child), error::success);
+    BC_REQUIRE_EQUAL(query_.spends_records(), one);
+    BC_REQUIRE_EQUAL(query_.wtxid_records(), one);
+    BC_REQUIRE(!instance.close(test::events));
+}
+
+BC_AUTO_TEST_CASE(store__open__child_of_conflicting_unpooled_parent__dropped)
+{
+    settings configuration{ test::database_settings() };
+    configuration.path = TEST_DIRECTORY;
+    store<database::mmap> instance{ configuration };
+    query<store<database::mmap>> query_{ instance };
+    BC_REQUIRE(!instance.create(test::events));
+    BC_REQUIRE(query_.initialize(test::genesis));
+    instance.set_pooling();
+
+    const auto parent = spend(genesis_coinbase(), 2u);
+    const auto child = spend(parent.hash(false), 1u);
+    BC_REQUIRE(query_.set(parent));
+    BC_REQUIRE(pool(query_, child));
+    BC_REQUIRE(confirm(query_, spend(genesis_coinbase(), 1u)));
     BC_REQUIRE(!instance.close(test::events));
     BC_REQUIRE(!instance.open(test::events));
     BC_REQUIRE_EQUAL(pooled(query_, child), error::unvalidated);
