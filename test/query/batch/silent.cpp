@@ -914,6 +914,28 @@ BC_AUTO_TEST_CASE(query_batch_silent__get_silent_matches__above_floor__confirmab
     BC_REQUIRE_EQUAL(std::get<0>(out.front()), 0u);
 }
 
+BC_AUTO_TEST_CASE(query_batch_silent__get_silent_matches__inverted_cut__confirmable_only)
+{
+    database::settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto tx = test::to_spend(test::genesis_coinbase(), 2u);
+    BC_REQUIRE(test::archive_pool(query, tx));
+    BC_REQUIRE(query.set_silent(0, simple_send()));
+    BC_REQUIRE(query.set_silent(query.to_tx(tx.hash(false)), simple_send()));
+
+    silent_matches out{};
+    const stopper cancel{};
+    BC_REQUIRE(test::get_silent_matches(query, out, cancel, get_keys(), 0, 2, 1, 0, false));
+    BC_REQUIRE_EQUAL(out.size(), 1u);
+    BC_REQUIRE_EQUAL(std::get<1>(out.front()), tx.hash(false));
+}
+
 BC_AUTO_TEST_CASE(query_batch_silent__get_silent_matches__time_cut__expected)
 {
     database::settings settings{ test::database_settings() };

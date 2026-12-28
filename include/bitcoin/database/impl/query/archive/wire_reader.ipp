@@ -379,34 +379,18 @@ bool CLASS::get_wire_block(const system::data_slab& out,
         return get_wire_block(writer, link, witness) && writer;
     }
 
+    size_t bytes{};
     const auto txs = to_transactions(link);
-    if (txs.empty())
+    if (txs.empty() || !get_block_size(bytes, link, witness))
         return false;
 
-    // Tx sizes, converted in place to offsets. Tasks read through held
-    // accessors, as task taking a held lock could wait behind a remap.
-    const auto ptrs = get_wire_accessors();
-
-    std::vector<size_t> offsets(txs.size());
-    for (size_t index{}; index < txs.size(); ++index)
-    {
-        table::transaction::get_sizes sizes{};
-        if (!store_.tx.get(ptrs.tx, txs.at(index), sizes))
-            return false;
-
-        offsets.at(index) = witness ? sizes.heavy : sizes.light;
-    }
-
-    const auto last = offsets.back();
-    const auto prefix = chain::header::serialized_size() +
-        variable_size(txs.size());
-    std::exclusive_scan(offsets.cbegin(), offsets.cend(), offsets.begin(),
-        prefix);
-
-    const auto bytes = offsets.back() + last;
     const auto scale = out.size() / bytes;
     if (is_zero(scale) || (scale * bytes != out.size()))
         return false;
+
+    // Tasks read through held accessors, as task taking a held lock could wait
+    // behind a remap.
+    const auto ptrs = get_wire_accessors();
 
     // Txs written in ranges, one task each, as each task costs a wakeup, and
     // block of two ranges or fewer is written without tasks.
@@ -418,6 +402,22 @@ bool CLASS::get_wire_block(const system::data_slab& out,
         Writer writer{ sink };
         return get_wire_block(writer, ptrs, link, txs, witness) && writer;
     }
+
+    // Tx sizes, converted in place to offsets.
+    std::vector<size_t> offsets(txs.size());
+    for (size_t index{}; index < txs.size(); ++index)
+    {
+        table::transaction::get_sizes sizes{};
+        if (!store_.tx.get(ptrs.tx, txs.at(index), sizes))
+            return false;
+
+        offsets.at(index) = witness ? sizes.heavy : sizes.light;
+    }
+
+    const auto prefix = chain::header::serialized_size() +
+        variable_size(txs.size());
+    std::exclusive_scan(offsets.cbegin(), offsets.cend(), offsets.begin(),
+        prefix);
 
     const auto region = [&](size_t offset, size_t size) NOEXCEPT
     {
