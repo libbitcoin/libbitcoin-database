@@ -74,6 +74,17 @@ struct pooled_row
 
 using pooled_rows = std::vector<pooled_row>;
 
+/// Rows pooled for a slot, as templates in the order to be sent. Each row
+/// follows its parents, and is in no template before that of a row that pays
+/// for it (unless rows so related are together over a template).
+struct pool_relay
+{
+    size_t slot{};
+    std::vector<pooled_rows> templates{};
+};
+
+using pool_relays = std::vector<pool_relay>;
+
 /// Value of an output, with its tx (terminal if confirmed) and its spenders
 /// that are not confirmed.
 struct pool_receipt
@@ -231,26 +242,6 @@ struct pool_graph
     std::unordered_map<system::chain::point, link_t> points{};
     algorithm::graph_t graph{};
     std::vector<bool> conflicted{};
-};
-
-/// Component over a limit, with wtxid of each pooled member.
-struct pool_limit
-{
-    enum class check : uint8_t
-    {
-        none,
-        collect,
-        relate,
-        ancestry,
-        outcomes
-    };
-
-    check failed{};
-    size_t candidate{};
-    size_t outcomes{};
-    system::pool::algorithm::totals_t sum{};
-    system::pool::algorithm::component_t component{};
-    system::hashes wtxids{};
 };
 
 } // namespace database

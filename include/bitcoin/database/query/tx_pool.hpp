@@ -46,7 +46,11 @@ public:
     using short_id = system::chain::short_id::integer;
     using pool_columns = system::pool::algorithm::columns_t;
     using pool_totals = system::pool::algorithm::totals_t;
+    using pool_kept = system::pool::algorithm::kept_t;
+    using pool_lack = system::pool::algorithm::lack_t;
+    using pool_change = system::pool::algorithm::change_t;
     using pool_projection = system::pool::algorithm::projection_t;
+    using pool_resolution = system::pool::algorithm::resolution_t;
     using pool_arrivals = std::vector<system::pool::algorithm::takes_t>;
 
     static_assert(is_same_type<pool_link::integer,
@@ -151,12 +155,21 @@ public:
     bool get_pool_template(pool_template& out, pool_projection& projection,
         const pool_totals& budget) const NOEXCEPT;
 
+    /// As get_pool_template, component outcomes kept until rows renumbered.
+    bool get_pool_template(pool_template& out, pool_projection& projection,
+        pool_resolution& kept, const pool_totals& budget) const NOEXCEPT;
+
     /// Witness hash, totals and parent positions of each template tx.
     bool get_template_txs(template_txs& out,
         const tx_links& links) const NOEXCEPT;
 
     /// Projection extended to count of blocks, or to exhaustion.
     bool get_pool_projection(pool_projection& projection, size_t count,
+        const pool_totals& budget) const NOEXCEPT;
+
+    /// As get_pool_projection, component outcomes kept until rows renumbered.
+    bool get_pool_projection(pool_projection& projection,
+        pool_resolution& kept, size_t count,
         const pool_totals& budget) const NOEXCEPT;
 
     /// Projection extended over rows it holds, later rows left out.
@@ -184,18 +197,12 @@ public:
     bool get_pooled_ancestry(pooled_rows& out,
         const tx_links& links) const NOEXCEPT;
 
-    /// Rows slots lack of pooled txs and confirmable ancestry, by row with
-    /// slots lacking each, and slots whose pools (marked rows) cover at rate.
-    bool get_pool_relay(pooled_rows& out, std::vector<uint64_t>& lacking,
-        uint64_t& covered, const tx_links& links, uint64_t slots,
-        const std::span<const uint64_t>& marks,
+    /// Each pooled tx not kept for a slot asked of its kept at its rate, in
+    /// order, kept changed where covered. Rows so pooled out for each slot
+    /// with any, as templates within limit.
+    bool get_pool_relay(pool_relays& out, const std::span<pool_kept>& kept,
+        const tx_links& links, uint64_t slots,
         const std::span<const uint64_t>& rates,
-        const pool_totals& limit) const NOEXCEPT;
-
-    /// True if fee the package adds to pool covers it at rate.
-    code get_pool_coverage(bool& out,
-        const system::chain::transaction_cptrs& txs,
-        const std::vector<bool>& stored, const context& ctx, uint64_t rate,
         const pool_totals& limit) const NOEXCEPT;
 
     /// Append tx to graph as a candidate (parents before children).
@@ -206,15 +213,25 @@ public:
     code get_pool_related(std::vector<size_t>& out, const pool_graph& graph,
         const pool_totals& limit) const NOEXCEPT;
 
-    /// True if fee added by measured candidates covers them at rate, given
-    /// candidates present and all others absent.
-    code get_pool_coverage(bool& out, const pool_graph& graph,
-        const std::vector<size_t>& given, const std::vector<size_t>& measured,
+    /// Candidates refused of sums are refused with last candidate, that of
+    /// no rival and parents only at positions out (lack with it).
+    bool get_pool_lack(pool_lack& lack, std::vector<size_t>& out,
+        const pool_graph& graph, uint64_t rate) const NOEXCEPT;
+
+    /// Change by which measured candidates are pooled with rows kept, true
+    /// if covered at rate.
+    code get_pool_change(bool& out, pool_change& change, const pool_kept& kept,
+        const pool_graph& graph, const std::vector<size_t>& measured,
         uint64_t rate, const pool_totals& limit) const NOEXCEPT;
 
-    /// First component of measured candidates that is over a limit.
-    bool get_pool_limit(pool_limit& out, const pool_graph& graph,
-        const std::vector<size_t>& measured,
+    /// Kept of confirmable rows only, each one not kept asked at rate in row
+    /// order (count of those left not kept).
+    bool get_pool_kept(size_t& out, pool_kept& kept, uint64_t rate,
+        const pool_totals& limit) const NOEXCEPT;
+
+    /// As get_pool_kept, of rows marked for slots only.
+    bool get_pool_kept(size_t& out, pool_kept& kept,
+        const std::span<const uint64_t>& marks, uint64_t slots, uint64_t rate,
         const pool_totals& limit) const NOEXCEPT;
 
     bool set_pooled(const tx_link& link, const transaction& tx,
@@ -261,11 +278,13 @@ public:
         const typename Store::event_handler& handler) NOEXCEPT;
 
 protected:
-    /// Outcome chosen for a component, no member if forfeited.
+    /// Outcome chosen for a component (rows lost if yielded).
     struct pool_choice
     {
         system::pool::algorithm::component_t component{};
         system::pool::algorithm::mask_t outcome{};
+        pool_links lost{};
+        bool yielded{};
     };
 
     using pool_choices = std::unordered_map<pool_link::integer, pool_choice>;
@@ -317,9 +336,9 @@ protected:
     bool get_pool_columns(pool_columns& out,
         pool_guards& guards) const NOEXCEPT;
 
-    /// A new projection, its leaves chosen at cutoff rate.
+    /// New projection, its leaves chosen at cutoff rate of outcomes kept.
     void set_pool_resolution(pool_projection& projection,
-        const pool_columns& columns) const NOEXCEPT;
+        pool_resolution& kept, const pool_columns& columns) const NOEXCEPT;
 
     /// Index of each pooled row in range (cell and children head).
     bool set_pool_rows(pool_link::integer begin,

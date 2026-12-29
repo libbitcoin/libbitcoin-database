@@ -315,7 +315,6 @@ BC_AUTO_TEST_CASE(settings__construct__default__pool_expected)
     BC_REQUIRE_EQUAL(configuration.cutoff_rate_(), 0u);
     BC_REQUIRE_EQUAL(configuration.maximum_outcomes, 1'024u);
     BC_REQUIRE_EQUAL(configuration.bytes_per_sigop, 20u);
-    BC_REQUIRE_EQUAL(configuration.maximum_chunk_depth, 25u);
     BC_REQUIRE_EQUAL(configuration.compactor_ratio, 10u);
 }
 

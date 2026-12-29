@@ -254,12 +254,6 @@ uint32_t CLASS::bytes_per_sigop() const NOEXCEPT
 }
 
 TEMPLATE
-size_t CLASS::maximum_chunk_depth() const NOEXCEPT
-{
-    return configuration_.maximum_chunk_depth;
-}
-
-TEMPLATE
 size_t CLASS::compactor_ratio() const NOEXCEPT
 {
     return configuration_.compactor_ratio;

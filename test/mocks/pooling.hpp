@@ -27,6 +27,7 @@ namespace test {
 
 using pool_totals = system::pool::algorithm::totals_t;
 using pool_projection = system::pool::algorithm::projection_t;
+using pool_resolution = system::pool::algorithm::resolution_t;
 using pool_arrivals = std::vector<system::pool::algorithm::takes_t>;
 constexpr auto bip113 = system::chain::flags::bip113_rule;
 constexpr pool_totals block_limit{ 0, 4'000'000, 80'000 };
@@ -38,6 +39,9 @@ system::chain::transaction to_spend(const system::hash_digest& hash,
 
 /// The hash of the genesis coinbase.
 const system::hash_digest& genesis_coinbase() NOEXCEPT;
+
+/// Tx of count outputs of the value spending the genesis coinbase.
+system::chain::transaction to_brood(uint32_t count, uint64_t value) NOEXCEPT;
 
 /// As to_spend, paying the value to the pay address.
 system::chain::transaction to_pay(const system::hash_digest& hash,
@@ -60,6 +64,10 @@ system::chain::block to_block(const system::chain::transaction& tx) NOEXCEPT;
 /// Populate the tx prevouts, then archive and pool it.
 bool pool_populated(query_t& query, const system::chain::transaction& tx,
     uint32_t height=8) NOEXCEPT;
+
+/// Pool tx of one output of value spending each of count outputs of hash.
+bool pool_children(query_t& query, const system::hash_digest& hash,
+    uint32_t count, uint64_t value) NOEXCEPT;
 
 /// The pool index cell of the tx.
 uint32_t pool_cell(query_t& query, store_t& store,

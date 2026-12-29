@@ -129,9 +129,6 @@ public:
     /// Virtual bytes charged per signature operation of a pooled tx.
     uint32_t bytes_per_sigop() const NOEXCEPT;
 
-    /// Maximum ancestor depth of a block template chunk.
-    size_t maximum_chunk_depth() const NOEXCEPT;
-
     /// Percentage of pool rows a compaction would drop that triggers it.
     size_t compactor_ratio() const NOEXCEPT;
 

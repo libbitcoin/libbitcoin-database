@@ -28,6 +28,14 @@ TEMPLATE
 bool CLASS::get_pool_template(pool_template& out, pool_projection& projection,
     const pool_totals& budget) const NOEXCEPT
 {
+    pool_resolution kept{};
+    return get_pool_template(out, projection, kept, budget);
+}
+
+TEMPLATE
+bool CLASS::get_pool_template(pool_template& out, pool_projection& projection,
+    pool_resolution& kept, const pool_totals& budget) const NOEXCEPT
+{
     using namespace system;
     using algorithm = system::pool::algorithm;
     using lane_t = schema::pool::witness_lane;
@@ -47,9 +55,9 @@ bool CLASS::get_pool_template(pool_template& out, pool_projection& projection,
     columns.owners = owners;
 
     pool_links rows{};
-    set_pool_resolution(projection, columns);
+    set_pool_resolution(projection, kept, columns);
     algorithm::project(rows, projection, columns, budget,
-        store_.maximum_chunk_depth(), store_.bytes_per_sigop());
+        store_.bytes_per_sigop());
 
     const std::array lanes
     {
@@ -156,7 +164,7 @@ bool CLASS::get_pool_successors(pool_templates& out,
     {
         const auto blocks = projection.blocks.size();
         algorithm::project(rows, projection, columns, budget,
-            store_.maximum_chunk_depth(), store_.bytes_per_sigop());
+            store_.bytes_per_sigop());
 
         if (projection.blocks.size() == blocks)
             continue;
@@ -184,13 +192,14 @@ bool CLASS::get_pool_successors(pool_templates& out,
 // protected
 TEMPLATE
 void CLASS::set_pool_resolution(pool_projection& projection,
-    const pool_columns& columns) const NOEXCEPT
+    pool_resolution& kept, const pool_columns& columns) const NOEXCEPT
 {
     using algorithm = system::pool::algorithm;
     projection = {};
     projection.marks.resize(columns.cells.size());
-    algorithm::resolve(projection.marks, columns, store_.maximum_outcomes(),
-        store_.cutoff_rate(), store_.bytes_per_sigop());
+    algorithm::resolve(projection.marks, kept, columns,
+        store_.maximum_outcomes(), store_.cutoff_rate(),
+        store_.bytes_per_sigop());
 }
 
 } // namespace database

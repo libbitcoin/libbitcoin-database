@@ -27,9 +27,12 @@ using namespace system::chain;
 using test::block_limit;
 using test::pool_totals;
 using test::pool_projection;
+using test::pool_resolution;
 using test::to_spend;
+using test::to_brood;
 using test::genesis_coinbase;
 using test::pool_populated;
+using test::pool_children;
 
 // get_pool_template
 // ----------------------------------------------------------------------------
@@ -114,6 +117,141 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_template__rival_outbids_chain__rival_o
     BC_REQUIRE(pooled_rival);
     BC_REQUIRE_EQUAL(out.links.size(), 1u);
     BC_REQUIRE_EQUAL(out.links[0], query.to_tx(rival.hash(false)));
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_template__kept__component_kept_and_same)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto child = to_spend(parent.hash(false), 4'999'998'000);
+    const auto rival = to_spend(genesis_coinbase(), 4'999'997'500);
+    const auto pooled = pool_populated(query, parent) && pool_populated(query, child) && pool_populated(query, rival);
+    pool_template made{};
+    pool_template out{};
+    pool_projection projection{};
+    pool_resolution kept{};
+    BC_REQUIRE(query.pool.get_pool_template(made, projection, kept, block_limit));
+    BC_REQUIRE(query.pool.get_pool_template(out, projection, kept, block_limit));
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE_EQUAL(kept.components.size(), 1u);
+    BC_REQUIRE_EQUAL(made.links.size(), 1u);
+    BC_REQUIRE_EQUAL(made.links[0], query.to_tx(rival.hash(false)));
+    BC_REQUIRE_EQUAL(out.links.size(), 1u);
+    BC_REQUIRE_EQUAL(out.links[0], query.to_tx(rival.hash(false)));
+}
+
+// Later rival of 10,000 joins the component of the rival of 2,500.
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_template__kept_component_joined__outcomes_remade)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto child = to_spend(parent.hash(false), 4'999'998'000);
+    const auto rival = to_spend(genesis_coinbase(), 4'999'997'500);
+    const auto dear = to_spend(genesis_coinbase(), 4'999'990'000);
+    const auto pooled = pool_populated(query, parent) && pool_populated(query, child) && pool_populated(query, rival);
+    pool_template out{};
+    pool_projection projection{};
+    pool_resolution kept{};
+    BC_REQUIRE(query.pool.get_pool_template(out, projection, kept, block_limit));
+    BC_REQUIRE(pool_populated(query, dear));
+    BC_REQUIRE(query.pool.get_pool_template(out, projection, kept, block_limit));
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE_EQUAL(kept.components.size(), 1u);
+    BC_REQUIRE_EQUAL(out.links.size(), 1u);
+    BC_REQUIRE_EQUAL(out.links[0], query.to_tx(dear.hash(false)));
+}
+
+// Parent (1,010) and its 70 children (1,000 each) outbid the rival (10,000).
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_template__children_over_members_outbid_rival__parent_and_children)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = to_brood(70, 71'428'557);
+    const auto rival = to_spend(genesis_coinbase(), 4'999'990'000);
+    const auto pooled = pool_populated(query, parent) && pool_populated(query, rival) && pool_children(query, parent.hash(false), 70, 71'427'557);
+    pool_template out{};
+    pool_projection projection{};
+    BC_REQUIRE(query.pool.get_pool_template(out, projection, block_limit));
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE_EQUAL(out.links.size(), 71u);
+    BC_REQUIRE_EQUAL(out.links[0], query.to_tx(parent.hash(false)));
+    BC_REQUIRE_EQUAL(out.fees, 71'010u);
+}
+
+// Rival (80,000) outbids the parent (1,010) and its 70 children (1,000 each).
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_template__rival_outbids_children_over_members__rival_only)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = to_brood(70, 71'428'557);
+    const auto rival = to_spend(genesis_coinbase(), 4'999'920'000);
+    const auto pooled = pool_populated(query, parent) && pool_populated(query, rival) && pool_children(query, parent.hash(false), 70, 71'427'557);
+    pool_template out{};
+    pool_projection projection{};
+    BC_REQUIRE(query.pool.get_pool_template(out, projection, block_limit));
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE_EQUAL(out.links.size(), 1u);
+    BC_REQUIRE_EQUAL(out.links[0], query.to_tx(rival.hash(false)));
+    BC_REQUIRE_EQUAL(out.fees, 80'000u);
+}
+
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_template__kept_over_members__component_kept_and_same)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = to_brood(70, 71'428'557);
+    const auto rival = to_spend(genesis_coinbase(), 4'999'990'000);
+    const auto pooled = pool_populated(query, parent) && pool_populated(query, rival) && pool_children(query, parent.hash(false), 70, 71'427'557);
+    pool_template made{};
+    pool_template out{};
+    pool_projection projection{};
+    pool_resolution kept{};
+    BC_REQUIRE(query.pool.get_pool_template(made, projection, kept, block_limit));
+    BC_REQUIRE(query.pool.get_pool_template(out, projection, kept, block_limit));
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE_EQUAL(kept.components.size(), 1u);
+    BC_REQUIRE_EQUAL(kept.components.begin()->second.entries.size(), 72u);
+    BC_REQUIRE_EQUAL(made.links.size(), 71u);
+    BC_REQUIRE_EQUAL(made.fees, 71'010u);
+    BC_REQUIRE_EQUAL(out.links, made.links);
+    BC_REQUIRE_EQUAL(out.fees, 71'010u);
 }
 
 // Chain outbids its rival on fee, but space it takes costs cutoff rate, at

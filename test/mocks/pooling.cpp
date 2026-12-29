@@ -27,7 +27,13 @@ using namespace system::chain;
 transaction to_spend(const hash_digest& hash, uint64_t value) NOEXCEPT
 {
     const input input{ point{ hash, 0 }, script{}, max_uint32 };
-    return { 1u, inputs{ input }, outputs{ output{ value, script{} } }, 0u };
+    return
+    {
+        1_u32,
+        inputs{ input },
+        outputs{ output{ value, script{} } },
+        0_u32
+    };
 }
 
 const hash_digest& genesis_coinbase() NOEXCEPT
@@ -36,11 +42,23 @@ const hash_digest& genesis_coinbase() NOEXCEPT
     return hash;
 }
 
+transaction to_brood(uint32_t count, uint64_t value) NOEXCEPT
+{
+    const input input{ point{ genesis_coinbase(), 0 }, script{}, max_uint32 };
+    return
+    {
+        1_u32,
+        inputs{ input },
+        outputs(count, output{ value, script{} }),
+        0_u32
+    };
+}
+
 transaction to_pay(const hash_digest& hash, uint64_t value) NOEXCEPT
 {
     const input input{ point{ hash, 0 }, script{}, max_uint32 };
     const script pay{ { { opcode::nop } } };
-    return { 1u, inputs{ input }, outputs{ output{ value, pay } }, 0u };
+    return { 1_u32, inputs{ input }, outputs{ output{ value, pay } }, 0_u32 };
 }
 
 const hash_digest& pay_address() NOEXCEPT
@@ -62,9 +80,23 @@ block to_block(const transaction& tx) NOEXCEPT
 {
     const point null_point{ null_hash, point::null_index };
     const input null{ null_point, script{}, max_uint32 };
-    const output reward{ 42u, script{} };
-    const transaction coinbase{ 1u, inputs{ null }, outputs{ reward }, 0u };
-    const header header{ 1u, genesis.hash(), null_hash, 1u, 2u, 3u };
+    const output reward{ 42_u64, script{} };
+    const transaction coinbase
+    {
+        1_u32,
+        inputs{ null },
+        outputs{ reward },
+        0_u32
+    };
+    const header header
+    {
+        1_u32,
+        genesis.hash(),
+        null_hash,
+        1_u32,
+        2_u32,
+        3_u32
+    };
     return { header, { coinbase, tx } };
 }
 
@@ -86,6 +118,27 @@ bool pool_populated(query_t& query, const transaction& tx,
 {
     return query.populate_without_metadata(tx) &&
         archive_pool(query, tx, height);
+}
+
+bool pool_children(query_t& query, const hash_digest& hash, uint32_t count,
+    uint64_t value) NOEXCEPT
+{
+    for (uint32_t index{}; index < count; ++index)
+    {
+        const input input{ point{ hash, index }, script{}, max_uint32 };
+        const transaction child
+        {
+            1_u32,
+            inputs{ input },
+            outputs{ output{ value, script{} } },
+            0_u32
+        };
+
+        if (!pool_populated(query, child))
+            return false;
+    }
+
+    return true;
 }
 
 uint32_t pool_cell(query_t& query, store_t& store,

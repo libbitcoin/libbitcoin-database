@@ -336,7 +336,21 @@ bool CLASS::get_pool_components(pool_components& out,
         if (algorithm::choose(chosen, choice, graph, label,
             store_.maximum_outcomes(), store_.cutoff_rate(),
             store_.bytes_per_sigop()))
+        {
             next.expected = to_txs(choice, chosen);
+            continue;
+        }
+
+        pool_links lost{};
+        algorithm::yield(lost, graph, label, store_.maximum_outcomes(),
+            store_.cutoff_rate(), store_.bytes_per_sigop());
+
+        pool_links kept{};
+        for (const auto member: members)
+            if (!std::binary_search(lost.cbegin(), lost.cend(), member))
+                kept.push_back(member);
+
+        next.expected = to_pool_txs(guards.pool, kept);
     }
 
     return true;
@@ -651,12 +665,23 @@ bool CLASS::is_chosen(pool_choices& choices, const pool_columns& columns,
     if (choice == choices.end())
     {
         choice = choices.try_emplace(label).first;
+        auto& next = choice->second;
         const algorithm::graph_t graph{ columns };
-        if (!algorithm::choose(choice->second.outcome, choice->second.component,
-            graph, label, store_.maximum_outcomes(), store_.cutoff_rate(),
+        if (!algorithm::choose(next.outcome, next.component, graph, label,
+            store_.maximum_outcomes(), store_.cutoff_rate(),
             store_.bytes_per_sigop()))
-            choice->second.outcome = {};
+        {
+            next.outcome = {};
+            next.yielded = true;
+            algorithm::yield(next.lost, graph, label,
+                store_.maximum_outcomes(), store_.cutoff_rate(),
+                store_.bytes_per_sigop());
+        }
     }
+
+    if (choice->second.yielded)
+        return !std::binary_search(choice->second.lost.cbegin(),
+            choice->second.lost.cend(), row);
 
     const std::array one_row{ row };
     return to_bool(bit_and(choice->second.outcome,

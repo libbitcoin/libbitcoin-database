@@ -808,7 +808,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_txs__rivals_without_conflicts__
     BC_REQUIRE_EQUAL(out.front(), query.to_tx(dear.hash(false)).value);
 }
 
-BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_txs__rivals_without_conflicts_no_outcomes__empty)
+BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_txs__rivals_without_conflicts_no_outcomes__higher_fee)
 {
     settings settings{ test::database_settings() };
     settings.path = TEST_DIRECTORY;
@@ -826,7 +826,8 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_txs__rivals_without_conflicts_n
 
     tx_links out{};
     BC_REQUIRE(query.pool.get_confirmable_txs(out, false));
-    BC_REQUIRE(out.empty());
+    BC_REQUIRE_EQUAL(out.size(), 1u);
+    BC_REQUIRE_EQUAL(out.front(), query.to_tx(dear.hash(false)).value);
 }
 
 BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_times__rivals_without_conflicts__higher_fee)
@@ -938,6 +939,169 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_entries__rivals_without_conflicts__hig
     BC_REQUIRE(query.pool.get_pool_entries(out, { cheap_link.value, dear_link.value }, false));
     BC_REQUIRE_EQUAL(out.size(), 1u);
     BC_REQUIRE_EQUAL(out.front().tx, dear_link.value);
+}
+
+// Parent (1,010) and its 70 children (1,000 each) outbid the rival (10,000).
+BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_txs__children_over_members_outbid_rival__parent_and_children)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = test::to_brood(70, 71'428'557);
+    const auto rival = to_spend(genesis_coinbase(), 4'999'990'000);
+    BC_REQUIRE(pool_populated(query, parent));
+    BC_REQUIRE(pool_populated(query, rival));
+    BC_REQUIRE(test::pool_children(query, parent.hash(false), 70, 71'427'557));
+
+    tx_links out{};
+    BC_REQUIRE(query.pool.get_confirmable_txs(out, false));
+    BC_REQUIRE_EQUAL(out.size(), 71u);
+    BC_REQUIRE_EQUAL(out.front(), query.to_tx(parent.hash(false)).value);
+}
+
+// Rival (80,000) outbids the parent (1,010) and its 70 children (1,000 each).
+BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_txs__rival_outbids_children_over_members__rival_only)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = test::to_brood(70, 71'428'557);
+    const auto rival = to_spend(genesis_coinbase(), 4'999'920'000);
+    BC_REQUIRE(pool_populated(query, parent));
+    BC_REQUIRE(pool_populated(query, rival));
+    BC_REQUIRE(test::pool_children(query, parent.hash(false), 70, 71'427'557));
+
+    tx_links out{};
+    BC_REQUIRE(query.pool.get_confirmable_txs(out, false));
+    BC_REQUIRE_EQUAL(out, tx_links{ query.to_tx(rival.hash(false)).value });
+}
+
+// Parent (1,010) and its 70 children (1,000 each) outbid the rival (10,000).
+BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_fees__children_over_members_outbid_rival__parent_and_children)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = test::to_brood(70, 71'428'557);
+    const auto rival = to_spend(genesis_coinbase(), 4'999'990'000);
+    BC_REQUIRE(pool_populated(query, parent));
+    BC_REQUIRE(pool_populated(query, rival));
+    BC_REQUIRE(test::pool_children(query, parent.hash(false), 70, 71'427'557));
+
+    fee_rates out{};
+    BC_REQUIRE(query.pool.get_confirmable_fees(out, false));
+    BC_REQUIRE_EQUAL(out.size(), 71u);
+    BC_REQUIRE_EQUAL(out.front().fee, 1'010u);
+    BC_REQUIRE_EQUAL(out.back().fee, 1'000u);
+}
+
+// Parent (1,010) and its 70 children (1,000 each) outbid the rival (10,000).
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_states__children_over_members_outbid_rival__rival_unconfirmable)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = test::to_brood(70, 71'428'557);
+    const auto rival = to_spend(genesis_coinbase(), 4'999'990'000);
+    BC_REQUIRE(pool_populated(query, parent));
+    BC_REQUIRE(pool_populated(query, rival));
+    BC_REQUIRE(test::pool_children(query, parent.hash(false), 70, 71'427'557));
+
+    pool_states out{};
+    const auto parent_link = query.to_tx(parent.hash(false));
+    const auto rival_link = query.to_tx(rival.hash(false));
+    BC_REQUIRE(query.pool.get_pool_states(out, { parent_link.value, rival_link.value }, false));
+    BC_REQUIRE(out.at(parent_link.value).state == tx_state::confirmable);
+    BC_REQUIRE(out.at(rival_link.value).state == tx_state::unconfirmable);
+}
+
+// Rival (80,000) outbids the parent (1,010) and its 70 children (1,000 each).
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_states__rival_outbids_children_over_members__parent_unconfirmable)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = test::to_brood(70, 71'428'557);
+    const auto rival = to_spend(genesis_coinbase(), 4'999'920'000);
+    BC_REQUIRE(pool_populated(query, parent));
+    BC_REQUIRE(pool_populated(query, rival));
+    BC_REQUIRE(test::pool_children(query, parent.hash(false), 70, 71'427'557));
+
+    pool_states out{};
+    const auto parent_link = query.to_tx(parent.hash(false));
+    const auto rival_link = query.to_tx(rival.hash(false));
+    BC_REQUIRE(query.pool.get_pool_states(out, { parent_link.value, rival_link.value }, false));
+    BC_REQUIRE(out.at(parent_link.value).state == tx_state::unconfirmable);
+    BC_REQUIRE(out.at(rival_link.value).state == tx_state::confirmable);
+}
+
+// Parent (1,010) and its 70 children (1,000 each) outbid the rival (10,000).
+BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_children__children_over_members_outbid_rival__children)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = test::to_brood(70, 71'428'557);
+    const auto rival = to_spend(genesis_coinbase(), 4'999'990'000);
+    BC_REQUIRE(pool_populated(query, parent));
+    BC_REQUIRE(pool_populated(query, rival));
+    BC_REQUIRE(test::pool_children(query, parent.hash(false), 70, 71'427'557));
+
+    tx_links out{};
+    BC_REQUIRE(query.pool.get_confirmable_children(out, query.to_tx(parent.hash(false)), false));
+    BC_REQUIRE_EQUAL(out.size(), 70u);
+}
+
+// Rival (80,000) outbids the parent (1,010) and its 70 children (1,000 each).
+BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_children__rival_outbids_children_over_members__empty)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = test::to_brood(70, 71'428'557);
+    const auto rival = to_spend(genesis_coinbase(), 4'999'920'000);
+    BC_REQUIRE(pool_populated(query, parent));
+    BC_REQUIRE(pool_populated(query, rival));
+    BC_REQUIRE(test::pool_children(query, parent.hash(false), 70, 71'427'557));
+
+    tx_links out{};
+    BC_REQUIRE(query.pool.get_confirmable_children(out, query.to_tx(parent.hash(false)), false));
+    BC_REQUIRE(out.empty());
 }
 
 BC_AUTO_TEST_CASE(query_tx_pool__get_confirmable_children__child_of_lower_fee_rival__by_conflicts)
@@ -1161,6 +1325,61 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_components__over_maximum_members__inco
     BC_REQUIRE(out.front().pessimistic.empty());
     BC_REQUIRE(out.front().optimistic.empty());
     BC_REQUIRE(out.front().expected.empty());
+}
+
+// Parent (1,010) and its 70 children (1,000 each) outbid the rival (10,000).
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_components__children_over_members_outbid_rival__incomplete_expected_without_rival)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = test::to_brood(70, 71'428'557);
+    const auto rival = to_spend(genesis_coinbase(), 4'999'990'000);
+    BC_REQUIRE(pool_populated(query, parent));
+    BC_REQUIRE(pool_populated(query, rival));
+    BC_REQUIRE(test::pool_children(query, parent.hash(false), 70, 71'427'557));
+
+    pool_components out{};
+    constexpr auto maximum = system::pool::algorithm::maximum_members;
+    const auto parent_link = query.to_tx(parent.hash(false));
+    BC_REQUIRE(query.pool.get_pool_components(out, to_receipts({ parent_link.value })));
+    BC_REQUIRE_EQUAL(out.size(), 1u);
+    BC_REQUIRE(!out.front().complete);
+    BC_REQUIRE(!out.front().exact);
+    BC_REQUIRE_EQUAL(out.front().txs.size(), maximum);
+    BC_REQUIRE_EQUAL(out.front().expected.size(), sub1(maximum));
+    BC_REQUIRE_EQUAL(out.front().expected.front(), parent_link.value);
+}
+
+// Rival (80,000) outbids the parent (1,010) and its 70 children (1,000 each).
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_components__rival_outbids_children_over_members__incomplete_expected_rival)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto parent = test::to_brood(70, 71'428'557);
+    const auto rival = to_spend(genesis_coinbase(), 4'999'920'000);
+    BC_REQUIRE(pool_populated(query, parent));
+    BC_REQUIRE(pool_populated(query, rival));
+    BC_REQUIRE(test::pool_children(query, parent.hash(false), 70, 71'427'557));
+
+    pool_components out{};
+    const auto parent_link = query.to_tx(parent.hash(false));
+    const auto rival_link = query.to_tx(rival.hash(false));
+    BC_REQUIRE(query.pool.get_pool_components(out, to_receipts({ parent_link.value })));
+    BC_REQUIRE_EQUAL(out.size(), 1u);
+    BC_REQUIRE(!out.front().complete);
+    BC_REQUIRE_EQUAL(out.front().expected, tx_links{ rival_link.value });
 }
 
 BC_AUTO_TEST_CASE(query_tx_pool__get_pool_components__rival_receipts__least_most_and_expected)
