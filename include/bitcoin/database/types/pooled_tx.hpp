@@ -74,6 +74,17 @@ struct pooled_row
 
 using pooled_rows = std::vector<pooled_row>;
 
+/// Rows pooled for a slot, as templates in the order to be sent. Each row
+/// follows its parents, and is in no template before that of a row that pays
+/// for it (unless rows so related are together over a template).
+struct pool_relay
+{
+    size_t slot{};
+    std::vector<pooled_rows> templates{};
+};
+
+using pool_relays = std::vector<pool_relay>;
+
 /// Value of an output, with its tx (terminal if confirmed) and its spenders
 /// that are not confirmed.
 struct pool_receipt

@@ -50,9 +50,36 @@ static transaction to_fan(const system::hash_digest& hash,
     return { 1u, inputs{ input }, outputs{ output, output }, 0u };
 }
 
-// get_pool_related
-// ----------------------------------------------------------------------------
+// Spend of the output of each parent at index.
+static transaction to_join(const system::hashes& parents, uint32_t index,
+    const outputs& outs) NOEXCEPT
+{
+    inputs ins{};
+    for (const auto& parent: parents)
+        ins.emplace_back(point{ parent, index }, script{}, max_uint32);
 
+    return { 1u, ins, outs, 0u };
+}
+
+// Txs of each template of each slot.
+using relayed = std::vector<std::pair<size_t,
+    std::vector<database::tx_links>>>;
+static relayed to_relayed(const database::pool_relays& relays) NOEXCEPT
+{
+    relayed out{};
+    for (const auto& relay: relays)
+    {
+        out.emplace_back(relay.slot, std::vector<database::tx_links>{});
+        for (const auto& rows: relay.templates)
+        {
+            out.back().second.emplace_back();
+            for (const auto& row: rows)
+                out.back().second.back().push_back(row.tx);
+        }
+    }
+
+    return out;
+}
 
 // get_pool_related
 // ----------------------------------------------------------------------------
@@ -561,26 +588,21 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_relay__parent_held__child_covered_by_s
     const auto rate = 2'000'000_u64 / (fan.virtual_size() + child.virtual_size());
     const std::vector<uint64_t> at_rate{ rate }, above_rate{ add1(rate) };
     std::vector<algorithm::kept_t> kept(1), above(1);
-    database::pooled_rows held{}, held_above{}, rows{}, rows_above{};
-    std::vector<uint64_t> taking{}, taking_above{};
-    const auto holds = query.pool.get_pool_relay(held, taking, kept, { fan_link }, 1, at_rate, block_limit);
-    const auto holds_above = query.pool.get_pool_relay(held_above, taking_above, above, { fan_link }, 1, above_rate, block_limit);
-    const auto at = query.pool.get_pool_relay(rows, taking, kept, { child_link }, 1, at_rate, block_limit);
-    const auto over = query.pool.get_pool_relay(rows_above, taking_above, above, { child_link }, 1, above_rate, block_limit);
+    database::pool_relays held{}, held_above{}, rows{}, rows_above{};
+    const auto holds = query.pool.get_pool_relay(held, kept, { fan_link }, 1, at_rate, block_limit);
+    const auto holds_above = query.pool.get_pool_relay(held_above, above, { fan_link }, 1, above_rate, block_limit);
+    const auto at = query.pool.get_pool_relay(rows, kept, { child_link }, 1, at_rate, block_limit);
+    const auto over = query.pool.get_pool_relay(rows_above, above, { child_link }, 1, above_rate, block_limit);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(holds);
     BC_REQUIRE(holds_above);
-    BC_REQUIRE_EQUAL(held.size(), 1u);
-    BC_REQUIRE_EQUAL(held.front().tx, fan_link.value);
+    BC_REQUIRE(to_relayed(held) == relayed({ { 0, { { fan_link.value } } } }));
     BC_REQUIRE_EQUAL(held_above.size(), 1u);
     BC_REQUIRE(at);
-    BC_REQUIRE_EQUAL(rows.size(), 1u);
-    BC_REQUIRE_EQUAL(rows.front().tx, child_link.value);
-    BC_REQUIRE_EQUAL(taking.front(), 1u);
+    BC_REQUIRE(to_relayed(rows) == relayed({ { 0, { { child_link.value } } } }));
     BC_REQUIRE(over);
     BC_REQUIRE(rows_above.empty());
-    BC_REQUIRE(taking_above.empty());
 }
 
 // The slot holds neither, so the child is pooled for it with the parent.
@@ -601,18 +623,13 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_relay__parent_not_held__parent_out_wit
     const auto child_link = query.to_tx(child.hash(false));
     const auto rate = 2'000'000_u64 / (fan.virtual_size() + child.virtual_size());
     std::vector<algorithm::kept_t> kept(1);
-    database::pooled_rows rows{}, again{};
-    std::vector<uint64_t> taking{}, taking_again{};
-    const auto relayed = query.pool.get_pool_relay(rows, taking, kept, { child_link }, 1, std::vector<uint64_t>{ rate }, block_limit);
-    const auto repeated = query.pool.get_pool_relay(again, taking_again, kept, { fan_link, child_link }, 1, std::vector<uint64_t>{ rate }, block_limit);
+    database::pool_relays rows{}, again{};
+    const auto relays = query.pool.get_pool_relay(rows, kept, { child_link }, 1, std::vector<uint64_t>{ rate }, block_limit);
+    const auto repeated = query.pool.get_pool_relay(again, kept, { fan_link, child_link }, 1, std::vector<uint64_t>{ rate }, block_limit);
 
     BC_REQUIRE(pooled);
-    BC_REQUIRE(relayed);
-    BC_REQUIRE_EQUAL(rows.size(), 2u);
-    BC_REQUIRE_EQUAL(rows.front().tx, fan_link.value);
-    BC_REQUIRE_EQUAL(rows.back().tx, child_link.value);
-    BC_REQUIRE_EQUAL(taking.front(), 1u);
-    BC_REQUIRE_EQUAL(taking.back(), 1u);
+    BC_REQUIRE(relays);
+    BC_REQUIRE(to_relayed(rows) == relayed({ { 0, { { fan_link.value, child_link.value } } } }));
     BC_REQUIRE(repeated);
     BC_REQUIRE(again.empty());
 }
@@ -638,19 +655,12 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_relay__chain_asked_in_turn_last_pays__
     const auto rate = 3'000'000_u64 / (low.virtual_size() + mid.virtual_size() + high.virtual_size());
     const std::vector<uint64_t> rates{ rate, add1(rate) };
     std::vector<algorithm::kept_t> kept(2);
-    database::pooled_rows rows{};
-    std::vector<uint64_t> taking{};
-    const auto relayed = query.pool.get_pool_relay(rows, taking, kept, { low_link, mid_link, high_link }, 0b11, rates, block_limit);
+    database::pool_relays rows{};
+    const auto relays = query.pool.get_pool_relay(rows, kept, { low_link, mid_link, high_link }, 0b11, rates, block_limit);
 
     BC_REQUIRE(pooled);
-    BC_REQUIRE(relayed);
-    BC_REQUIRE_EQUAL(rows.size(), 3u);
-    BC_REQUIRE_EQUAL(rows.at(0).tx, low_link.value);
-    BC_REQUIRE_EQUAL(rows.at(1).tx, mid_link.value);
-    BC_REQUIRE_EQUAL(rows.at(2).tx, high_link.value);
-    BC_REQUIRE_EQUAL(taking.at(0), 0b01u);
-    BC_REQUIRE_EQUAL(taking.at(1), 0b01u);
-    BC_REQUIRE_EQUAL(taking.at(2), 0b01u);
+    BC_REQUIRE(relays);
+    BC_REQUIRE(to_relayed(rows) == relayed({ { 0, { { low_link.value, mid_link.value, high_link.value } } } }));
 }
 
 // Slot 0 holds the unpaid sibling, which draws the parent's surplus; slot 1 does not.
@@ -674,21 +684,17 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_relay__sibling_held__surplus_consumed)
     const auto rate = 2'000'000_u64 / (fan.virtual_size() + child.virtual_size());
     const std::vector<uint64_t> rates{ rate, rate };
     std::vector<algorithm::kept_t> kept(2);
-    database::pooled_rows held{}, rows{};
-    std::vector<uint64_t> holding{}, taking{};
-    const auto holds_fan = query.pool.get_pool_relay(held, holding, kept, { fan_link }, 0b11, rates, block_limit);
-    const auto holds_sibling = query.pool.get_pool_relay(held, holding, kept, { sibling_link }, 0b01, rates, block_limit);
-    const auto relayed = query.pool.get_pool_relay(rows, taking, kept, { child_link }, 0b11, rates, block_limit);
+    database::pool_relays held{}, rows{};
+    const auto holds_fan = query.pool.get_pool_relay(held, kept, { fan_link }, 0b11, rates, block_limit);
+    const auto holds_sibling = query.pool.get_pool_relay(held, kept, { sibling_link }, 0b01, rates, block_limit);
+    const auto relays = query.pool.get_pool_relay(rows, kept, { child_link }, 0b11, rates, block_limit);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(holds_fan);
     BC_REQUIRE(holds_sibling);
-    BC_REQUIRE_EQUAL(held.size(), 1u);
-    BC_REQUIRE_EQUAL(holding.front(), 0b01u);
-    BC_REQUIRE(relayed);
-    BC_REQUIRE_EQUAL(rows.size(), 1u);
-    BC_REQUIRE_EQUAL(rows.front().tx, child_link.value);
-    BC_REQUIRE_EQUAL(taking.front(), 0b10u);
+    BC_REQUIRE(to_relayed(held) == relayed({ { 0, { { sibling_link.value } } } }));
+    BC_REQUIRE(relays);
+    BC_REQUIRE(to_relayed(rows) == relayed({ { 1, { { child_link.value } } } }));
 }
 
 // Slot 0 holds the rival, which the tx of fee 1,500 cannot pay for with itself; slot 1 lacks it.
@@ -710,18 +716,15 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_relay__rival_held_not_paid__other_slot
     const auto rate = 1'000'000_u64 / rival.virtual_size();
     const std::vector<uint64_t> rates{ rate, rate };
     std::vector<algorithm::kept_t> kept(2);
-    database::pooled_rows held{}, rows{};
-    std::vector<uint64_t> holding{}, taking{};
-    const auto holds = query.pool.get_pool_relay(held, holding, kept, { rival_link }, 0b01, rates, block_limit);
-    const auto relayed = query.pool.get_pool_relay(rows, taking, kept, { link }, 0b11, rates, block_limit);
+    database::pool_relays held{}, rows{};
+    const auto holds = query.pool.get_pool_relay(held, kept, { rival_link }, 0b01, rates, block_limit);
+    const auto relays = query.pool.get_pool_relay(rows, kept, { link }, 0b11, rates, block_limit);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(holds);
     BC_REQUIRE_EQUAL(held.size(), 1u);
-    BC_REQUIRE(relayed);
-    BC_REQUIRE_EQUAL(rows.size(), 1u);
-    BC_REQUIRE_EQUAL(rows.front().tx, link.value);
-    BC_REQUIRE_EQUAL(taking.front(), 0b10u);
+    BC_REQUIRE(relays);
+    BC_REQUIRE(to_relayed(rows) == relayed({ { 1, { { link.value } } } }));
 }
 
 // Slot 0 holds the rival, which the tx of fee 2,000 pays for with itself; slot 1 lacks it.
@@ -743,18 +746,15 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_relay__rival_held_paid__both_slots)
     const auto rate = 1'000'000_u64 / rival.virtual_size();
     const std::vector<uint64_t> rates{ rate, rate };
     std::vector<algorithm::kept_t> kept(2);
-    database::pooled_rows held{}, rows{};
-    std::vector<uint64_t> holding{}, taking{};
-    const auto holds = query.pool.get_pool_relay(held, holding, kept, { rival_link }, 0b01, rates, block_limit);
-    const auto relayed = query.pool.get_pool_relay(rows, taking, kept, { link }, 0b11, rates, block_limit);
+    database::pool_relays held{}, rows{};
+    const auto holds = query.pool.get_pool_relay(held, kept, { rival_link }, 0b01, rates, block_limit);
+    const auto relays = query.pool.get_pool_relay(rows, kept, { link }, 0b11, rates, block_limit);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(holds);
     BC_REQUIRE_EQUAL(held.size(), 1u);
-    BC_REQUIRE(relayed);
-    BC_REQUIRE_EQUAL(rows.size(), 1u);
-    BC_REQUIRE_EQUAL(rows.front().tx, link.value);
-    BC_REQUIRE_EQUAL(taking.front(), 0b11u);
+    BC_REQUIRE(relays);
+    BC_REQUIRE(to_relayed(rows) == relayed({ { 0, { { link.value } } }, { 1, { { link.value } } } }));
 }
 
 // The relay decision is not bounded by the outcomes setting.
@@ -777,16 +777,14 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_relay__rival_held_paid_no_outcomes__bo
     const auto rate = 1'000'000_u64 / rival.virtual_size();
     const std::vector<uint64_t> rates{ rate, rate };
     std::vector<algorithm::kept_t> kept(2);
-    database::pooled_rows held{}, rows{};
-    std::vector<uint64_t> holding{}, taking{};
-    const auto holds = query.pool.get_pool_relay(held, holding, kept, { rival_link }, 0b01, rates, block_limit);
-    const auto relayed = query.pool.get_pool_relay(rows, taking, kept, { link }, 0b11, rates, block_limit);
+    database::pool_relays held{}, rows{};
+    const auto holds = query.pool.get_pool_relay(held, kept, { rival_link }, 0b01, rates, block_limit);
+    const auto relays = query.pool.get_pool_relay(rows, kept, { link }, 0b11, rates, block_limit);
 
     BC_REQUIRE(pooled);
     BC_REQUIRE(holds);
-    BC_REQUIRE(relayed);
-    BC_REQUIRE_EQUAL(rows.size(), 1u);
-    BC_REQUIRE_EQUAL(taking.front(), 0b11u);
+    BC_REQUIRE(relays);
+    BC_REQUIRE(to_relayed(rows) == relayed({ { 0, { { link.value } } }, { 1, { { link.value } } } }));
 }
 
 BC_AUTO_TEST_CASE(query_tx_pool__get_pool_relay__not_pooled__false)
@@ -800,9 +798,104 @@ BC_AUTO_TEST_CASE(query_tx_pool__get_pool_relay__not_pooled__false)
 
     store.set_pooling();
     std::vector<algorithm::kept_t> kept(1);
-    database::pooled_rows rows{};
-    std::vector<uint64_t> taking{};
-    BC_REQUIRE(!query.pool.get_pool_relay(rows, taking, kept, { 0 }, 1, std::vector<uint64_t>{ 0 }, block_limit));
+    database::pool_relays rows{};
+    BC_REQUIRE(!query.pool.get_pool_relay(rows, kept, { 0 }, 1, std::vector<uint64_t>{ 0 }, block_limit));
+}
+
+// Each tx of the chain pays for itself, so a template may end at any.
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_relay__chain_over_limit__templates_within_limit)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto first = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto second = to_spend(first.hash(false), 4'999'998'000);
+    const auto third = to_spend(second.hash(false), 4'999'997'000);
+    const auto pooled = pool_populated(query, first) && pool_populated(query, second) && pool_populated(query, third);
+    const auto first_link = query.to_tx(first.hash(false));
+    const auto second_link = query.to_tx(second.hash(false));
+    const auto third_link = query.to_tx(third.hash(false));
+    auto limit = block_limit;
+    limit.weight = system::possible_narrow_cast<uint32_t>(first.weight() + second.weight());
+    std::vector<algorithm::kept_t> kept(1);
+    database::pool_relays rows{};
+    const auto relays = query.pool.get_pool_relay(rows, kept, { third_link }, 1, std::vector<uint64_t>{ 1'000 }, limit);
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(relays);
+    BC_REQUIRE(to_relayed(rows) == relayed({ { 0, { { first_link.value, second_link.value }, { third_link.value } } } }));
+}
+
+// The unpaid parent does not end the template, so is moved to that of the child that pays.
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_relay__payer_over_limit__payee_moved_with_payer)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto first = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto low = to_spend(first.hash(false), 4'999'999'000);
+    const auto high = to_spend(low.hash(false), 4'999'997'000);
+    const auto pooled = pool_populated(query, first) && pool_populated(query, low) && pool_populated(query, high);
+    const auto first_link = query.to_tx(first.hash(false));
+    const auto low_link = query.to_tx(low.hash(false));
+    const auto high_link = query.to_tx(high.hash(false));
+    const auto rate = 1'000'000_u64 / first.virtual_size();
+    auto limit = block_limit;
+    limit.weight = system::possible_narrow_cast<uint32_t>(low.weight() + high.weight());
+    std::vector<algorithm::kept_t> kept(1);
+    database::pool_relays rows{};
+    const auto relays = query.pool.get_pool_relay(rows, kept, { first_link, low_link, high_link }, 1, std::vector<uint64_t>{ rate }, limit);
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(relays);
+    BC_REQUIRE(to_relayed(rows) == relayed({ { 0, { { first_link.value }, { low_link.value, high_link.value } } } }));
+}
+
+// At 1,000 the fan, left and right cost 69 each, and the others 101 each.
+// First and second pay 200 each, so cover left and right only together.
+BC_AUTO_TEST_CASE(query_tx_pool__get_pool_relay__payers_spend_both_payees__one_template)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const outputs two_outputs{ output{ 1'000'000'000, script{} }, output{ 1'499'999'965, script{} } };
+    const auto fan = to_fan(genesis_coinbase(), 2'499'999'965);
+    const auto left = to_join({ fan.hash(false) }, 0, two_outputs);
+    const auto right = to_join({ fan.hash(false) }, 1, two_outputs);
+    const auto first = to_join({ left.hash(false), right.hash(false) }, 0, { output{ 1'999'999'800, script{} } });
+    const auto second = to_join({ left.hash(false), right.hash(false) }, 1, { output{ 2'999'999'730, script{} } });
+    const auto last = to_join({ first.hash(false), second.hash(false) }, 0, { output{ 4'999'999'428, script{} } });
+    const auto pooled = pool_populated(query, fan) && pool_populated(query, left) && pool_populated(query, right) && pool_populated(query, first) && pool_populated(query, second) && pool_populated(query, last);
+    const auto fan_link = query.to_tx(fan.hash(false));
+    const auto left_link = query.to_tx(left.hash(false));
+    const auto right_link = query.to_tx(right.hash(false));
+    const auto first_link = query.to_tx(first.hash(false));
+    const auto second_link = query.to_tx(second.hash(false));
+    const auto last_link = query.to_tx(last.hash(false));
+    auto limit = block_limit;
+    limit.weight = system::possible_narrow_cast<uint32_t>(left.weight() + right.weight() + first.weight() + second.weight());
+    std::vector<algorithm::kept_t> kept(1);
+    database::pool_relays rows{};
+    const auto relays = query.pool.get_pool_relay(rows, kept, { fan_link, last_link }, 1, std::vector<uint64_t>{ 1'000 }, limit);
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE(relays);
+    BC_REQUIRE(to_relayed(rows) == relayed({ { 0, { { fan_link.value }, { left_link.value, right_link.value, first_link.value, second_link.value }, { last_link.value } } } }));
 }
 
 // get_pool_kept (marked)

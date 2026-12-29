@@ -348,7 +348,7 @@ bool CLASS::get_pool_kept(size_t& out, pool_kept& kept,
 }
 
 TEMPLATE
-bool CLASS::get_pool_relay(pooled_rows& out, std::vector<uint64_t>& taking,
+bool CLASS::get_pool_relay(pool_relays& out,
     const std::span<pool_kept>& kept, const tx_links& links, uint64_t slots,
     const std::span<const uint64_t>& rates,
     const pool_totals& limit) const NOEXCEPT
@@ -357,7 +357,6 @@ bool CLASS::get_pool_relay(pooled_rows& out, std::vector<uint64_t>& taking,
     using algorithm = system::pool::algorithm;
     using link_t = algorithm::link_t;
     out.clear();
-    taking.clear();
     if (!store_.pool.enabled())
         return true;
 
@@ -377,8 +376,38 @@ bool CLASS::get_pool_relay(pooled_rows& out, std::vector<uint64_t>& taking,
         rows.push_back(possible_narrow_cast<link_t>(fk.value));
     }
 
-    // Rows a decision changes include rows kept before it.
-    std::vector<std::pair<link_t, uint64_t>> taken{};
+    pooled_rows open{};
+    size_t whole{};
+    uint64_t weight{};
+    std::vector<pooled_rows> templates{};
+
+    // Template over limit ends at its last whole row, or as is if it has none.
+    const auto end = [&]() NOEXCEPT
+    {
+        const auto size = is_zero(whole) ? open.size() : whole;
+        const auto last = std::next(open.begin(), to_signed(size));
+        templates.emplace_back(open.begin(), last);
+        open.erase(open.begin(), last);
+        whole = zero;
+        weight = zero;
+        for (const auto& row: open)
+            weight += row.totals.weight;
+    };
+
+    // Row is whole if no row to it is paid by one after it.
+    const auto add = [&](link_t row, bool paid) NOEXCEPT
+    {
+        const tx_link tx{ store_.pool.get_key(guards.pool, pool_link{ row }) };
+        const auto totals = algorithm::from_column(g.table.totals[row]);
+        while (!open.empty() && weight + totals.weight > limit.weight)
+            end();
+
+        weight += totals.weight;
+        open.push_back({ row, tx.value, totals });
+        if (paid)
+            whole = open.size();
+    };
+
     algorithm::change_t change{};
 
     // Refusals are carried where rows ascend.
@@ -409,32 +438,37 @@ bool CLASS::get_pool_relay(pooled_rows& out, std::vector<uint64_t>& taking,
                 rates[slot], limit, store_.bytes_per_sigop()))
                 continue;
 
-            for (const auto changed: change.rows)
-                if (!pooled(changed))
-                    taken.emplace_back(changed, word);
+            // Rows changed ascend, and include rows kept before.
+            link_t payer{};
+            for (size_t at{}; at < change.rows.size(); ++at)
+            {
+                const auto changed = change.rows[at];
+                if (pooled(changed))
+                    continue;
+
+                for (const auto& payment: change.payments[at])
+                    if (!pooled(payment.payer))
+                        payer = std::max(payer, payment.payer);
+
+                add(changed, changed >= payer);
+            }
 
             algorithm::commit(held, change);
         }
 
+        if (!open.empty())
+            templates.push_back(std::move(open));
+
+        if (!templates.empty())
+            out.push_back({ slot, std::move(templates) });
+
+        open.clear();
+        templates.clear();
+        whole = zero;
+        weight = zero;
+
         std::fill(refusals.begin(), refusals.end(),
             algorithm::refusal_t{});
-    }
-
-    std::sort(taken.begin(), taken.end());
-    out.reserve(taken.size());
-    taking.reserve(taken.size());
-    for (const auto& [row, word]: taken)
-    {
-        if (!out.empty() && out.back().link == row)
-        {
-            taking.back() = bit_or(taking.back(), word);
-            continue;
-        }
-
-        const tx_link tx{ store_.pool.get_key(guards.pool, pool_link{ row }) };
-        const auto totals = algorithm::from_column(g.table.totals[row]);
-        out.push_back({ row, tx.value, totals });
-        taking.push_back(word);
     }
 
     return true;

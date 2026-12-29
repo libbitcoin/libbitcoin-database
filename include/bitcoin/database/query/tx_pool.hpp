@@ -198,11 +198,11 @@ public:
         const tx_links& links) const NOEXCEPT;
 
     /// Each pooled tx not kept for a slot asked of its kept at its rate, in
-    /// order, kept changed where covered. Rows so pooled out by row, with
-    /// slots each is pooled for.
-    bool get_pool_relay(pooled_rows& out, std::vector<uint64_t>& taking,
-        const std::span<pool_kept>& kept, const tx_links& links,
-        uint64_t slots, const std::span<const uint64_t>& rates,
+    /// order, kept changed where covered. Rows so pooled out for each slot
+    /// with any, as templates within limit.
+    bool get_pool_relay(pool_relays& out, const std::span<pool_kept>& kept,
+        const tx_links& links, uint64_t slots,
+        const std::span<const uint64_t>& rates,
         const pool_totals& limit) const NOEXCEPT;
 
     /// Append tx to graph as a candidate (parents before children).
