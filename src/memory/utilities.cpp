@@ -442,11 +442,11 @@ size_t system_pressure() NOEXCEPT
         double average10{};
         while (!is_null(std::fgets(line, sizeof(line), file)))
         {
-            if ((std::sscanf(line, "some average10=%lf", &average10) == 1) &&
+            if ((std::sscanf(line, "some avg10=%lf", &average10) == 1) &&
                 (average10 >= 10.0))
                 level = std::max(level, 2_size);
 
-            if ((std::sscanf(line, "full average10=%lf", &average10) == 1) &&
+            if ((std::sscanf(line, "full avg10=%lf", &average10) == 1) &&
                 (average10 >= 10.0))
                 level = std::max(level, 4_size);
         }
