@@ -78,7 +78,7 @@ BC_AUTO_TEST_CASE(query_consensus__populate_pooled__internal_spend__terminal_met
 
     pooled_tx pooled{};
     BC_REQUIRE_EQUAL(query.populate_pooled(pooled, tx, 1, context{ bip113, 8, 9 }), error::success);
-    BC_REQUIRE_EQUAL(in.metadata.parent_tx, max_uint32);
+    BC_REQUIRE_EQUAL(in.metadata.parent_tx, tx_link::terminal);
     BC_REQUIRE(!in.metadata.coinbase);
 }
 
@@ -102,7 +102,7 @@ BC_AUTO_TEST_CASE(query_consensus__populate_pooled__insufficient__unvalidated)
 
     pooled_tx pooled{};
     BC_REQUIRE_EQUAL(query.populate_pooled(pooled, tx, 1, context{ bip113, 7, 9 }), error::unvalidated);
-    BC_REQUIRE_EQUAL(in.metadata.parent_tx, max_uint32);
+    BC_REQUIRE_EQUAL(in.metadata.parent_tx, tx_link::terminal);
 }
 
 // populate_with_metadata
@@ -199,23 +199,23 @@ BC_AUTO_TEST_CASE(query_consensus__populate_with_metadata__metadata__expected)
 
     BC_CHECK(!genesis.inputs_ptr()->at(0)->prevout);
     BC_CHECK(genesis.inputs_ptr()->at(0)->metadata.coinbase);
-    BC_CHECK_EQUAL(genesis.inputs_ptr()->at(0)->metadata.parent_tx, max_uint32);
+    BC_CHECK_EQUAL(genesis.inputs_ptr()->at(0)->metadata.parent_tx, tx_link::terminal);
 
     BC_CHECK(query.populate_with_metadata(genesis));
 
     BC_CHECK(!genesis.inputs_ptr()->at(0)->prevout);
     BC_CHECK(genesis.inputs_ptr()->at(0)->metadata.coinbase);
-    BC_CHECK_EQUAL(genesis.inputs_ptr()->at(0)->metadata.parent_tx, max_uint32);
+    BC_CHECK_EQUAL(genesis.inputs_ptr()->at(0)->metadata.parent_tx, tx_link::terminal);
 
     // Transaction population.
     const auto& tx4 = clean_(test::tx4);
 
     BC_CHECK(!tx4.inputs_ptr()->at(0)->prevout);
     BC_CHECK(tx4.inputs_ptr()->at(0)->metadata.coinbase);
-    BC_CHECK_EQUAL(tx4.inputs_ptr()->at(0)->metadata.parent_tx, max_uint32);
+    BC_CHECK_EQUAL(tx4.inputs_ptr()->at(0)->metadata.parent_tx, tx_link::terminal);
     BC_CHECK(!tx4.inputs_ptr()->at(1)->prevout);
     BC_CHECK(tx4.inputs_ptr()->at(1)->metadata.coinbase);
-    BC_CHECK_EQUAL(tx4.inputs_ptr()->at(1)->metadata.parent_tx, max_uint32);
+    BC_CHECK_EQUAL(tx4.inputs_ptr()->at(1)->metadata.parent_tx, tx_link::terminal);
 
     BC_CHECK(query.populate_with_metadata(tx4));
 

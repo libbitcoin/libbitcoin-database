@@ -97,7 +97,7 @@ bool CLASS::set_pool_row(const tx_link& link, const transaction& tx,
         auto coinbase = in.metadata.coinbase;
 
         // Prevouts populated from the tx's own package are not yet linked.
-        if (in.metadata.parent_tx == max_uint32)
+        if (parent.is_terminal())
         {
             if ((parent = query_.to_tx(point.hash())).is_terminal())
                 return false;
