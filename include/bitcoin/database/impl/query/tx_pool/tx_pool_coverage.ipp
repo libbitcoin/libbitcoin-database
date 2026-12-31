@@ -59,7 +59,7 @@ bool CLASS::get_pool_candidate(pool_graph& out, const transaction& tx,
         const auto it = out.positions.find(point.hash());
         if (it != out.positions.end())
             spent.parent = it->second;
-        else if (in->metadata.parent_tx == max_uint32)
+        else if (spent.parent_tx.is_terminal())
             spent.parent_tx = query_.to_tx(point.hash());
 
         bool conflict{};

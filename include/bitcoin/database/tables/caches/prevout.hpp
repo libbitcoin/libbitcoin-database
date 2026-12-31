@@ -42,6 +42,10 @@ struct prevout
     // The below implementation overloads tx-sized record count with sequences.
     static_assert(tx::size == sizeof(uint32_t), "sequence-tx overload error");
 
+    static_assert(tx::terminal == system::chain::prevout{}.parent_tx);
+    static_assert(schema::ins::link::terminal ==
+        system::chain::prevout{}.point_link);
+
     static constexpr tx::integer merge(bool coinbase,
         tx::integer output_tx_fk) NOEXCEPT
     {
@@ -55,11 +59,11 @@ struct prevout
     {
         // input.metadata.point_link is always set in get_input(), so this
         // assertion does not hold.
-        ////BC_ASSERT((metadata.parent_tx == max_uint32) ==
-        ////    (metadata.point_link == max_uint32));
+        ////BC_ASSERT((metadata.parent_tx == tx::terminal) ==
+        ////    (metadata.point_link == schema::ins::link::terminal));
 
-        // parent_tx metadata default (max) implies block-internal spend.
-        return metadata.parent_tx == max_uint32 ? tx::terminal :
+        // parent_tx metadata default (terminal) implies block-internal spend.
+        return metadata.parent_tx == tx::terminal ? tx::terminal :
             merge(metadata.coinbase, metadata.parent_tx);
     }
 

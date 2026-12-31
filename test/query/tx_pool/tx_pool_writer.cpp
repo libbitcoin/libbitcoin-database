@@ -104,7 +104,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__set_pooled__unlinked_parent__resolved)
     BC_REQUIRE_EQUAL(query.set_code(parent, test::tx4), error::success);
 
     const auto& tx = test::tx_spend_tx4;
-    tx.inputs_ptr()->front()->metadata.parent_tx = max_uint32;
+    tx.inputs_ptr()->front()->metadata.parent_tx = tx_link::terminal;
     BC_REQUIRE(query.pool.set_pooled(2, tx, context{ bip113, 8, 9 }, 0));
 
     pooled_tx pooled{};
@@ -124,7 +124,7 @@ BC_AUTO_TEST_CASE(query_tx_pool__set_pooled__missing_parent__false)
     BC_REQUIRE(query.initialize(test::genesis));
 
     const auto& tx = test::tx_spend_one_hash;
-    tx.inputs_ptr()->front()->metadata.parent_tx = max_uint32;
+    tx.inputs_ptr()->front()->metadata.parent_tx = tx_link::terminal;
     BC_REQUIRE(!query.pool.set_pooled(1, tx, context{ bip113, 8, 9 }, 0));
 
     pooled_tx pooled{};
