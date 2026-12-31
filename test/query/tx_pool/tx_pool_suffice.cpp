@@ -106,6 +106,40 @@ BC_AUTO_TEST_CASE(query_tx_pool__set_pool_context__lower_height__later_row_and_c
     BC_REQUIRE_EQUAL(pool_cell(query, store, child), absent_ancestor);
 }
 
+BC_AUTO_TEST_CASE(query_tx_pool__set_pool_context__lower_height_twice__cells_kept)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto other = to_spend(genesis_coinbase(), 4'999'997'000);
+    const auto parent = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto child = to_spend(parent.hash(false), 4'999'998'000);
+    const auto pooled_other = pool_populated(query, other, 7);
+    const auto pooled_parent = pool_populated(query, parent, 9);
+    const auto pooled_child = pool_populated(query, child, 8);
+    size_t first{};
+    size_t second{};
+    const auto swept = query.pool.set_pool_context(first, context{ bip113, 8, 9 });
+    const auto label = pool_cell(query, store, other);
+    const auto again = query.pool.set_pool_context(second, context{ bip113, 8, 9 });
+
+    BC_REQUIRE(pooled_other);
+    BC_REQUIRE(pooled_parent);
+    BC_REQUIRE(pooled_child);
+    BC_REQUIRE(swept);
+    BC_REQUIRE(again);
+    BC_REQUIRE_EQUAL(first, 1u);
+    BC_REQUIRE_EQUAL(second, 1u);
+    BC_REQUIRE_EQUAL(pool_cell(query, store, other), label);
+    BC_REQUIRE_EQUAL(pool_cell(query, store, parent), absent_insufficient);
+    BC_REQUIRE_EQUAL(pool_cell(query, store, child), absent_ancestor);
+}
+
 BC_AUTO_TEST_CASE(query_tx_pool__set_pool_context__height_regained__all_present)
 {
     settings settings{ test::database_settings() };
