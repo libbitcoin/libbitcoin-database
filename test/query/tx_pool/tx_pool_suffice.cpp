@@ -521,6 +521,32 @@ BC_AUTO_TEST_CASE(query_tx_pool__set_pooled_context__pooled__written_at_frontier
     BC_REQUIRE_EQUAL(flags.value, bip113 | flags::bip16_rule);
 }
 
+BC_AUTO_TEST_CASE(query_tx_pool__set_pooled_context__rival_pooled__component_relabeled_without_prior_row)
+{
+    settings settings{ test::database_settings() };
+    settings.path = TEST_DIRECTORY;
+    test::chunk_store store{ settings };
+    test::query_accessor query{ store };
+    BC_REQUIRE(!store.create(test::events_handler));
+    BC_REQUIRE(query.initialize(test::genesis));
+
+    store.set_pooling();
+    const auto tx = to_spend(genesis_coinbase(), 4'999'999'000);
+    const auto rival = to_spend(genesis_coinbase(), 4'999'998'500);
+    const auto pooled = pool_populated(query, tx) && pool_populated(query, rival);
+    const auto link = query.to_tx(tx.hash(false));
+    const auto labeled = pool_cell(query, store, rival);
+    const auto set = query.pool.set_pooled_context(link, context{ bip113, 8, 9 }, 0);
+
+    BC_REQUIRE(pooled);
+    BC_REQUIRE_EQUAL(labeled, 0u);
+    BC_REQUIRE(set);
+    BC_REQUIRE_EQUAL(store.pool.first(link).value, 2u);
+    BC_REQUIRE(is_nonzero(system::bit_and(store.pool_index.cells.at(0u), system::pool::algorithm::purged)));
+    BC_REQUIRE_EQUAL(pool_cell(query, store, rival), 1u);
+    BC_REQUIRE_EQUAL(pool_cell(query, store, tx), 1u);
+}
+
 BC_AUTO_TEST_CASE(query_tx_pool__set_pooled_contexts__parent_of_pooled_child__child_written_after_under_stored_context)
 {
     settings settings{ test::database_settings() };
