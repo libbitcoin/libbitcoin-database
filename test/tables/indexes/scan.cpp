@@ -121,6 +121,42 @@ BC_AUTO_TEST_CASE(scan__put_columns__two_rows__expected)
     BC_REQUIRE(instance.close());
 }
 
+BC_AUTO_TEST_CASE(scan__put_rows__columns__expected)
+{
+    data_chunk head_file{};
+    test::chunk_storage head{ head_file, test::terminal_fill };
+    scan_storage body{ "body" };
+    scan_table instance{ head, body, 1 };
+    BC_REQUIRE(instance.create());
+
+    const std::vector<ec_compressed> points
+    {
+        base16_array("02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
+        base16_array("03bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")
+    };
+    const std::vector<uint32_t> outputs{ 0x000002_u32, 0x060708_u32 };
+
+    const auto fk = instance.allocate(2);
+    BC_REQUIRE_EQUAL(fk, 0u);
+    BC_REQUIRE(instance.point.put(fk, table::scan_point::put_span{ {}, points }));
+    BC_REQUIRE(instance.outputs.put(fk, table::scan_outputs::put_counts{ {}, outputs, 0x0a0b0c0d_u32 }));
+
+    const auto expected_point = base16_chunk
+    (
+        "02aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        "03bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    );
+    const auto expected_outputs = base16_chunk
+    (
+        "0d0c0b0a" "020000"
+        "0f0c0b0a" "080706"
+    );
+
+    BC_REQUIRE_EQUAL(body.buffers_.at(1), expected_point);
+    BC_REQUIRE_EQUAL(body.buffers_.at(2), expected_outputs);
+    BC_REQUIRE(instance.close());
+}
+
 // scan_prefix
 // ----------------------------------------------------------------------------
 

@@ -75,6 +75,12 @@ static chain::transaction simple_send() NOEXCEPT
     return { 2u, { input0, input1 }, { output0 }, 0u };
 }
 
+static chain::transaction key_hash_send() NOEXCEPT
+{
+    const chain::script script{ input0.prevout->script() };
+    return { 2u, { input0, input1 }, { { 0u, script } }, 0u };
+}
+
 static receiver get_keys() NOEXCEPT
 {
     ec_compressed spend{};
@@ -185,7 +191,7 @@ BC_AUTO_TEST_CASE(query_batch_silent__set_silent__no_taproot_output__no_records)
     test::query_accessor query{ store };
     BC_REQUIRE(!store.create(test::events_handler));
     BC_REQUIRE(query.initialize(test::genesis));
-    BC_REQUIRE(query.set_silent(1, *test::block1.transactions_ptr()->front()));
+    BC_REQUIRE(query.set_silent(42, key_hash_send()));
     BC_REQUIRE_EQUAL(query.scan_records(), 0u);
 }
 

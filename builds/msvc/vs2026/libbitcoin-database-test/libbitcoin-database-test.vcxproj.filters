@@ -396,6 +396,9 @@
     <ClCompile Include="..\..\..\..\test\tables\caches\schnorr.cpp">
       <Filter>src\tables\caches</Filter>
     </ClCompile>
+    <ClCompile Include="..\..\..\..\test\tables\caches\silent.cpp">
+      <Filter>src\tables\caches</Filter>
+    </ClCompile>
     <ClCompile Include="..\..\..\..\test\tables\caches\spends.cpp">
       <Filter>src\tables\caches</Filter>
     </ClCompile>
