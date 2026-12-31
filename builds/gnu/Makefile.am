@@ -559,6 +559,7 @@ test_libbitcoin_database_test_SOURCES = \
     ${srcdir}/../../test/tables/caches/prevout.cpp \
     ${srcdir}/../../test/tables/caches/rig.cpp \
     ${srcdir}/../../test/tables/caches/schnorr.cpp \
+    ${srcdir}/../../test/tables/caches/silent.cpp \
     ${srcdir}/../../test/tables/caches/spends.cpp \
     ${srcdir}/../../test/tables/indexes/duplicate.cpp \
     ${srcdir}/../../test/tables/indexes/height.cpp \
