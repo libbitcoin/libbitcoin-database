@@ -308,6 +308,34 @@ BC_AUTO_TEST_CASE(settings__construct__testnet5__expected)
     BC_REQUIRE_EQUAL(configuration.turbo, true);
 }
 
+BC_AUTO_TEST_CASE(settings__construct__litecoin__expected)
+{
+    database::settings configuration{ system::chain::selection::litecoin };
+    BC_REQUIRE(configuration.network == system::chain::selection::litecoin);
+    BC_REQUIRE_EQUAL(configuration.path, "litecoin");
+    BC_REQUIRE_EQUAL(configuration.header.expected, 3'239'297u);
+    BC_REQUIRE_EQUAL(configuration.header.size, 369'279'858u);
+    BC_REQUIRE_EQUAL(configuration.txs.buckets, 3'240'001u);
+    BC_REQUIRE_EQUAL(configuration.txs.size, 17'553'718u);
+    BC_REQUIRE_EQUAL(configuration.tx.expected, 432'351'857u);
+    BC_REQUIRE_EQUAL(configuration.tx.size, 276'705'188u);
+    BC_REQUIRE_EQUAL(configuration.ins.expected, 1'043'922'488u);
+    BC_REQUIRE_EQUAL(configuration.ins.size, 542'839'693u);
+    BC_REQUIRE_EQUAL(configuration.outs.expected, 1'120'020'723u);
+    BC_REQUIRE_EQUAL(configuration.outs.size, 100'801'865u);
+    BC_REQUIRE_EQUAL(configuration.input.size, 0u);
+    BC_REQUIRE_EQUAL(configuration.output.size, 0u);
+    BC_REQUIRE_EQUAL(configuration.candidate.buckets, 3'240'001u);
+    BC_REQUIRE_EQUAL(configuration.confirmed.buckets, 3'240'001u);
+    BC_REQUIRE_EQUAL(configuration.strong.buckets, 432'351'857u);
+    BC_REQUIRE_EQUAL(configuration.scan.buckets, 3'240'001u);
+    BC_REQUIRE_EQUAL(configuration.filter_bk.buckets, 3'240'001u);
+    BC_REQUIRE_EQUAL(configuration.filter_tx.buckets, 3'240'001u);
+    BC_REQUIRE_EQUAL(configuration.state.buckets, 3'240'001u);
+    BC_REQUIRE_EQUAL(configuration.interval_depth, 11u);
+    BC_REQUIRE_EQUAL(configuration.turbo, true);
+}
+
 BC_AUTO_TEST_CASE(settings__construct__default__pool_expected)
 {
     const settings configuration{};
