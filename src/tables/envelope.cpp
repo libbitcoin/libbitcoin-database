@@ -767,7 +767,7 @@ bool envelope::from_data(reader& source) NOEXCEPT
     forks.block_storm_patch = to_bool(source.read_byte());
     forks.signet = to_bool(source.read_byte());
     forks.ltc_time_warp_patch = to_bool(source.read_byte());
-    forks.ltc_retarget_overflow_patch = to_bool(source.read_byte());
+    source.skip_byte(); // reserved
     forks.ltc_scrypt_proof_of_work = to_bool(source.read_byte());
 
     initial_subsidy_bitcoin = source.read_little_endian<uint64_t>();
@@ -900,7 +900,7 @@ bool envelope::to_data(flipper& sink) const NOEXCEPT
     sink.write_byte(to_int<uint8_t>(forks.block_storm_patch));
     sink.write_byte(to_int<uint8_t>(forks.signet));
     sink.write_byte(to_int<uint8_t>(forks.ltc_time_warp_patch));
-    sink.write_byte(to_int<uint8_t>(forks.ltc_retarget_overflow_patch));
+    sink.write_byte(0); // reserved
     sink.write_byte(to_int<uint8_t>(forks.ltc_scrypt_proof_of_work));
 
     sink.write_little_endian<uint64_t>(initial_subsidy_bitcoin);

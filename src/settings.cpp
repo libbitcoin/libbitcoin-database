@@ -248,6 +248,31 @@ settings::settings(chain::selection context) NOEXCEPT
             break;
         }
 
+        // Sized for the litecoin chain at 3,240,000 blocks.
+        case chain::selection::litecoin:
+        {
+            header.expected = 3'239'297;
+            header.size = 369'279'858;
+            txs.buckets = 3'240'001;
+            txs.size = 17'553'718;
+            tx.expected = 432'351'857;
+            tx.size = 276'705'188;
+            ins.expected = 1'043'922'488;
+            ins.size = 542'839'693;
+            outs.expected = 1'120'020'723;
+            outs.size = 100'801'865;
+            input.size = 0;
+            output.size = 0;
+            candidate.buckets = 3'240'001;
+            confirmed.buckets = 3'240'001;
+            strong.buckets = 432'351'857;
+            scan.buckets = 3'240'001;
+            filter_bk.buckets = 3'240'001;
+            filter_tx.buckets = 3'240'001;
+            state.buckets = 3'240'001;
+            break;
+        }
+
         default:
         case chain::selection::none:
         {
