@@ -145,6 +145,7 @@ code CLASS::evaluate_forks(reflags& out, activations& activated,
         return error::reconfigure_evaluate;
 
     bool failed{};
+    uint32_t previous{};
     handler(event_t::migrate_table, table_t::header_table);
     for (size_t height{}; height <= top; ++height)
     {
@@ -154,19 +155,21 @@ code CLASS::evaluate_forks(reflags& out, activations& activated,
             return error::reconfigure_evaluate;
 
         // Genesis context is not that of its chain state, and never changes.
-        const auto previous = current->flags();
         if (is_nonzero(height))
         {
             current = to_shared<state>(*current, *candidate_header, bitcoin);
             if (!evaluate(failed, *current, *candidate_header, link))
                 return error::reconfigure_evaluate;
-        }
 
-        // Flags activated together are stored together.
-        const auto gained = bit_and(current->flags(), bit_not(previous));
-        const auto lost = bit_and(previous, bit_not(current->flags()));
-        if (is_nonzero(bit_and(mask, bit_or(gained, lost))))
-            activated.push_back({ link.value, gained, lost });
+            // Flags activated together are stored together.
+            const auto flags = current->flags();
+            const auto gained = bit_and(flags, bit_not(previous));
+            const auto lost = bit_and(previous, bit_not(flags));
+            if (is_nonzero(bit_and(mask, bit_or(gained, lost))))
+                activated.push_back({ link.value, gained, lost });
+
+            previous = flags;
+        }
 
         if (const auto it = branches.find(height); it != branches.end())
         {
