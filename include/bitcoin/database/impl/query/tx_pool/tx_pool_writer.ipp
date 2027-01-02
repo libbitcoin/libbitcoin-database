@@ -224,10 +224,11 @@ bool CLASS::set_pool_purged(tx_links& out, const tx_links& links,
 {
     using namespace system;
     using algorithm = system::pool::algorithm;
-    using row_cell = table::pool_index::replace;
+    using link_t = algorithm::link_t;
     using integer = pool_link::integer;
     auto& cells = store_.pool_index.cells;
     std::vector<std::pair<integer, tx_link>> found{};
+    std::unordered_set<integer> seen{};
     tx_links pending{};
     out.clear();
 
@@ -236,16 +237,12 @@ bool CLASS::set_pool_purged(tx_links& out, const tx_links& links,
         const auto cell = cells.at(row.value);
         const auto purged = algorithm::is_absent(cell) &&
             is_nonzero(bit_and(cell, algorithm::purged));
-        if (purged || algorithm::is_boundary(cell))
-            return true;
-
-        const auto next = algorithm::raised(cell, algorithm::purged);
-        if (!cells.set(row.value, row_cell{ {}, next }))
-            return false;
+        if (purged || algorithm::is_boundary(cell) ||
+            !seen.insert(row.value).second)
+            return;
 
         found.emplace_back(row.value, tx);
         pending.push_back(tx.value);
-        return true;
     };
 
     for (const tx_link link: links)
@@ -257,8 +254,10 @@ bool CLASS::set_pool_purged(tx_links& out, const tx_links& links,
         }
 
         const auto fk = store_.pool.first(link);
-        if (fk.is_terminal() || !purge(link, fk))
+        if (fk.is_terminal())
             return false;
+
+        purge(link, fk);
     }
 
     while (!pending.empty())
@@ -272,8 +271,8 @@ bool CLASS::set_pool_purged(tx_links& out, const tx_links& links,
             {
                 const auto child = query_.to_input_tx(in);
                 const auto fk = store_.pool.first(child);
-                if (!fk.is_terminal() && !purge(child, fk))
-                    return false;
+                if (!fk.is_terminal())
+                    purge(child, fk);
             }
         }
     }
@@ -281,16 +280,23 @@ bool CLASS::set_pool_purged(tx_links& out, const tx_links& links,
     if (found.empty())
         return true;
 
+    pool_links rows{};
     std::ranges::sort(found, {}, &std::pair<integer, tx_link>::first);
     for (const auto& item: found)
+    {
+        rows.push_back(possible_narrow_cast<link_t>(item.first));
         out.push_back(item.second.value);
+    }
 
     pool_guards guards{};
     algorithm::columns_t columns{};
     if (!get_pool_columns(columns, guards))
         return false;
 
-    system::pool::label(columns);
+    // Component over member limit is labeled by columns.
+    if (!algorithm::purge(columns, rows))
+        system::pool::label(columns);
+
     return true;
 }
 

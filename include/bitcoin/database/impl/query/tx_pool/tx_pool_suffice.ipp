@@ -186,8 +186,14 @@ bool CLASS::set_pool_context(size_t& out, const context& ctx) NOEXCEPT
     if (!get_pool_columns(columns, guards))
         return false;
 
-    system::pool::suffice(out, columns, { ctx.flags, ctx.height, ctx.mtp },
+    algorithm::sufficiency_t sufficiency{};
+    system::pool::suffice(sufficiency, columns,
+        { ctx.flags, ctx.height, ctx.mtp },
         system::chain::flags::bip113_rule);
+
+    out = sufficiency.absent;
+    if (is_zero(sufficiency.changed))
+        return true;
 
     system::pool::settle(columns);
     system::pool::label(columns);
