@@ -168,6 +168,26 @@ BC_AUTO_TEST_CASE(store__reconfigure__bip16_added__gained_from_activation)
     BC_REQUIRE(!instance.close(test::events));
 }
 
+BC_AUTO_TEST_CASE(store__reconfigure__bip16_added_without_activation_time__activated_at_first)
+{
+    auto bitcoin = reconfigure_bitcoin();
+    bitcoin.bip16_activation_time = 0;
+    bitcoin.forks.bip16 = false;
+    const auto configuration = reconfigure_settings(bitcoin);
+    store_t instance{ configuration };
+    query_t query_{ instance };
+    BC_REQUIRE(!instance.create(test::events));
+    BC_REQUIRE(reconfigure_chain(query_, bitcoin));
+
+    bitcoin.forks.bip16 = true;
+    BC_REQUIRE(!instance.reconfigure(bitcoin, test::events));
+    BC_REQUIRE_EQUAL(instance.get_activation(bip16_bit).flags, base_rules | bip30_rule | bip16_rule);
+    BC_REQUIRE_EQUAL(instance.get_activation(bip16_bit).link, 1u);
+    BC_REQUIRE_EQUAL(reconfigure_rules(query_, 0), 0u);
+    BC_REQUIRE_EQUAL(reconfigure_rules(query_, 1), base_rules | bip30_rule | bip16_rule);
+    BC_REQUIRE(!instance.close(test::events));
+}
+
 BC_AUTO_TEST_CASE(store__reconfigure__bip16_added_milestoned__gained_not_popped)
 {
     auto bitcoin = reconfigure_bitcoin();
